@@ -1,0 +1,15 @@
+@page "/dashboard-agent"
+@attribute [Authorize(Roles = "Agent")]
+@rendermode InteractiveServer
+
+<PageTitle>Tableau de bord Agent</PageTitle>
+
+<div class="p-3 p-md-4">
+    <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
+        <div>
+            <h1 class="h3 mb-1">Bienvenue</h1>
+            <div class="text-secondary">Rôle : <span class="fw-semibold">Agent</span></div>
+        </div>
+        <a class="btn btn-outline-danger" href="/auth/logout">Déconnexion</a>
+    </div>
+</div>

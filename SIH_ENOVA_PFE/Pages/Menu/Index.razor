@@ -1,0 +1,87 @@
+@page "/menu"
+@attribute [Authorize]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using System.Security.Claims
+@using SIH_ENOVA_PFE.Components.Menu
+@using SIH_ENOVA_PFE.Services.Menu
+
+@inject MenuService MenuService
+@inject AuthenticationStateProvider AuthState
+
+<PageTitle>E002 — Menu principal</PageTitle>
+
+<section class="menu-page" aria-labelledby="menu-heading">
+    <header class="menu-page__head">
+        <h1 id="menu-heading" class="menu-page__title">Modules applicatifs</h1>
+        <p class="menu-page__lead">
+            Sélectionnez un module selon vos habilitations (service, unité et profil).
+        </p>
+    </header>
+
+    @if (_loading)
+    {
+        <div class="menu-page__loading" role="status">
+            <span class="spinner-border text-primary" aria-hidden="true"></span>
+            <span>Chargement des modules…</span>
+        </div>
+    }
+    else if (_error is not null)
+    {
+        <div class="alert alert-danger menu-page__alert" role="alert">@_error</div>
+    }
+    else if (_modules is { Count: 0 })
+    {
+        <div class="menu-page__empty">
+            <p>Aucun module n’est disponible pour votre profil actuel.</p>
+            <p class="menu-page__hint">Contactez l’administrateur pour l’attribution des droits.</p>
+        </div>
+    }
+    else if (_modules is not null)
+    {
+        <div class="menu-grid">
+            @foreach (var m in _modules)
+            {
+                <MenuCard Module="m" />
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private bool _loading = true;
+    private string? _error;
+    private IReadOnlyList<MenuModuleDefinition>? _modules;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            var user = state.User;
+            if (user.Identity?.IsAuthenticated != true)
+            {
+                _error = "Session non authentifiée.";
+                return;
+            }
+
+            var idStr = user.FindFirstValue("UserId") ?? user.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!int.TryParse(idStr, out var userId))
+            {
+                _error = "Identifiant utilisateur introuvable.";
+                return;
+            }
+
+            _modules = await MenuService.GetModulesForUserAsync(userId);
+        }
+        catch (Exception ex)
+        {
+            _error = $"Erreur : {ex.Message}";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

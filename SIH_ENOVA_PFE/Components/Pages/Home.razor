@@ -1,0 +1,17 @@
+﻿@page "/"
+
+@inject NavigationManager Nav
+
+<PageTitle>Redirection</PageTitle>
+
+@code {
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        Nav.NavigateTo("/login", forceLoad: true);
+    }
+}

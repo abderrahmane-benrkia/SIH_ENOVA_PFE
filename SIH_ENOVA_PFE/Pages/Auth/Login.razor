@@ -1,0 +1,414 @@
+@page "/login"
+@attribute [AllowAnonymous]
+@layout SIH_ENOVA_PFE.Components.Layout.EmptyLayout
+@rendermode InteractiveServer
+
+@using System.ComponentModel.DataAnnotations
+@using System.Text.Json
+@using System.Threading
+@using Microsoft.JSInterop
+@using SIH_ENOVA_PFE.Services.Auth
+
+@inject AuthService AuthService
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+
+<PageTitle>Connexion — VitaCore Health Systems</PageTitle>
+
+<div class="login-root">
+    <div class="login-split">
+        <section class="login-hero" aria-labelledby="hero-brand-title">
+            <div class="hero-blob hero-blob--1" aria-hidden="true"></div>
+            <div class="hero-blob hero-blob--2" aria-hidden="true"></div>
+            <div class="login-hero-inner">
+                <div class="hero-logo" aria-hidden="true">
+                    <svg class="vc-logo-svg" viewBox="0 0 88 88" fill="none" xmlns="http://www.w3.org/2000/svg" role="img">
+                        <title>VitaCore Health Systems</title>
+                        <defs>
+                            <linearGradient id="vc-grad-hero" x1="12" y1="4" x2="76" y2="84" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#2563EB" />
+                                <stop offset="0.5" stop-color="#3B82F6" />
+                                <stop offset="1" stop-color="#14B8A6" />
+                            </linearGradient>
+                            <linearGradient id="vc-shine-hero" x1="44" y1="8" x2="44" y2="52" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#FFFFFF" stop-opacity="0.4" />
+                                <stop offset="1" stop-color="#FFFFFF" stop-opacity="0" />
+                            </linearGradient>
+                        </defs>
+                        <path d="M44 4 L76 17.2 V46.5 C76 61.2 62.8 74.5 44 84 C25.2 74.5 12 61.2 12 46.5 V17.2 L44 4Z"
+                              fill="url(#vc-grad-hero)" />
+                        <path d="M44 11 L70 22.2 V45.6 C70 57.4 59.8 68.2 44 76.4 C28.2 68.2 18 57.4 18 45.6 V22.2 L44 11Z"
+                              fill="url(#vc-shine-hero)" />
+                        <path d="M39 30 H49 V39 H58 V49 H49 V58 H39 V49 H30 V39 H39 V30Z" fill="#ffffff" fill-opacity="0.97" />
+                        <path d="M12 32 H20 M68 32 H76 M44 4 V14" stroke="#ffffff" stroke-opacity="0.5" stroke-width="1.8" stroke-linecap="round" />
+                        <circle cx="24" cy="32" r="2.5" fill="#ffffff" fill-opacity="0.9" />
+                        <circle cx="64" cy="32" r="2.5" fill="#ffffff" fill-opacity="0.9" />
+                        <path d="M18 58 L28 54 L38 58 L48 52 L58 56 L70 50" stroke="#0F172A" stroke-opacity="0.2" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+                        <circle cx="30" cy="56" r="2" fill="#14B8A6" />
+                        <circle cx="52" cy="54" r="2" fill="#2563EB" />
+                    </svg>
+                </div>
+                <h1 id="hero-brand-title" class="hero-title">VitaCore Health Systems</h1>
+                <p class="hero-tagline">Enterprise Hospital Intelligence Platform</p>
+                <div class="hero-divider" aria-hidden="true"></div>
+                <ul class="hero-bullets">
+                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Secure Access Control</span></li>
+                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Smart Patient Workflow</span></li>
+                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Real-Time Clinical Operations</span></li>
+                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Trusted by Modern Hospitals</span></li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="login-main">
+            <div class="login-card">
+                <div class="login-header">
+                    <div class="login-header-mark" aria-hidden="true">
+                        <svg class="vc-logo-svg" viewBox="0 0 88 88" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <defs>
+                                <linearGradient id="vc-grad-card" x1="12" y1="4" x2="76" y2="84" gradientUnits="userSpaceOnUse">
+                                    <stop stop-color="#2563EB" />
+                                    <stop offset="0.5" stop-color="#3B82F6" />
+                                    <stop offset="1" stop-color="#14B8A6" />
+                                </linearGradient>
+                                <linearGradient id="vc-shine-card" x1="44" y1="8" x2="44" y2="52" gradientUnits="userSpaceOnUse">
+                                    <stop stop-color="#FFFFFF" stop-opacity="0.4" />
+                                    <stop offset="1" stop-color="#FFFFFF" stop-opacity="0" />
+                                </linearGradient>
+                            </defs>
+                            <path d="M44 4 L76 17.2 V46.5 C76 61.2 62.8 74.5 44 84 C25.2 74.5 12 61.2 12 46.5 V17.2 L44 4Z"
+                                  fill="url(#vc-grad-card)" />
+                            <path d="M44 11 L70 22.2 V45.6 C70 57.4 59.8 68.2 44 76.4 C28.2 68.2 18 57.4 18 45.6 V22.2 L44 11Z"
+                                  fill="url(#vc-shine-card)" />
+                            <path d="M39 30 H49 V39 H58 V49 H49 V58 H39 V49 H30 V39 H39 V30Z" fill="#ffffff" fill-opacity="0.97" />
+                            <path d="M12 32 H20 M68 32 H76 M44 4 V14" stroke="#ffffff" stroke-opacity="0.5" stroke-width="1.8" stroke-linecap="round" />
+                            <circle cx="24" cy="32" r="2.5" fill="#ffffff" fill-opacity="0.9" />
+                            <circle cx="64" cy="32" r="2.5" fill="#ffffff" fill-opacity="0.9" />
+                            <path d="M18 58 L28 54 L38 58 L48 52 L58 56 L70 50" stroke="#0F172A" stroke-opacity="0.2" stroke-width="1.4" fill="none" stroke-linecap="round" />
+                            <circle cx="30" cy="56" r="2" fill="#14B8A6" />
+                            <circle cx="52" cy="54" r="2" fill="#2563EB" />
+                        </svg>
+                    </div>
+                    <div class="login-brand">Connexion Sécurisée</div>
+                    <div class="login-subtitle">Accédez à votre espace professionnel</div>
+                </div>
+
+        <EditForm Model="_model" OnValidSubmit="HandleSubmitAsync" FormName="LoginForm" class="login-form">
+            <DataAnnotationsValidator />
+
+            @if (_showAuthError)
+            {
+                <div class="vc-alert vc-alert--danger" role="alert">
+                    Identifiant ou mot de passe incorrect.
+                </div>
+            }
+
+            @if (_showInactive)
+            {
+                <div class="vc-alert vc-alert--warning" role="alert">
+                    Compte désactivé.
+                </div>
+            }
+
+            <div class="field">
+                <label class="field-label" for="username">Identifiant</label>
+                <div class="field-input-wrap">
+                    <span class="field-icon--lead" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                            <circle cx="12" cy="7" r="4" />
+                        </svg>
+                    </span>
+                    <InputText id="username"
+                               class="field-input"
+                               @bind-Value="_model.Username"
+                               @onblur="LoadAssignmentAsync"
+                               disabled="@(_submitting || _assigning)"
+                               autocomplete="username" />
+                </div>
+                <ValidationMessage For="() => _model.Username" />
+            </div>
+
+            <div class="field">
+                <label class="field-label" for="password">Mot de passe</label>
+                <div class="field-input-wrap field-input-wrap--password">
+                    <span class="field-icon--lead" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                        </svg>
+                    </span>
+                    <InputText id="password"
+                               class="field-input"
+                               type="@(_showPassword ? "text" : "password")"
+                               @bind-Value="_model.Password"
+                               disabled="@(_submitting || _assigning)"
+                               autocomplete="current-password" />
+                    <button type="button"
+                            class="icon-btn"
+                            @onclick="TogglePassword"
+                            tabindex="-1"
+                            aria-label="@(_showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe")">
+                        @if (_showPassword)
+                        {
+                            <svg viewBox="0 0 24 24" class="icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                                <line x1="1" y1="1" x2="23" y2="23" />
+                            </svg>
+                        }
+                        else
+                        {
+                            <svg viewBox="0 0 24 24" class="icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                <circle cx="12" cy="12" r="3" />
+                            </svg>
+                        }
+                    </button>
+                </div>
+                <ValidationMessage For="() => _model.Password" />
+            </div>
+
+            <div class="field">
+                <label class="field-label" for="service">Service</label>
+                <div class="field-input-wrap">
+                    <span class="field-icon--lead" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                            <polyline points="9 22 9 12 15 12 15 22" />
+                        </svg>
+                    </span>
+                    <input id="service"
+                           class="field-input field-readonly"
+                           value="@_serviceText"
+                           placeholder="—"
+                           readonly />
+                </div>
+            </div>
+
+            <div class="field">
+                <label class="field-label" for="unit">Unité</label>
+                <div class="field-input-wrap">
+                    <span class="field-icon--lead" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="7" height="7" />
+                            <rect x="14" y="3" width="7" height="7" />
+                            <rect x="14" y="14" width="7" height="7" />
+                            <rect x="3" y="14" width="7" height="7" />
+                        </svg>
+                    </span>
+                    <input id="unit"
+                           class="field-input field-readonly"
+                           value="@_unitText"
+                           placeholder="—"
+                           readonly />
+                </div>
+            </div>
+
+            <button type="submit" class="login-btn" disabled="@(_submitting || _assigning)">
+                @if (_submitting)
+                {
+                    <span class="login-btn-inner">
+                        <span class="spinner-border spinner-border-sm text-light" role="status" aria-hidden="true"></span>
+                        <span>Connexion...</span>
+                    </span>
+                }
+                else
+                {
+                    <span>Connexion</span>
+                }
+            </button>
+
+            <div class="login-forgot-wrap">
+                <button type="button" class="login-forgot">Mot de passe oublié ?</button>
+            </div>
+        </EditForm>
+
+                <div class="login-footer">
+                    <div class="copyright">2026 © VitaCore Health Systems</div>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+
+@code {
+    private readonly LoginModel _model = new();
+    private bool _showPassword;
+    private bool _submitting;
+    private bool _assigning;
+    private bool _showAuthError;
+    private bool _showInactive;
+
+    private string _serviceText = string.Empty;
+    private string _unitText = string.Empty;
+
+    private readonly SemaphoreSlim _dbGate = new(1, 1);
+
+    private void TogglePassword() => _showPassword = !_showPassword;
+
+    private async Task LoadAssignmentAsync()
+    {
+        await _dbGate.WaitAsync();
+        try
+        {
+            _assigning = true;
+            ClearAlerts();
+            _serviceText = string.Empty;
+            _unitText = string.Empty;
+
+            if (string.IsNullOrWhiteSpace(_model.Username))
+            {
+                return;
+            }
+
+            var assignment = await AuthService.GetAssignmentByUsernameAsync(_model.Username.Trim());
+
+            if (!string.IsNullOrWhiteSpace(assignment.ServiceName))
+            {
+                _serviceText = assignment.ServiceName;
+            }
+
+            if (!string.IsNullOrWhiteSpace(assignment.UnitName))
+            {
+                _unitText = assignment.UnitName;
+            }
+        }
+        finally
+        {
+            _assigning = false;
+            _dbGate.Release();
+        }
+    }
+
+    private async Task HandleSubmitAsync()
+    {
+        await _dbGate.WaitAsync();
+        try
+        {
+            ClearAlerts();
+            _submitting = true;
+
+            var username = _model.Username.Trim();
+
+            var antiforgery = await Js.InvokeAsync<JsonElement>("enovaAuth.getJson", "/auth/antiforgery");
+            if (!TryReadAntiforgery(antiforgery, out var token, out var headerName) || string.IsNullOrWhiteSpace(token))
+            {
+                _showAuthError = true;
+                return;
+            }
+
+            var loginResponse = await Js.InvokeAsync<JsonElement>(
+                "enovaAuth.postJson",
+                "/auth/login",
+                new { username, password = _model.Password },
+                token,
+                headerName);
+
+            if (!TryDeserializeLoginResponse(loginResponse, out var payload))
+            {
+                _showAuthError = true;
+                return;
+            }
+
+            if (payload.Success)
+            {
+                Nav.NavigateTo("/menu", forceLoad: true);
+                return;
+            }
+
+            if (string.Equals(payload.Error, "inactive", StringComparison.OrdinalIgnoreCase))
+            {
+                _showInactive = true;
+                return;
+            }
+
+            _showAuthError = true;
+        }
+        finally
+        {
+            _submitting = false;
+            _dbGate.Release();
+        }
+    }
+
+    private void ClearAlerts()
+    {
+        _showAuthError = false;
+        _showInactive = false;
+    }
+
+    private static bool TryReadAntiforgery(JsonElement wrapper, out string token, out string headerName)
+    {
+        token = string.Empty;
+        headerName = string.Empty;
+
+        if (wrapper.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        if (!wrapper.TryGetProperty("ok", out var ok) || ok.ValueKind != JsonValueKind.True)
+        {
+            return false;
+        }
+
+        if (!wrapper.TryGetProperty("json", out var json) || json.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        if (!json.TryGetProperty("token", out var tokenEl) || tokenEl.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        if (!json.TryGetProperty("fieldName", out var fieldEl) || fieldEl.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        token = tokenEl.GetString() ?? string.Empty;
+        headerName = fieldEl.GetString() ?? string.Empty;
+        return !string.IsNullOrWhiteSpace(token) && !string.IsNullOrWhiteSpace(headerName);
+    }
+
+    private static bool TryDeserializeLoginResponse(JsonElement wrapper, out LoginApiResponse payload)
+    {
+        payload = default!;
+
+        if (wrapper.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        if (!wrapper.TryGetProperty("json", out var json) || json.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        var parsed = json.Deserialize<LoginApiResponse>(JsonOptions);
+        if (parsed is null)
+        {
+            return false;
+        }
+
+        payload = parsed;
+        return true;
+    }
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
+    private sealed record LoginApiResponse(bool Success, string? Role, string? Error);
+
+    private sealed class LoginModel
+    {
+        [Required(ErrorMessage = "Identifiant requis.")]
+        public string Username { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Mot de passe requis.")]
+        public string Password { get; set; } = string.Empty;
+    }
+}

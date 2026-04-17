@@ -1,0 +1,57 @@
+@inherits LayoutComponentBase
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@inject NavigationManager Nav
+
+<div class="portal-root">
+    <header class="portal-header">
+        <div class="portal-header__left">
+            <a class="portal-brand" href="/menu" title="Menu principal">
+                <span class="portal-brand__mark" aria-hidden="true"></span>
+                <span class="portal-brand__text">VitaCore</span>
+            </a>
+        </div>
+        <div class="portal-header__center">
+            <p class="portal-welcome">@_welcomeText</p>
+        </div>
+        <div class="portal-header__right">
+            <a class="portal-link" href="/about">À propos</a>
+            <a class="portal-link" href="/settings">Paramètres</a>
+            <span class="portal-user" title="Utilisateur connecté">@_userDisplay</span>
+            <a class="portal-logout" href="/auth/logout">Déconnexion</a>
+        </div>
+    </header>
+
+    <main class="portal-body">
+        @Body
+    </main>
+</div>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+
+    private string _welcomeText = "Bienvenue";
+    private string _userDisplay = "—";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (AuthenticationStateTask is null)
+        {
+            return;
+        }
+
+        var state = await AuthenticationStateTask;
+        var user = state.User;
+        if (user.Identity?.IsAuthenticated != true)
+        {
+            return;
+        }
+
+        var full = user.FindFirstValue(ClaimTypes.GivenName);
+        var name = user.Identity?.Name;
+        _userDisplay = !string.IsNullOrWhiteSpace(name) ? name! : "Utilisateur";
+        _welcomeText = string.IsNullOrWhiteSpace(full)
+            ? $"Bienvenue, {_userDisplay}"
+            : $"Bienvenue, {full}";
+    }
+}

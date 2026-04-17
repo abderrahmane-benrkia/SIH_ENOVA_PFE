@@ -1,0 +1,7 @@
+wwwroot\app.css
+wwwroot\bootstrap\bootstrap.min.css
+wwwroot\bootstrap\bootstrap.min.css.map
+wwwroot\favicon.png
+wwwroot\images\gst-logo-placeholder.svg
+wwwroot\images\login-bg.png
+wwwroot\js\auth.js
