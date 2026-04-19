@@ -1,0 +1,347 @@
+@page "/admin/etablissements"
+@attribute [Authorize(Roles = "AdminNational")]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Services.Admin
+
+@inject EtablissementService EtabService
+@inject IJSRuntime Js
+
+<PageTitle>Gestion des établissements</PageTitle>
+
+<section class="admin-etab">
+    <header class="admin-etab__hero card border-0 shadow-sm">
+        <div class="card-body p-4 p-lg-5">
+            <div class="d-flex flex-column flex-lg-row justify-content-between gap-4 align-items-start align-items-lg-center">
+                <div>
+                    <p class="admin-etab__kicker text-uppercase mb-2">Super administration</p>
+                    <h1 class="admin-etab__title mb-2">Gestion des Établissements</h1>
+                    <p class="admin-etab__subtitle mb-0">Administration nationale des structures de santé</p>
+                </div>
+                <button type="button" class="btn btn-primary btn-lg px-4 shadow-sm" @onclick="OpenCreateAsync">
+                    <span class="me-2" aria-hidden="true">+</span> Nouvel établissement
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div class="row g-4 mt-1">
+        <div class="col-md-4">
+            <div class="card admin-stat border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <p class="admin-stat__label">Total établissements</p>
+                    <p class="admin-stat__value">@_stats.Total</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card admin-stat admin-stat--ok border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <p class="admin-stat__label">Actifs</p>
+                    <p class="admin-stat__value">@_stats.Actifs</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card admin-stat admin-stat--muted border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <p class="admin-stat__label">Inactifs</p>
+                    <p class="admin-stat__value">@_stats.Inactifs</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mt-4">
+        <div class="card-body p-4">
+            <div class="row g-3 align-items-end mb-4">
+                <div class="col-md-8">
+                    <label class="form-label fw-semibold">Recherche</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white border-end-0"><span class="admin-search-icon" aria-hidden="true">⌕</span></span>
+                        <input class="form-control border-start-0" placeholder="Nom, code ou ville…" @bind="_search" @bind:event="oninput" />
+                    </div>
+                </div>
+                <div class="col-md-4 d-flex gap-2 justify-content-md-end">
+                    <button type="button" class="btn btn-outline-primary" @onclick="SearchAsync">Rechercher</button>
+                    <button type="button" class="btn btn-outline-secondary" @onclick="ClearSearchAsync">Réinitialiser</button>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(_bannerError))
+            {
+                <div class="alert alert-danger" role="alert">@_bannerError</div>
+            }
+            @if (!string.IsNullOrEmpty(_bannerSuccess))
+            {
+                <div class="alert alert-success" role="alert">@_bannerSuccess</div>
+            }
+
+            @if (_loading)
+            {
+                <div class="text-center py-5">
+                    <span class="spinner-border text-primary" role="status"></span>
+                    <span class="ms-2">Chargement…</span>
+                </div>
+            }
+            else
+            {
+                <EtablissementTable Items="_items"
+                                    OnEdit="EditAsync"
+                                    OnView="ViewAsync"
+                                    OnToggle="ToggleAsync"
+                                    OnSoftDelete="SoftDeleteAsync" />
+            }
+        </div>
+    </div>
+</section>
+
+<EtablissementForm Model="_formModel"
+                   Title="@_formTitle"
+                   Subtitle="@_formSubtitle"
+                   IsVisible="_showForm"
+                   Saving="_formSaving"
+                   OnCancel="CloseForm"
+                   OnValidSave="SaveFormAsync" />
+
+@if (_detail is not null)
+{
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg" @onclick:stopPropagation="true">
+            <div class="modal-content admin-modal-content">
+                <div class="modal-header admin-modal-header">
+                    <div>
+                        <h2 class="admin-modal-title">@_detail.Name</h2>
+                        <p class="admin-modal-sub">Fiche établissement</p>
+                    </div>
+                    <button type="button" class="btn-close" aria-label="Fermer" @onclick="CloseDetail"></button>
+                </div>
+                <div class="modal-body admin-modal-body">
+                    <dl class="row admin-dl mb-0">
+                        <dt class="col-sm-4">Code</dt>
+                        <dd class="col-sm-8"><span class="admin-code-pill">@_detail.Code</span></dd>
+                        <dt class="col-sm-4">Ville</dt>
+                        <dd class="col-sm-8">@(_detail.City ?? "—")</dd>
+                        <dt class="col-sm-4">Type</dt>
+                        <dd class="col-sm-8">@(_detail.Type ?? "—")</dd>
+                        <dt class="col-sm-4">Adresse</dt>
+                        <dd class="col-sm-8">@(_detail.Address ?? "—")</dd>
+                        <dt class="col-sm-4">Téléphone</dt>
+                        <dd class="col-sm-8">@(_detail.Phone ?? "—")</dd>
+                        <dt class="col-sm-4">Statut</dt>
+                        <dd class="col-sm-8">
+                            @if (_detail.IsActive)
+                            {
+                                <span class="badge rounded-pill admin-badge admin-badge--ok">Actif</span>
+                            }
+                            else
+                            {
+                                <span class="badge rounded-pill admin-badge admin-badge--off">Inactif</span>
+                            }
+                        </dd>
+                    </dl>
+                </div>
+                <div class="modal-footer admin-modal-footer">
+                    <button type="button" class="btn btn-primary" @onclick="CloseDetail">Fermer</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal-backdrop fade show"></div>
+}
+
+@code {
+    private readonly EtablissementFormModel _formModel = new();
+    private IReadOnlyList<Etablissement> _items = Array.Empty<Etablissement>();
+    private EtablissementStats _stats;
+    private bool _loading = true;
+    private bool _formSaving;
+    private bool _showForm;
+    private string _formTitle = "Nouvel établissement";
+    private string _formSubtitle = "Création";
+    private string _search = string.Empty;
+    private string? _bannerError;
+    private string? _bannerSuccess;
+    private Etablissement? _detail;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshAsync();
+    }
+
+    private async Task RefreshAsync()
+    {
+        _loading = true;
+        ClearBanners();
+        try
+        {
+            _stats = await EtabService.GetStatsAsync();
+            _items = await EtabService.SearchAsync(string.IsNullOrWhiteSpace(_search) ? null : _search);
+        }
+        catch (Exception ex)
+        {
+            _bannerError = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task SearchAsync()
+    {
+        await RefreshAsync();
+    }
+
+    private async Task ClearSearchAsync()
+    {
+        _search = string.Empty;
+        await RefreshAsync();
+    }
+
+    private void ClearBanners()
+    {
+        _bannerError = null;
+        _bannerSuccess = null;
+    }
+
+    private async Task OpenCreateAsync()
+    {
+        ClearBanners();
+        _formTitle = "Nouvel établissement";
+        _formSubtitle = "Création d'une structure de santé";
+        _formModel.Id = null;
+        _formModel.Name = string.Empty;
+        _formModel.Code = string.Empty;
+        _formModel.City = string.Empty;
+        _formModel.Type = string.Empty;
+        _formModel.Address = string.Empty;
+        _formModel.Phone = string.Empty;
+        _formModel.IsActive = true;
+        _showForm = true;
+        await Task.CompletedTask;
+    }
+
+    private async Task EditAsync(int id)
+    {
+        ClearBanners();
+        var e = await EtabService.GetByIdAsync(id);
+        if (e is null)
+        {
+            _bannerError = "Établissement introuvable.";
+            return;
+        }
+
+        var m = EtablissementFormModel.FromEntity(e);
+        _formModel.Id = m.Id;
+        _formModel.Name = m.Name;
+        _formModel.Code = m.Code;
+        _formModel.City = m.City;
+        _formModel.Type = m.Type;
+        _formModel.Address = m.Address;
+        _formModel.Phone = m.Phone;
+        _formModel.IsActive = m.IsActive;
+        _formTitle = "Modifier l'établissement";
+        _formSubtitle = e.Name;
+        _showForm = true;
+        await Task.CompletedTask;
+    }
+
+    private async Task ViewAsync(int id)
+    {
+        ClearBanners();
+        _detail = await EtabService.GetByIdAsync(id);
+    }
+
+    private void CloseDetail() => _detail = null;
+
+    private Task CloseForm()
+    {
+        _showForm = false;
+        return Task.CompletedTask;
+    }
+
+    private async Task SaveFormAsync()
+    {
+        _formSaving = true;
+        ClearBanners();
+        try
+        {
+            if (_formModel.Id is null)
+            {
+                var entity = new Etablissement();
+                _formModel.ApplyTo(entity);
+                var (ok, err) = await EtabService.CreateAsync(entity);
+                if (!ok)
+                {
+                    _bannerError = err;
+                    return;
+                }
+
+                _bannerSuccess = "Établissement créé.";
+            }
+            else
+            {
+                var entity = new Etablissement { Id = _formModel.Id.Value };
+                _formModel.ApplyTo(entity);
+                var (ok, err) = await EtabService.UpdateAsync(entity);
+                if (!ok)
+                {
+                    _bannerError = err;
+                    return;
+                }
+
+                _bannerSuccess = "Établissement mis à jour.";
+            }
+
+            _showForm = false;
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _bannerError = ex.Message;
+        }
+        finally
+        {
+            _formSaving = false;
+        }
+    }
+
+    private async Task ToggleAsync(int id)
+    {
+        ClearBanners();
+        try
+        {
+            await EtabService.ToggleStatusAsync(id);
+            _bannerSuccess = "Statut mis à jour.";
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _bannerError = ex.Message;
+        }
+    }
+
+    private async Task SoftDeleteAsync(int id)
+    {
+        var okJs = await Js.InvokeAsync<bool>("enovaConfirm", "Supprimer cet établissement ? (suppression logique)");
+        if (!okJs)
+        {
+            return;
+        }
+
+        ClearBanners();
+        try
+        {
+            await EtabService.SoftDeleteAsync(id);
+            _bannerSuccess = "Établissement archivé.";
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _bannerError = ex.Message;
+        }
+    }
+}

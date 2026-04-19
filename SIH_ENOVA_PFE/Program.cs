@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using SIH_ENOVA_PFE.Components;
 using SIH_ENOVA_PFE.Data;
+using SIH_ENOVA_PFE.Models;
+using SIH_ENOVA_PFE.Services.Admin;
 using SIH_ENOVA_PFE.Services.Auth;
 using SIH_ENOVA_PFE.Services.Menu;
 
@@ -13,11 +15,16 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
+builder.Services.AddCascadingAuthenticationState();
+
 builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<MenuService>();
+builder.Services.AddScoped<EtablissementService>();
+builder.Services.AddScoped<LocalAdminService>();
+builder.Services.AddScoped<CurrentEstablishmentService>();
 
 builder.Services.AddAntiforgery(options =>
 {
@@ -61,6 +68,7 @@ app.MapPost("/auth/login", async Task<IResult> (
     HttpContext httpContext,
     IAntiforgery antiforgery,
     AuthService authService,
+    IDbContextFactory<ApplicationDbContext> dbFactory,
     LoginRequest request) =>
 {
     try
@@ -98,7 +106,7 @@ app.MapPost("/auth/login", async Task<IResult> (
         new(ClaimTypes.Name, validation.Username ?? username),
         new("UserId", validation.UserId.Value.ToString()),
         new("Role", roleName),
-        new(ClaimTypes.GivenName, validation.FullName ?? string.Empty),
+        new(ClaimTypes.GivenName, validation.DisplayName ?? string.Empty),
         new(ClaimTypes.Role, roleName),
     };
 
@@ -114,6 +122,17 @@ app.MapPost("/auth/login", async Task<IResult> (
             AllowRefresh = true,
             IssuedUtc = DateTimeOffset.UtcNow,
         });
+
+    await using (var db = await dbFactory.CreateDbContextAsync())
+    {
+        db.LoginHistories.Add(new LoginHistory
+        {
+            UserId = validation.UserId.Value,
+            LoginDate = DateTime.UtcNow,
+            IPAddress = httpContext.Connection.RemoteIpAddress?.ToString(),
+        });
+        await db.SaveChangesAsync();
+    }
 
     return Results.Json(new { success = true, role = roleName });
 }).AllowAnonymous();

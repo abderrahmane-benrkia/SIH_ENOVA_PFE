@@ -1,4 +1,7 @@
 window.enovaAuth = {
+  confirmDlg: function (message) {
+    return confirm(message);
+  },
   getJson: async function (url) {
     const response = await fetch(url, {
       method: "GET",
@@ -50,5 +53,33 @@ window.enovaAuth = {
       json,
       text
     };
+  }
+};
+
+function enovaConfirm(message) {
+  return confirm(message);
+}
+
+window.enovaStorage = {
+  getItem: function (key) {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  setItem: function (key, value) {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      /* quota / private mode */
+    }
+  },
+  removeItem: function (key) {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      /* ignore */
+    }
   }
 };

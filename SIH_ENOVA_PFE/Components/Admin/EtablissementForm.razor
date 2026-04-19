@@ -1,0 +1,102 @@
+@using SIH_ENOVA_PFE.Services.Admin
+
+<div class="modal fade @(IsVisible ? "show d-block" : "d-none")" tabindex="-1" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg" @onclick:stopPropagation="true">
+        <div class="modal-content admin-modal-content">
+            <div class="modal-header admin-modal-header">
+                <div>
+                    <h2 class="admin-modal-title">@Title</h2>
+                    <p class="admin-modal-sub">@Subtitle</p>
+                </div>
+                <button type="button" class="btn-close" aria-label="Fermer" @onclick="Cancel"></button>
+            </div>
+            <EditForm Model="Model" OnValidSubmit="SubmitAsync">
+                <DataAnnotationsValidator />
+                <div class="modal-body admin-modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label class="form-label">Nom <span class="text-danger">*</span></label>
+                            <InputText class="form-control" @bind-Value="Model.Name" />
+                            <ValidationMessage For="@(() => Model.Name)" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Code <span class="text-danger">*</span></label>
+                            <InputText class="form-control" @bind-Value="Model.Code" />
+                            <ValidationMessage For="@(() => Model.Code)" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Ville <span class="text-danger">*</span></label>
+                            <InputText class="form-control" @bind-Value="Model.City" />
+                            <ValidationMessage For="@(() => Model.City)" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Type</label>
+                            <InputText class="form-control" @bind-Value="Model.Type" placeholder="CHU, HP, clinique…" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Adresse</label>
+                            <InputTextArea class="form-control" @bind-Value="Model.Address" rows="2" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Téléphone</label>
+                            <InputText class="form-control" @bind-Value="Model.Phone" />
+                        </div>
+                        <div class="col-md-6 d-flex align-items-end">
+                            <div class="form-check form-switch">
+                                <InputCheckbox class="form-check-input" @bind-Value="Model.IsActive" id="ea-active" />
+                                <label class="form-check-label" for="ea-active">Établissement actif</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer admin-modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="Cancel" disabled="@Saving">Annuler</button>
+                    <button type="submit" class="btn btn-primary px-4" disabled="@Saving">
+                        @if (Saving)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                        }
+                        Enregistrer
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+</div>
+@if (IsVisible)
+{
+    <div class="modal-backdrop fade show"></div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public EtablissementFormModel Model { get; set; } = default!;
+
+    [Parameter]
+    public string Title { get; set; } = "Établissement";
+
+    [Parameter]
+    public string Subtitle { get; set; } = string.Empty;
+
+    [Parameter]
+    public bool IsVisible { get; set; }
+
+    [Parameter]
+    public bool Saving { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    [Parameter]
+    public EventCallback OnValidSave { get; set; }
+
+    private async Task SubmitAsync()
+    {
+        await OnValidSave.InvokeAsync();
+    }
+
+    private async Task Cancel()
+    {
+        await OnCancel.InvokeAsync();
+    }
+}

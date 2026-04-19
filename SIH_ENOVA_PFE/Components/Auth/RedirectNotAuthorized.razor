@@ -1,0 +1,22 @@
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider AuthState
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        var state = await AuthState.GetAuthenticationStateAsync();
+        if (state.User.Identity?.IsAuthenticated == true)
+        {
+            Nav.NavigateTo("/menu", forceLoad: true);
+        }
+        else
+        {
+            Nav.NavigateTo("/login", forceLoad: true);
+        }
+    }
+}

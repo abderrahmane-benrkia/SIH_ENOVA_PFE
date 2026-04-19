@@ -29,5 +29,9 @@ public class Patient
 
     [MaxLength(250)]
     public string? Address { get; set; }
-}
 
+    public int EtablissementId { get; set; }
+    public Etablissement? Etablissement { get; set; }
+
+    public DateTime CreatedAt { get; set; }
+}

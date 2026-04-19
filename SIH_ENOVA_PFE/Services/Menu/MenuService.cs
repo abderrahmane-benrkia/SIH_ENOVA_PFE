@@ -35,7 +35,7 @@ public class MenuService
         var serviceName = (user.ServiceHospital?.Name ?? string.Empty).Trim();
         var unitName = (user.HospitalUnit?.Name ?? string.Empty).Trim();
 
-        if (NameEquals(roleName, "Admin"))
+        if (IsAdminRole(roleName))
         {
             return MenuCatalog.AllInOrder.ToList();
         }
@@ -49,7 +49,7 @@ public class MenuService
             {
                 ids.Add("facturation");
             }
-            else if (NameEquals(unitName, "Régie"))
+            else if (NameEquals(unitName, "Régie") || NameEquals(unitName, "Régie Centrale"))
             {
                 ids.Add("regie");
                 ids.Add("facturation");
@@ -57,15 +57,23 @@ public class MenuService
             }
         }
 
-        // —— Service Médecin ——
-        else if (NameEquals(serviceName, "Médecin"))
+        // —— Service Régie (autonome) ——
+        else if (NameEquals(serviceName, "Régie"))
+        {
+            ids.Add("regie");
+            ids.Add("facturation");
+            ids.Add("tableaux-bi");
+        }
+
+        // —— Médecine (et libellé historique « Médecin ») ——
+        else if (NameEquals(serviceName, "Médecine") || NameEquals(serviceName, "Médecin"))
         {
             if (IsMedecinRole(roleName))
             {
                 ids.Add("dossier-consultation");
                 ids.Add("hospitalisation");
             }
-            else if (NameEquals(roleName, "Infirmier Chef"))
+            else if (IsInfirmierChefRole(roleName))
             {
                 ids.Add("hospitalisation");
                 ids.Add("pharmacie");
@@ -84,7 +92,7 @@ public class MenuService
                 ids.Add("dossier-consultation");
                 ids.Add("hospitalisation");
             }
-            else if (NameEquals(roleName, "Infirmier Chef"))
+            else if (IsInfirmierChefRole(roleName))
             {
                 ids.Add("hospitalisation");
                 ids.Add("pharmacie");
@@ -95,10 +103,31 @@ public class MenuService
             }
         }
 
+        // —— Urgences ——
+        else if (NameEquals(serviceName, "Urgences"))
+        {
+            ids.Add("urgence");
+            ids.Add("hospitalisation");
+        }
+
+        // —— Bloc Opératoire ——
+        else if (NameEquals(serviceName, "Bloc Opératoire"))
+        {
+            ids.Add("bloc-operatoire");
+            ids.Add("hospitalisation");
+        }
+
         // —— Service Pharmacie ——
         else if (NameEquals(serviceName, "Pharmacie"))
         {
             ids.Add("pharmacie");
+        }
+
+        // —— Pharmacien ——
+        else if (NameEquals(roleName, "Pharmacien"))
+        {
+            ids.Add("pharmacie");
+            ids.Add("facturation");
         }
 
         // —— Agent : accès opérationnel large si aucune règle spécifique ——
@@ -112,8 +141,19 @@ public class MenuService
         return MenuCatalog.Resolve(ids);
     }
 
+    private static bool IsAdminRole(string roleName) =>
+        NameEquals(roleName, "Admin")
+        || NameEquals(roleName, "AdminNational")
+        || NameEquals(roleName, "AdminLocal");
+
     private static bool IsMedecinRole(string roleName) =>
-        NameEquals(roleName, "Médecin") || NameEquals(roleName, "Doctor");
+        NameEquals(roleName, "Médecin")
+        || NameEquals(roleName, "Medecin")
+        || NameEquals(roleName, "Doctor");
+
+    private static bool IsInfirmierChefRole(string roleName) =>
+        NameEquals(roleName, "Infirmier Chef")
+        || NameEquals(roleName, "InfirmierChef");
 
     private static string NormalizeRole(string? name)
     {

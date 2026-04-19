@@ -146,4 +146,7 @@ C:\Users\DELL\Desktop\SIH_Project\SIH_ENOVA_PFE\SIH_ENOVA_PFE\obj\Debug\net8.0\r
 C:\Users\DELL\Desktop\SIH_Project\SIH_ENOVA_PFE\SIH_ENOVA_PFE\obj\Debug\net8.0\scopedcss\Components\Layout\PortalLayout.razor.rz.scp.css
 C:\Users\DELL\Desktop\SIH_Project\SIH_ENOVA_PFE\SIH_ENOVA_PFE\obj\Debug\net8.0\scopedcss\Components\Menu\MenuCard.razor.rz.scp.css
 C:\Users\DELL\Desktop\SIH_Project\SIH_ENOVA_PFE\SIH_ENOVA_PFE\obj\Debug\net8.0\scopedcss\Pages\Menu\Index.razor.rz.scp.css
+C:\Users\DELL\Desktop\SIH_Project\SIH_ENOVA_PFE\SIH_ENOVA_PFE\obj\Debug\net8.0\SIH_ENOVA_PFE.sourcelink.json
+C:\Users\DELL\Desktop\SIH_Project\SIH_ENOVA_PFE\SIH_ENOVA_PFE\obj\Debug\net8.0\scopedcss\Pages\Admin\Etablissements\Index.razor.rz.scp.css
+C:\Users\DELL\Desktop\SIH_Project\SIH_ENOVA_PFE\SIH_ENOVA_PFE\obj\Debug\net8.0\scopedcss\Pages\Admin\LocalAdmins\Index.razor.rz.scp.css
 C:\Users\DELL\Desktop\SIH_Project\SIH_ENOVA_PFE\SIH_ENOVA_PFE\obj\Debug\net8.0\staticwebassets.upToDateCheck.txt

@@ -1,0 +1,427 @@
+@page "/admin/local-admins"
+@attribute [Authorize(Roles = "AdminNational")]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using SIH_ENOVA_PFE.Components.Admin
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Services.Admin
+
+@inject LocalAdminService LocalAdminService
+@inject EtablissementService EtabService
+@inject IJSRuntime Js
+
+<PageTitle>Administrateurs locaux</PageTitle>
+
+<section class="la-page">
+    <header class="la-hero">
+        <div class="la-hero__text">
+            <p class="la-kicker">Super administration</p>
+            <h1 class="la-title">Gestion des Administrateurs Locaux</h1>
+            <p class="la-sub">Pilotez les responsables informatiques des établissements de santé.</p>
+        </div>
+        <button type="button" class="btn la-btn-primary btn-lg" @onclick="OpenCreateAsync">
+            <span class="me-1">+</span> Nouvel Administrateur
+        </button>
+    </header>
+
+    <div class="la-stats">
+        <div class="la-stat">
+            <p class="la-stat__label">Total Admins Locaux</p>
+            <p class="la-stat__value">@_stats.Total</p>
+        </div>
+        <div class="la-stat la-stat--ok">
+            <p class="la-stat__label">Actifs</p>
+            <p class="la-stat__value">@_stats.Actifs</p>
+        </div>
+        <div class="la-stat la-stat--muted">
+            <p class="la-stat__label">Inactifs</p>
+            <p class="la-stat__value">@_stats.Inactifs</p>
+        </div>
+        <div class="la-stat la-stat--info">
+            <p class="la-stat__label">Établissements couverts</p>
+            <p class="la-stat__value">@_stats.EtablissementsCouverts</p>
+        </div>
+    </div>
+
+    <div class="la-panel">
+        <div class="la-toolbar">
+            <div class="la-search">
+                <span class="la-search__ico" aria-hidden="true">⌕</span>
+                <input class="form-control la-search__input" placeholder="Rechercher (nom, username, e-mail, établissement…)" @bind="_search" @bind:event="oninput" />
+            </div>
+            <div class="la-toolbar__actions">
+                <button type="button" class="btn btn-outline-primary" @onclick="SearchAsync">Rechercher</button>
+                <button type="button" class="btn btn-outline-secondary" @onclick="ClearSearchAsync">Réinitialiser</button>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(_bannerError))
+        {
+            <div class="alert alert-danger la-alert" role="alert">@_bannerError</div>
+        }
+        @if (!string.IsNullOrEmpty(_bannerSuccess))
+        {
+            <div class="alert alert-success la-alert" role="alert">@_bannerSuccess</div>
+        }
+
+        @if (_loading)
+        {
+            <div class="la-loading">
+                <span class="spinner-border text-primary"></span>
+                <span>Chargement…</span>
+            </div>
+        }
+        else
+        {
+            <LocalAdminTable Items="_rows"
+                             OnView="ViewAsync"
+                             OnEdit="EditAsync"
+                             OnResetPassword="OpenResetAsync"
+                             OnToggle="ToggleAsync" />
+        }
+    </div>
+</section>
+
+<LocalAdminForm Model="_formModel"
+                Etablissements="_etabs"
+                Title="@_formTitle"
+                Subtitle="@_formSubtitle"
+                IsVisible="_showForm"
+                Saving="_formSaving"
+                OnCancel="CloseForm"
+                OnValidSave="SaveFormAsync" />
+
+@if (_detail is not null)
+{
+    <div class="modal fade show d-block" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered" @onclick:stopPropagation="true">
+            <div class="modal-content la-modal">
+                <div class="la-modal__head">
+                    <div>
+                        <h2 class="la-modal__title">@_detail.DisplayName</h2>
+                        <p class="la-modal__sub">Fiche administrateur local</p>
+                    </div>
+                    <button type="button" class="btn-close" @onclick="() => _detail = null"></button>
+                </div>
+                <div class="la-modal__body">
+                    <dl class="row la-dl">
+                        <dt class="col-sm-4">Username</dt>
+                        <dd class="col-sm-8"><code>@_detail.Username</code></dd>
+                        <dt class="col-sm-4">Établissement</dt>
+                        <dd class="col-sm-8">@(_detail.Etablissement?.Name ?? "—")</dd>
+                        <dt class="col-sm-4">E-mail</dt>
+                        <dd class="col-sm-8">@(_detail.Email ?? "—")</dd>
+                        <dt class="col-sm-4">Téléphone</dt>
+                        <dd class="col-sm-8">@(_detail.Phone ?? "—")</dd>
+                        <dt class="col-sm-4">Statut</dt>
+                        <dd class="col-sm-8">@(_detail.IsActive ? "Actif" : "Suspendu")</dd>
+                        <dt class="col-sm-4">Créé le</dt>
+                        <dd class="col-sm-8">@_detail.CreatedAt.ToLocalTime().ToString("g")</dd>
+                    </dl>
+                </div>
+                <div class="la-modal__foot">
+                    <button type="button" class="btn la-btn-primary" @onclick="() => _detail = null">Fermer</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal-backdrop fade show la-backdrop"></div>
+}
+
+@if (_showReset)
+{
+    <div class="modal fade show d-block" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered" @onclick:stopPropagation="true">
+            <div class="modal-content la-modal">
+                <div class="la-modal__head">
+                    <h2 class="la-modal__title">Réinitialiser le mot de passe</h2>
+                    <button type="button" class="btn-close" @onclick="CloseReset"></button>
+                </div>
+                <div class="la-modal__body">
+                    <div class="mb-3">
+                        <label class="form-label">Nouveau mot de passe</label>
+                        <input type="password" class="form-control la-input" @bind="_resetPw" @bind:event="oninput" />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Confirmer</label>
+                        <input type="password" class="form-control la-input" @bind="_resetPw2" @bind:event="oninput" />
+                    </div>
+                    <p class="form-text">@PasswordRules.RequirementsHint</p>
+                </div>
+                <div class="la-modal__foot">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="CloseReset">Annuler</button>
+                    <button type="button" class="btn la-btn-danger" @onclick="SaveResetAsync" disabled="@_resetSaving">Valider</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal-backdrop fade show la-backdrop"></div>
+}
+
+@code {
+    private const int DefaultServiceId = 1;
+    private const int DefaultUnitId = 1;
+
+    private readonly LocalAdminFormModel _formModel = new();
+    private IReadOnlyList<LocalAdminListDto> _rows = Array.Empty<LocalAdminListDto>();
+    private IReadOnlyList<Etablissement> _etabs = Array.Empty<Etablissement>();
+    private LocalAdminStats _stats = new(0, 0, 0, 0);
+    private bool _loading = true;
+    private bool _formSaving;
+    private bool _showForm;
+    private string _formTitle = "";
+    private string _formSubtitle = "";
+    private string _search = "";
+    private string? _bannerError;
+    private string? _bannerSuccess;
+    private User? _detail;
+    private bool _showReset;
+    private int _resetUserId;
+    private string _resetPw = "";
+    private string _resetPw2 = "";
+    private bool _resetSaving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEtabsAsync();
+        await RefreshAsync();
+    }
+
+    private async Task LoadEtabsAsync()
+    {
+        _etabs = await EtabService.GetAllAsync();
+    }
+
+    private async Task RefreshAsync()
+    {
+        _loading = true;
+        ClearBanners();
+        try
+        {
+            _stats = await LocalAdminService.GetStatsAsync();
+            _rows = await LocalAdminService.SearchAsync(string.IsNullOrWhiteSpace(_search) ? null : _search);
+        }
+        catch (Exception ex)
+        {
+            _bannerError = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task SearchAsync() => await RefreshAsync();
+
+    private async Task ClearSearchAsync()
+    {
+        _search = string.Empty;
+        await RefreshAsync();
+    }
+
+    private void ClearBanners()
+    {
+        _bannerError = null;
+        _bannerSuccess = null;
+    }
+
+    private async Task OpenCreateAsync()
+    {
+        ClearBanners();
+        _formTitle = "Nouvel administrateur local";
+        _formSubtitle = "Création d’un compte AdminLocal";
+        _formModel.Id = null;
+        _formModel.FirstName = "";
+        _formModel.LastName = "";
+        _formModel.Username = "";
+        _formModel.Email = "";
+        _formModel.Phone = "";
+        _formModel.Password = "";
+        _formModel.ConfirmPassword = "";
+        _formModel.EtablissementId = 0;
+        _formModel.IsActive = true;
+        _showForm = true;
+        await Task.CompletedTask;
+    }
+
+    private async Task EditAsync(int id)
+    {
+        ClearBanners();
+        var u = await LocalAdminService.GetByIdAsync(id);
+        if (u is null)
+        {
+            _bannerError = "Utilisateur introuvable.";
+            return;
+        }
+
+        _formTitle = "Modifier l’administrateur local";
+        _formSubtitle = u.Username;
+        _formModel.Id = u.Id;
+        _formModel.FirstName = u.FirstName;
+        _formModel.LastName = u.LastName;
+        _formModel.Username = u.Username;
+        _formModel.Email = u.Email ?? "";
+        _formModel.Phone = u.Phone ?? "";
+        _formModel.Password = "";
+        _formModel.ConfirmPassword = "";
+        _formModel.EtablissementId = u.EtablissementId ?? 0;
+        _formModel.IsActive = u.IsActive;
+        _showForm = true;
+        await Task.CompletedTask;
+    }
+
+    private async Task ViewAsync(int id)
+    {
+        ClearBanners();
+        _detail = await LocalAdminService.GetByIdAsync(id);
+    }
+
+    private async Task OpenResetAsync(int id)
+    {
+        ClearBanners();
+        _resetUserId = id;
+        _resetPw = "";
+        _resetPw2 = "";
+        _showReset = true;
+        await Task.CompletedTask;
+    }
+
+    private void CloseReset()
+    {
+        _showReset = false;
+    }
+
+    private async Task SaveResetAsync()
+    {
+        if (_resetPw != _resetPw2)
+        {
+            _bannerError = "Les mots de passe ne correspondent pas.";
+            return;
+        }
+
+        if (!PasswordRules.IsStrong(_resetPw))
+        {
+            _bannerError = PasswordRules.RequirementsHint;
+            return;
+        }
+
+        _resetSaving = true;
+        ClearBanners();
+        try
+        {
+            var (ok, err) = await LocalAdminService.ResetPasswordAsync(_resetUserId, _resetPw);
+            if (!ok)
+            {
+                _bannerError = err;
+                return;
+            }
+
+            _bannerSuccess = "Mot de passe réinitialisé.";
+            _showReset = false;
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _bannerError = ex.Message;
+        }
+        finally
+        {
+            _resetSaving = false;
+        }
+    }
+
+    private Task CloseForm()
+    {
+        _showForm = false;
+        return Task.CompletedTask;
+    }
+
+    private async Task SaveFormAsync()
+    {
+        _formSaving = true;
+        ClearBanners();
+        try
+        {
+            if (_formModel.Id is null)
+            {
+                var entity = new User
+                {
+                    ServiceHospitalId = DefaultServiceId,
+                    HospitalUnitId = DefaultUnitId,
+                    EtablissementId = _formModel.EtablissementId,
+                };
+                _formModel.FirstName = _formModel.FirstName.Trim();
+                _formModel.LastName = _formModel.LastName.Trim();
+                entity.FirstName = _formModel.FirstName;
+                entity.LastName = _formModel.LastName;
+                entity.Username = _formModel.Username.Trim();
+                entity.Email = string.IsNullOrWhiteSpace(_formModel.Email) ? null : _formModel.Email.Trim();
+                entity.Phone = string.IsNullOrWhiteSpace(_formModel.Phone) ? null : _formModel.Phone.Trim();
+                entity.IsActive = _formModel.IsActive;
+                entity.FullName = $"{entity.FirstName} {entity.LastName}".Trim();
+
+                var (ok, err) = await LocalAdminService.CreateAsync(entity, _formModel.Password ?? "");
+                if (!ok)
+                {
+                    _bannerError = err;
+                    return;
+                }
+
+                _bannerSuccess = "Administrateur créé.";
+            }
+            else
+            {
+                var (ok, err) = await LocalAdminService.UpdateAsync(
+                    _formModel.Id.Value,
+                    _formModel.FirstName,
+                    _formModel.LastName,
+                    _formModel.Username,
+                    _formModel.Email,
+                    _formModel.Phone,
+                    _formModel.EtablissementId,
+                    _formModel.IsActive,
+                    string.IsNullOrWhiteSpace(_formModel.Password) ? null : _formModel.Password);
+                if (!ok)
+                {
+                    _bannerError = err;
+                    return;
+                }
+
+                _bannerSuccess = "Administrateur mis à jour.";
+            }
+
+            _showForm = false;
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _bannerError = ex.Message;
+        }
+        finally
+        {
+            _formSaving = false;
+        }
+    }
+
+    private async Task ToggleAsync(int id)
+    {
+        var okJs = await Js.InvokeAsync<bool>("enovaConfirm", "Modifier le statut de ce compte ?");
+        if (!okJs)
+        {
+            return;
+        }
+
+        ClearBanners();
+        try
+        {
+            await LocalAdminService.ToggleActiveAsync(id);
+            _bannerSuccess = "Statut mis à jour.";
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _bannerError = ex.Message;
+        }
+    }
+}

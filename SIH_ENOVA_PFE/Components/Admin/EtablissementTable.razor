@@ -1,0 +1,74 @@
+@using SIH_ENOVA_PFE.Models
+
+<div class="table-responsive admin-table-wrap">
+    <table class="table admin-table align-middle">
+        <thead>
+            <tr>
+                <th>Nom</th>
+                <th>Code</th>
+                <th>Ville</th>
+                <th>Type</th>
+                <th>Téléphone</th>
+                <th>Statut</th>
+                <th class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Items.Count == 0)
+            {
+                <tr>
+                    <td colspan="7" class="text-center text-muted py-5">Aucun établissement à afficher.</td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var e in Items)
+                {
+                    <tr>
+                        <td class="fw-semibold">@e.Name</td>
+                        <td><span class="admin-code-pill">@e.Code</span></td>
+                        <td>@(e.City ?? "—")</td>
+                        <td>@(e.Type ?? "—")</td>
+                        <td>@(e.Phone ?? "—")</td>
+                        <td>
+                            @if (e.IsActive)
+                            {
+                                <span class="badge rounded-pill admin-badge admin-badge--ok">Actif</span>
+                            }
+                            else
+                            {
+                                <span class="badge rounded-pill admin-badge admin-badge--off">Inactif</span>
+                            }
+                        </td>
+                        <td class="text-end admin-actions">
+                            <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => OnEdit.InvokeAsync(e.Id)">Modifier</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => OnView.InvokeAsync(e.Id)">Voir</button>
+                            <button type="button" class="btn btn-sm @(e.IsActive ? "btn-outline-warning" : "btn-outline-success")"
+                                    @onclick="() => OnToggle.InvokeAsync(e.Id)">
+                                @(e.IsActive ? "Désactiver" : "Activer")
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => OnSoftDelete.InvokeAsync(e.Id)">Supprimer</button>
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    [Parameter]
+    public IReadOnlyList<Etablissement> Items { get; set; } = Array.Empty<Etablissement>();
+
+    [Parameter]
+    public EventCallback<int> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<int> OnView { get; set; }
+
+    [Parameter]
+    public EventCallback<int> OnToggle { get; set; }
+
+    [Parameter]
+    public EventCallback<int> OnSoftDelete { get; set; }
+}

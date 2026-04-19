@@ -1,0 +1,90 @@
+@using SIH_ENOVA_PFE.Services.Admin
+
+<div class="la-table-wrap">
+    <table class="table la-table align-middle">
+        <thead>
+            <tr>
+                <th>Nom complet</th>
+                <th>Username</th>
+                <th>Établissement</th>
+                <th>Email</th>
+                <th>Téléphone</th>
+                <th>Statut</th>
+                <th>Dernière connexion</th>
+                <th class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Items.Count == 0)
+            {
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-5">Aucun administrateur local.</td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var r in Items)
+                {
+                    <tr>
+                        <td class="fw-semibold">@r.DisplayName</td>
+                        <td><code class="la-code">@r.Username</code></td>
+                        <td>@(r.EtablissementName ?? "—")</td>
+                        <td>@(r.Email ?? "—")</td>
+                        <td>@(r.Phone ?? "—")</td>
+                        <td>
+                            @if (r.IsActive)
+                            {
+                                <span class="la-badge la-badge--ok">Actif</span>
+                            }
+                            else
+                            {
+                                <span class="la-badge la-badge--off">Suspendu</span>
+                            }
+                        </td>
+                        <td class="la-date">@FormatLogin(r.LastLogin)</td>
+                        <td class="text-end la-actions">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => OnView.InvokeAsync(r.Id)">Voir</button>
+                            <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => OnEdit.InvokeAsync(r.Id)">Modifier</button>
+                            <button type="button" class="btn btn-sm btn-outline-dark" @onclick="() => OnResetPassword.InvokeAsync(r.Id)">Reset mdp</button>
+                            @if (r.IsActive)
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => OnToggle.InvokeAsync(r.Id)">Suspendre</button>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-success" @onclick="() => OnToggle.InvokeAsync(r.Id)">Activer</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    [Parameter]
+    public IReadOnlyList<LocalAdminListDto> Items { get; set; } = Array.Empty<LocalAdminListDto>();
+
+    [Parameter]
+    public EventCallback<int> OnView { get; set; }
+
+    [Parameter]
+    public EventCallback<int> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<int> OnResetPassword { get; set; }
+
+    [Parameter]
+    public EventCallback<int> OnToggle { get; set; }
+
+    private static string FormatLogin(DateTime? dt)
+    {
+        if (dt is null)
+        {
+            return "—";
+        }
+
+        return dt.Value.ToLocalTime().ToString("g");
+    }
+}

@@ -15,8 +15,25 @@ public class User
     public string PasswordHash { get; set; } = string.Empty;
 
     [Required]
-    [MaxLength(120)]
-    public string FullName { get; set; } = string.Empty;
+    [MaxLength(80)]
+    public string FirstName { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(80)]
+    public string LastName { get; set; } = string.Empty;
+
+    /// <summary>Champ de compatibilité ; préférer FirstName/LastName.</summary>
+    [MaxLength(200)]
+    public string? FullName { get; set; }
+
+    [MaxLength(20)]
+    public string? Cin { get; set; }
+
+    [MaxLength(200)]
+    public string? Email { get; set; }
+
+    [MaxLength(40)]
+    public string? Phone { get; set; }
 
     public int RoleId { get; set; }
     public Role? Role { get; set; }
@@ -27,8 +44,22 @@ public class User
     public int? HospitalUnitId { get; set; }
     public HospitalUnit? HospitalUnit { get; set; }
 
+    public int? EtablissementId { get; set; }
+    public Etablissement? Etablissement { get; set; }
+
     public bool IsActive { get; set; } = true;
 
-    public Doctor? Doctor { get; set; }
-}
+    public DateTime? ExpirationDate { get; set; }
 
+    public DateTime CreatedAt { get; set; }
+
+    public Doctor? Doctor { get; set; }
+
+    public ICollection<LoginHistory> LoginHistories { get; set; } = new List<LoginHistory>();
+    public ICollection<AuditLog> AuditLogs { get; set; } = new List<AuditLog>();
+
+    public string DisplayName =>
+        !string.IsNullOrWhiteSpace(FullName)
+            ? FullName.Trim()
+            : $"{FirstName} {LastName}".Trim();
+}

@@ -22,6 +22,32 @@ namespace SIH_ENOVA_PFE.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("SIH_ENOVA_PFE.Models.AuditLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("ActionDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AuditLogs");
+                });
+
             modelBuilder.Entity("SIH_ENOVA_PFE.Models.Doctor", b =>
                 {
                     b.Property<int>("Id")
@@ -49,6 +75,108 @@ namespace SIH_ENOVA_PFE.Migrations
                         .IsUnique();
 
                     b.ToTable("Doctors");
+                });
+
+            modelBuilder.Entity("SIH_ENOVA_PFE.Models.Etablissement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Type")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("Etablissements");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Address = "Centre-ville",
+                            City = "Oujda",
+                            Code = "HP_OUJDA",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Name = "HP Oujda",
+                            Phone = "+212-5-36-00-00-00",
+                            Type = "HP"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Address = "Route de l’hôpital",
+                            City = "Tanger",
+                            Code = "CHU_TNG",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Name = "CHU Tanger",
+                            Phone = "+212-5-39-00-00-00",
+                            Type = "CHU"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Address = "Quartier administratif",
+                            City = "Rabat",
+                            Code = "H_RABAT",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Name = "Hôpital Rabat",
+                            Phone = "+212-5-37-00-00-00",
+                            Type = "Hôpital"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Address = "Quartier médical",
+                            City = "Fès",
+                            Code = "CHU_FES",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Name = "CHU Fès",
+                            Phone = "+212-5-35-00-00-00",
+                            Type = "CHU"
+                        });
                 });
 
             modelBuilder.Entity("SIH_ENOVA_PFE.Models.HospitalUnit", b =>
@@ -96,8 +224,8 @@ namespace SIH_ENOVA_PFE.Migrations
                         new
                         {
                             Id = 4,
-                            Name = "Régie",
-                            ServiceHospitalId = 3
+                            Name = "Régie Centrale",
+                            ServiceHospitalId = 6
                         },
                         new
                         {
@@ -108,8 +236,133 @@ namespace SIH_ENOVA_PFE.Migrations
                         new
                         {
                             Id = 6,
-                            Name = "Bloc",
+                            Name = "Bloc A",
                             ServiceHospitalId = 5
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Name = "Unité SAA",
+                            ServiceHospitalId = 3
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Name = "Bloc principal",
+                            ServiceHospitalId = 8
+                        });
+                });
+
+            modelBuilder.Entity("SIH_ENOVA_PFE.Models.LoginHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("IPAddress")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime>("LoginDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("LoginHistories");
+                });
+
+            modelBuilder.Entity("SIH_ENOVA_PFE.Models.Module", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Route")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Modules");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "Planification Hospitalière",
+                            Route = "/mod/planification"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "Dossier Consultation",
+                            Route = "/mod/dossier-consultation"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "Tableaux BI",
+                            Route = "/mod/tableaux-bi"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "Pharmacie",
+                            Route = "/mod/pharmacie"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "Hospitalisation",
+                            Route = "/mod/hospitalisation"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Name = "Urgence",
+                            Route = "/mod/urgence"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Name = "Bloc Opératoire",
+                            Route = "/mod/bloc-operatoire"
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Name = "Régie",
+                            Route = "/mod/regie"
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Name = "Recouvrement",
+                            Route = "/mod/recouvrement"
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Name = "Gestion Facturation",
+                            Route = "/mod/facturation"
                         });
                 });
 
@@ -133,6 +386,12 @@ namespace SIH_ENOVA_PFE.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("EtablissementId")
+                        .HasColumnType("int");
+
                     b.Property<string>("FirstName")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -154,7 +413,7 @@ namespace SIH_ENOVA_PFE.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Cin")
+                    b.HasIndex("EtablissementId", "Cin")
                         .IsUnique();
 
                     b.ToTable("Patients");
@@ -184,7 +443,7 @@ namespace SIH_ENOVA_PFE.Migrations
                         new
                         {
                             Id = 1,
-                            Name = "Admin"
+                            Name = "AdminLocal"
                         },
                         new
                         {
@@ -194,17 +453,287 @@ namespace SIH_ENOVA_PFE.Migrations
                         new
                         {
                             Id = 3,
-                            Name = "Doctor"
+                            Name = "Medecin"
                         },
                         new
                         {
                             Id = 4,
-                            Name = "Infirmier Chef"
+                            Name = "InfirmierChef"
                         },
                         new
                         {
                             Id = 5,
                             Name = "Infirmier"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Name = "AdminNational"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Name = "Pharmacien"
+                        });
+                });
+
+            modelBuilder.Entity("SIH_ENOVA_PFE.Models.RoleModule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ModuleId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RoleId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ModuleId");
+
+                    b.HasIndex("RoleId", "ModuleId")
+                        .IsUnique();
+
+                    b.ToTable("RoleModules");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            ModuleId = 1,
+                            RoleId = 6
+                        },
+                        new
+                        {
+                            Id = 2,
+                            ModuleId = 2,
+                            RoleId = 6
+                        },
+                        new
+                        {
+                            Id = 3,
+                            ModuleId = 3,
+                            RoleId = 6
+                        },
+                        new
+                        {
+                            Id = 4,
+                            ModuleId = 4,
+                            RoleId = 6
+                        },
+                        new
+                        {
+                            Id = 5,
+                            ModuleId = 5,
+                            RoleId = 6
+                        },
+                        new
+                        {
+                            Id = 6,
+                            ModuleId = 6,
+                            RoleId = 6
+                        },
+                        new
+                        {
+                            Id = 7,
+                            ModuleId = 7,
+                            RoleId = 6
+                        },
+                        new
+                        {
+                            Id = 8,
+                            ModuleId = 8,
+                            RoleId = 6
+                        },
+                        new
+                        {
+                            Id = 9,
+                            ModuleId = 9,
+                            RoleId = 6
+                        },
+                        new
+                        {
+                            Id = 10,
+                            ModuleId = 10,
+                            RoleId = 6
+                        },
+                        new
+                        {
+                            Id = 11,
+                            ModuleId = 1,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 12,
+                            ModuleId = 2,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 13,
+                            ModuleId = 3,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 14,
+                            ModuleId = 4,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 15,
+                            ModuleId = 5,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 16,
+                            ModuleId = 6,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 17,
+                            ModuleId = 7,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 18,
+                            ModuleId = 8,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 19,
+                            ModuleId = 9,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 20,
+                            ModuleId = 10,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 21,
+                            ModuleId = 1,
+                            RoleId = 3
+                        },
+                        new
+                        {
+                            Id = 22,
+                            ModuleId = 2,
+                            RoleId = 3
+                        },
+                        new
+                        {
+                            Id = 23,
+                            ModuleId = 3,
+                            RoleId = 3
+                        },
+                        new
+                        {
+                            Id = 24,
+                            ModuleId = 5,
+                            RoleId = 3
+                        },
+                        new
+                        {
+                            Id = 25,
+                            ModuleId = 6,
+                            RoleId = 3
+                        },
+                        new
+                        {
+                            Id = 26,
+                            ModuleId = 7,
+                            RoleId = 3
+                        },
+                        new
+                        {
+                            Id = 27,
+                            ModuleId = 1,
+                            RoleId = 4
+                        },
+                        new
+                        {
+                            Id = 28,
+                            ModuleId = 4,
+                            RoleId = 4
+                        },
+                        new
+                        {
+                            Id = 29,
+                            ModuleId = 5,
+                            RoleId = 4
+                        },
+                        new
+                        {
+                            Id = 30,
+                            ModuleId = 5,
+                            RoleId = 5
+                        },
+                        new
+                        {
+                            Id = 31,
+                            ModuleId = 6,
+                            RoleId = 5
+                        },
+                        new
+                        {
+                            Id = 32,
+                            ModuleId = 4,
+                            RoleId = 7
+                        },
+                        new
+                        {
+                            Id = 33,
+                            ModuleId = 9,
+                            RoleId = 7
+                        },
+                        new
+                        {
+                            Id = 34,
+                            ModuleId = 10,
+                            RoleId = 7
+                        },
+                        new
+                        {
+                            Id = 35,
+                            ModuleId = 1,
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 36,
+                            ModuleId = 3,
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 37,
+                            ModuleId = 8,
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 38,
+                            ModuleId = 9,
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 39,
+                            ModuleId = 10,
+                            RoleId = 2
                         });
                 });
 
@@ -237,7 +766,7 @@ namespace SIH_ENOVA_PFE.Migrations
                         new
                         {
                             Id = 2,
-                            Name = "Médecin"
+                            Name = "Médecine"
                         },
                         new
                         {
@@ -253,6 +782,21 @@ namespace SIH_ENOVA_PFE.Migrations
                         {
                             Id = 5,
                             Name = "Chirurgie"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Name = "Régie"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Name = "Urgences"
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Name = "Bloc Opératoire"
                         });
                 });
 
@@ -264,10 +808,31 @@ namespace SIH_ENOVA_PFE.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("FullName")
+                    b.Property<string>("Cin")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("EtablissementId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ExpirationDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("FirstName")
                         .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("nvarchar(120)");
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("FullName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<int?>("HospitalUnitId")
                         .HasColumnType("int");
@@ -275,10 +840,19 @@ namespace SIH_ENOVA_PFE.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<string>("LastName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasMaxLength(400)
                         .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
 
                     b.Property<int>("RoleId")
                         .HasColumnType("int");
@@ -292,6 +866,8 @@ namespace SIH_ENOVA_PFE.Migrations
                         .HasColumnType("nvarchar(50)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("EtablissementId");
 
                     b.HasIndex("HospitalUnitId");
 
@@ -308,9 +884,13 @@ namespace SIH_ENOVA_PFE.Migrations
                         new
                         {
                             Id = 1,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EtablissementId = 1,
+                            FirstName = "Administrator",
                             FullName = "Administrator",
                             HospitalUnitId = 1,
                             IsActive = true,
+                            LastName = "Système",
                             PasswordHash = "PBKDF2$100000$/XBkMIk86y3cNV1/25lstA==$fCJgWABMwZBr/qTA7amX3D7ZhHF3IlGvUxx2jdlR8co=",
                             RoleId = 1,
                             ServiceHospitalId = 1,
@@ -319,9 +899,13 @@ namespace SIH_ENOVA_PFE.Migrations
                         new
                         {
                             Id = 2,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EtablissementId = 1,
+                            FirstName = "Amine",
                             FullName = "Dr Amine",
                             HospitalUnitId = 2,
                             IsActive = true,
+                            LastName = "Médecin",
                             PasswordHash = "PBKDF2$100000$/XBkMIk86y3cNV1/25lstA==$XfaJ+w8jB/Reiu8oYTiHuYepvIOocuHhkJxL9feb1co=",
                             RoleId = 3,
                             ServiceHospitalId = 2,
@@ -330,9 +914,13 @@ namespace SIH_ENOVA_PFE.Migrations
                         new
                         {
                             Id = 3,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EtablissementId = 1,
+                            FirstName = "Sara",
                             FullName = "Sara Chef",
                             HospitalUnitId = 3,
                             IsActive = true,
+                            LastName = "Chef",
                             PasswordHash = "PBKDF2$100000$/XBkMIk86y3cNV1/25lstA==$XfaJ+w8jB/Reiu8oYTiHuYepvIOocuHhkJxL9feb1co=",
                             RoleId = 4,
                             ServiceHospitalId = 2,
@@ -341,36 +929,120 @@ namespace SIH_ENOVA_PFE.Migrations
                         new
                         {
                             Id = 4,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EtablissementId = 1,
+                            FirstName = "Agent",
                             FullName = "Agent Régie",
                             HospitalUnitId = 4,
                             IsActive = true,
+                            LastName = "Régie",
                             PasswordHash = "PBKDF2$100000$/XBkMIk86y3cNV1/25lstA==$XfaJ+w8jB/Reiu8oYTiHuYepvIOocuHhkJxL9feb1co=",
                             RoleId = 2,
-                            ServiceHospitalId = 3,
+                            ServiceHospitalId = 6,
                             Username = "regie1"
                         },
                         new
                         {
                             Id = 5,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EtablissementId = 1,
+                            FirstName = "Yassine",
                             FullName = "Pharmacien Yassine",
                             HospitalUnitId = 5,
                             IsActive = true,
+                            LastName = "Pharmacien",
                             PasswordHash = "PBKDF2$100000$/XBkMIk86y3cNV1/25lstA==$XfaJ+w8jB/Reiu8oYTiHuYepvIOocuHhkJxL9feb1co=",
-                            RoleId = 2,
+                            RoleId = 7,
                             ServiceHospitalId = 4,
                             Username = "pharma1"
                         },
                         new
                         {
                             Id = 6,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EtablissementId = 1,
+                            FirstName = "Omar",
                             FullName = "Omar Infirmier",
                             HospitalUnitId = 6,
                             IsActive = true,
+                            LastName = "Infirmier",
                             PasswordHash = "PBKDF2$100000$/XBkMIk86y3cNV1/25lstA==$XfaJ+w8jB/Reiu8oYTiHuYepvIOocuHhkJxL9feb1co=",
                             RoleId = 5,
                             ServiceHospitalId = 5,
                             Username = "infirmier1"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            FirstName = "Super",
+                            FullName = "Super Administrateur National",
+                            HospitalUnitId = 1,
+                            IsActive = true,
+                            LastName = "Administrateur",
+                            PasswordHash = "PBKDF2$100000$/XBkMIk86y3cNV1/25lstA==$fCJgWABMwZBr/qTA7amX3D7ZhHF3IlGvUxx2jdlR8co=",
+                            RoleId = 6,
+                            ServiceHospitalId = 1,
+                            Username = "superadmin"
+                        },
+                        new
+                        {
+                            Id = 8,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EtablissementId = 1,
+                            FirstName = "Admin",
+                            FullName = "Admin HP Oujda",
+                            HospitalUnitId = 1,
+                            IsActive = true,
+                            LastName = "HP Oujda",
+                            PasswordHash = "PBKDF2$100000$/XBkMIk86y3cNV1/25lstA==$fCJgWABMwZBr/qTA7amX3D7ZhHF3IlGvUxx2jdlR8co=",
+                            RoleId = 1,
+                            ServiceHospitalId = 1,
+                            Username = "admin_oujda"
+                        },
+                        new
+                        {
+                            Id = 9,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Email = "admin.tanger@chu.ma",
+                            EtablissementId = 2,
+                            FirstName = "Admin",
+                            FullName = "Admin CHU Tanger",
+                            HospitalUnitId = 1,
+                            IsActive = true,
+                            LastName = "CHU Tanger",
+                            PasswordHash = "PBKDF2$100000$/XBkMIk86y3cNV1/25lstA==$fCJgWABMwZBr/qTA7amX3D7ZhHF3IlGvUxx2jdlR8co=",
+                            RoleId = 1,
+                            ServiceHospitalId = 1,
+                            Username = "admin_tanger"
+                        },
+                        new
+                        {
+                            Id = 10,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Email = "admin.rabat@hopital.ma",
+                            EtablissementId = 3,
+                            FirstName = "Admin",
+                            FullName = "Admin Hôpital Rabat",
+                            HospitalUnitId = 1,
+                            IsActive = true,
+                            LastName = "Hôpital Rabat",
+                            PasswordHash = "PBKDF2$100000$/XBkMIk86y3cNV1/25lstA==$fCJgWABMwZBr/qTA7amX3D7ZhHF3IlGvUxx2jdlR8co=",
+                            RoleId = 1,
+                            ServiceHospitalId = 1,
+                            Username = "admin_rabat"
                         });
+                });
+
+            modelBuilder.Entity("SIH_ENOVA_PFE.Models.AuditLog", b =>
+                {
+                    b.HasOne("SIH_ENOVA_PFE.Models.User", "User")
+                        .WithMany("AuditLogs")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("SIH_ENOVA_PFE.Models.Doctor", b =>
@@ -403,8 +1075,54 @@ namespace SIH_ENOVA_PFE.Migrations
                     b.Navigation("ServiceHospital");
                 });
 
+            modelBuilder.Entity("SIH_ENOVA_PFE.Models.LoginHistory", b =>
+                {
+                    b.HasOne("SIH_ENOVA_PFE.Models.User", "User")
+                        .WithMany("LoginHistories")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("SIH_ENOVA_PFE.Models.Patient", b =>
+                {
+                    b.HasOne("SIH_ENOVA_PFE.Models.Etablissement", "Etablissement")
+                        .WithMany("Patients")
+                        .HasForeignKey("EtablissementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Etablissement");
+                });
+
+            modelBuilder.Entity("SIH_ENOVA_PFE.Models.RoleModule", b =>
+                {
+                    b.HasOne("SIH_ENOVA_PFE.Models.Module", "Module")
+                        .WithMany("RoleModules")
+                        .HasForeignKey("ModuleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SIH_ENOVA_PFE.Models.Role", "Role")
+                        .WithMany("RoleModules")
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Module");
+
+                    b.Navigation("Role");
+                });
+
             modelBuilder.Entity("SIH_ENOVA_PFE.Models.User", b =>
                 {
+                    b.HasOne("SIH_ENOVA_PFE.Models.Etablissement", "Etablissement")
+                        .WithMany("Users")
+                        .HasForeignKey("EtablissementId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SIH_ENOVA_PFE.Models.HospitalUnit", "HospitalUnit")
                         .WithMany("Users")
                         .HasForeignKey("HospitalUnitId")
@@ -421,6 +1139,8 @@ namespace SIH_ENOVA_PFE.Migrations
                         .HasForeignKey("ServiceHospitalId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.Navigation("Etablissement");
+
                     b.Navigation("HospitalUnit");
 
                     b.Navigation("Role");
@@ -428,13 +1148,27 @@ namespace SIH_ENOVA_PFE.Migrations
                     b.Navigation("ServiceHospital");
                 });
 
+            modelBuilder.Entity("SIH_ENOVA_PFE.Models.Etablissement", b =>
+                {
+                    b.Navigation("Patients");
+
+                    b.Navigation("Users");
+                });
+
             modelBuilder.Entity("SIH_ENOVA_PFE.Models.HospitalUnit", b =>
                 {
                     b.Navigation("Users");
                 });
 
+            modelBuilder.Entity("SIH_ENOVA_PFE.Models.Module", b =>
+                {
+                    b.Navigation("RoleModules");
+                });
+
             modelBuilder.Entity("SIH_ENOVA_PFE.Models.Role", b =>
                 {
+                    b.Navigation("RoleModules");
+
                     b.Navigation("Users");
                 });
 
@@ -449,7 +1183,11 @@ namespace SIH_ENOVA_PFE.Migrations
 
             modelBuilder.Entity("SIH_ENOVA_PFE.Models.User", b =>
                 {
+                    b.Navigation("AuditLogs");
+
                     b.Navigation("Doctor");
+
+                    b.Navigation("LoginHistories");
                 });
 #pragma warning restore 612, 618
         }

@@ -15,7 +15,7 @@ public sealed record LoginResult(
     LoginStatus Status,
     int? UserId,
     string? Username,
-    string? FullName,
+    string? DisplayName,
     string? RoleName);
 
 public sealed record UserAssignment(string? ServiceName, string? UnitName, int? ServiceId, int? UnitId);
@@ -78,7 +78,7 @@ public class AuthService
             LoginStatus.Success,
             user.Id,
             user.Username,
-            user.FullName,
+            user.DisplayName,
             user.Role?.Name ?? string.Empty);
     }
 }

@@ -1,0 +1,137 @@
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Services.Admin
+
+<div class="modal fade @(IsVisible ? "show d-block" : "d-none")" tabindex="-1" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg la-modal-dialog" @onclick:stopPropagation="true">
+        <div class="modal-content la-modal">
+            <div class="la-modal__head">
+                <div>
+                    <h2 class="la-modal__title">@Title</h2>
+                    <p class="la-modal__sub">@Subtitle</p>
+                </div>
+                <button type="button" class="btn-close" aria-label="Fermer" @onclick="Cancel"></button>
+            </div>
+            <EditForm Model="Model" OnValidSubmit="SubmitAsync">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger small mb-3" />
+                <div class="la-modal__body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Prénom <span class="text-danger">*</span></label>
+                            <InputText class="form-control la-input" @bind-Value="Model.FirstName" />
+                            <ValidationMessage For="@(() => Model.FirstName)" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Nom <span class="text-danger">*</span></label>
+                            <InputText class="form-control la-input" @bind-Value="Model.LastName" />
+                            <ValidationMessage For="@(() => Model.LastName)" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Username <span class="text-danger">*</span></label>
+                            <InputText class="form-control la-input" @bind-Value="Model.Username" autocomplete="username" />
+                            <ValidationMessage For="@(() => Model.Username)" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">E-mail</label>
+                            <InputText class="form-control la-input" @bind-Value="Model.Email" type="email" />
+                            <ValidationMessage For="@(() => Model.Email)" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Téléphone</label>
+                            <InputText class="form-control la-input" @bind-Value="Model.Phone" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">@(Model.Id is null ? "Mot de passe" : "Nouveau mot de passe (optionnel)")</label>
+                            <InputText class="form-control la-input" @bind-Value="Model.Password" type="password" autocomplete="new-password" />
+                            <ValidationMessage For="@(() => Model.Password)" />
+                            <div class="form-text">@PasswordRules.RequirementsHint</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Confirmer mot de passe</label>
+                            <InputText class="form-control la-input" @bind-Value="Model.ConfirmPassword" type="password" autocomplete="new-password" />
+                            <ValidationMessage For="@(() => Model.ConfirmPassword)" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Établissement <span class="text-danger">*</span></label>
+                            <input type="search" class="form-control la-input mb-2" placeholder="Rechercher un établissement…" @bind="_etabFilter" @bind:event="oninput" />
+                            <InputSelect class="form-select la-input" @bind-Value="Model.EtablissementId">
+                                <option value="0">— Sélectionner —</option>
+                                @foreach (var e in FilteredEtabs)
+                                {
+                                    <option value="@e.Id">@e.Name (@e.Code)</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="@(() => Model.EtablissementId)" />
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check form-switch">
+                                <InputCheckbox class="form-check-input" @bind-Value="Model.IsActive" id="la-active" />
+                                <label class="form-check-label" for="la-active">Compte actif</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="la-modal__foot">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="Cancel" disabled="@Saving">Annuler</button>
+                    <button type="submit" class="btn la-btn-primary px-4" disabled="@Saving">
+                        @if (Saving)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2"></span>
+                        }
+                        Enregistrer
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+</div>
+@if (IsVisible)
+{
+    <div class="modal-backdrop fade show la-backdrop"></div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public LocalAdminFormModel Model { get; set; } = default!;
+
+    [Parameter]
+    public IReadOnlyList<Etablissement> Etablissements { get; set; } = Array.Empty<Etablissement>();
+
+    [Parameter]
+    public string Title { get; set; } = "Administrateur local";
+
+    [Parameter]
+    public string Subtitle { get; set; } = string.Empty;
+
+    [Parameter]
+    public bool IsVisible { get; set; }
+
+    [Parameter]
+    public bool Saving { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    [Parameter]
+    public EventCallback OnValidSave { get; set; }
+
+    private string _etabFilter = string.Empty;
+
+    private IEnumerable<Etablissement> FilteredEtabs =>
+        string.IsNullOrWhiteSpace(_etabFilter)
+            ? Etablissements
+            : Etablissements.Where(e =>
+                e.Name.Contains(_etabFilter, StringComparison.OrdinalIgnoreCase)
+                || e.Code.Contains(_etabFilter, StringComparison.OrdinalIgnoreCase)
+                || (e.City?.Contains(_etabFilter, StringComparison.OrdinalIgnoreCase) ?? false));
+
+    private async Task SubmitAsync()
+    {
+        await OnValidSave.InvokeAsync();
+    }
+
+    private async Task Cancel()
+    {
+        await OnCancel.InvokeAsync();
+    }
+}
