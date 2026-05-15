@@ -1,0 +1,17 @@
+@page "/mod/comptes-rendus-operatoires"
+@attribute [Authorize(Roles = Rbac.DossierConsultationModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+<PageTitle>Comptes rendus opératoires — VitaCore</PageTitle>
+
+<section class="mod-placeholder">
+    <div class="mod-placeholder__card ds-fade-in">
+        <h1 class="mod-placeholder__title">Comptes rendus opératoires</h1>
+        <p class="mod-placeholder__text">
+            Rédaction et consultation des comptes rendus opératoires.
+            Ce module sera connecté au bloc opératoire et au dossier chirurgical.
+        </p>
+        <a class="btn btn-primary px-4" href="/menu">Retour au menu principal</a>
+    </div>
+</section>

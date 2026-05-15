@@ -1,0 +1,300 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Services.Prestations
+
+@inject PrestationService Prestations
+@inject AuthenticationStateProvider AuthState
+
+<div class="padm-presta">
+    <div class="padm-presta__head">
+        <h3 class="padm-presta__title">Prestations</h3>
+        <p class="padm-presta__hint mb-0">Actes facturables pour le service de cette admission. Total dynamique selon quantités et prix unitaires.</p>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger border-0 py-2 small mb-3" role="alert">@_error</div>
+    }
+
+    @if (_loading)
+    {
+        <p class="text-muted small mb-0">Chargement des prestations…</p>
+    }
+    else
+    {
+        @if (CanEditLines)
+        {
+            <div class="padm-presta__add row g-2 align-items-end mb-3">
+                <div class="col-md-6 col-lg-5">
+                    <label class="form-label small text-muted mb-1">Prestation catalogue</label>
+                    <select class="form-select form-select-sm" @bind="_selectedCatalogId">
+                        <option value="0">— Sélectionner —</option>
+                        @foreach (var c in _catalog)
+                        {
+                            <option value="@c.Id">@c.Code — @c.Label (@c.UnitPrice.ToString("N2") DH)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2 col-lg-2">
+                    <label class="form-label small text-muted mb-1">Qté</label>
+                    <InputNumber class="form-control form-control-sm" @bind-Value="_newQty" />
+                </div>
+                <div class="col-6 col-md-2 col-lg-2">
+                    <label class="form-label small text-muted mb-1">PU (DH)</label>
+                    <InputNumber class="form-control form-control-sm" @bind-Value="_newUnitPrice" placeholder="Catalogue" />
+                </div>
+                <div class="col-md-2 col-lg-3">
+                    <button type="button" class="btn btn-sm btn-primary w-100" disabled="@_busy" @onclick="AddAsync">Ajouter</button>
+                </div>
+            </div>
+            @if (_catalog.Count == 0)
+            {
+                <p class="text-warning small">Aucune prestation catalogue pour ce service et cet établissement. Contactez l’administration.</p>
+            }
+        }
+
+        <div class="table-responsive padm-presta__table-wrap">
+            <table class="table table-sm table-hover align-middle mb-0 padm-presta__table">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Libellé</th>
+                        <th class="text-center" style="width:6rem">Qté</th>
+                        <th class="text-end" style="width:7rem">PU</th>
+                        <th class="text-end" style="width:8rem">Total</th>
+                        @if (CanEditLines)
+                        {
+                            <th class="text-end" style="width:7rem">Actions</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (_lines.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="@(CanEditLines ? 6 : 5)" class="text-center text-muted py-3">Aucune prestation saisie.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var line in _lines)
+                        {
+                            var isEdit = _editingLineId == line.Id;
+                            <tr>
+                                <td><code class="small">@line.Code</code></td>
+                                <td>@line.Label</td>
+                                <td class="text-center">
+                                    @if (isEdit && CanEditLines)
+                                    {
+                                        <InputNumber class="form-control form-control-sm text-center" @bind-Value="_draftQty" />
+                                    }
+                                    else
+                                    {
+                                        @line.Quantity
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    @if (isEdit && CanEditLines)
+                                    {
+                                        <InputNumber class="form-control form-control-sm text-end" @bind-Value="_draftUnitPrice" />
+                                    }
+                                    else
+                                    {
+                                        @line.UnitPrice.ToString("N2")
+                                    }
+                                </td>
+                                <td class="text-end fw-semibold">
+                                    @((isEdit && CanEditLines ? _draftQty * _draftUnitPrice : line.LineTotal).ToString("N2"))
+                                </td>
+                                @if (CanEditLines)
+                                {
+                                    <td class="text-end text-nowrap">
+                                        @if (isEdit)
+                                        {
+                                            <button type="button" class="btn btn-link btn-sm py-0 px-1" disabled="@_busy" @onclick="SaveEditAsync">OK</button>
+                                            <button type="button" class="btn btn-link btn-sm py-0 px-1 text-secondary" disabled="@_busy" @onclick="CancelEdit">Annuler</button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" disabled="@_busy" @onclick="() => StartEdit(line)">Modifier</button>
+                                            <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" disabled="@_busy" @onclick="() => RemoveAsync(line)">Suppr.</button>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    }
+                </tbody>
+                <tfoot>
+                    <tr class="table-light">
+                        <th colspan="4" class="text-end">Total prestations</th>
+                        <th class="text-end">@_lines.Sum(LineEffectiveTotal).ToString("N2") DH</th>
+                        @if (CanEditLines)
+                        {
+                            <th></th>
+                        }
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public int PatientId { get; set; }
+    [Parameter] public int AdmissionId { get; set; }
+    [Parameter] public bool CanEditLines { get; set; } = true;
+
+    private List<PrestationCatalogOptionDto> _catalog = new();
+    private List<AdmissionPrestationLineDto> _lines = new();
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+
+    private int _selectedCatalogId;
+    private int _newQty = 1;
+    private decimal? _newUnitPrice;
+
+    private int? _editingLineId;
+    private int _draftQty = 1;
+    private decimal _draftUnitPrice;
+
+    private int _lastAdmissionId;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (AdmissionId <= 0)
+        {
+            _loading = false;
+            return;
+        }
+
+        if (_lastAdmissionId != AdmissionId)
+        {
+            _lastAdmissionId = AdmissionId;
+            _editingLineId = null;
+            await LoadAsync();
+        }
+    }
+
+    public Task RefreshAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var user = state.User;
+        _catalog = (await Prestations.GetCatalogForAdmissionServiceAsync(AdmissionId, PatientId, user)).ToList();
+        _lines = (await Prestations.ListLinesAsync(AdmissionId, PatientId, user)).ToList();
+        _selectedCatalogId = 0;
+        _newQty = 1;
+        _newUnitPrice = null;
+        _loading = false;
+    }
+
+    private async Task AddAsync()
+    {
+        _error = null;
+        if (_selectedCatalogId <= 0)
+        {
+            _error = "Sélectionnez une prestation.";
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            var (ok, err) = await Prestations.AddLineAsync(
+                AdmissionId,
+                PatientId,
+                _selectedCatalogId,
+                _newQty <= 0 ? 1 : _newQty,
+                _newUnitPrice,
+                state.User);
+            if (!ok)
+            {
+                _error = err ?? "Ajout impossible.";
+                return;
+            }
+
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void StartEdit(AdmissionPrestationLineDto line)
+    {
+        _editingLineId = line.Id;
+        _draftQty = line.Quantity;
+        _draftUnitPrice = line.UnitPrice;
+    }
+
+    private void CancelEdit()
+    {
+        _editingLineId = null;
+    }
+
+    private async Task SaveEditAsync()
+    {
+        if (_editingLineId is not int lid)
+        {
+            return;
+        }
+
+        _error = null;
+        _busy = true;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            var (ok, err) = await Prestations.UpdateLineAsync(
+                lid,
+                AdmissionId,
+                PatientId,
+                _draftQty,
+                _draftUnitPrice,
+                state.User);
+            if (!ok)
+            {
+                _error = err ?? "Mise à jour impossible.";
+                return;
+            }
+
+            _editingLineId = null;
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private decimal LineEffectiveTotal(AdmissionPrestationLineDto line) =>
+        _editingLineId == line.Id && CanEditLines ? _draftQty * _draftUnitPrice : line.LineTotal;
+
+    private async Task RemoveAsync(AdmissionPrestationLineDto line)
+    {
+        _error = null;
+        _busy = true;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            var (ok, err) = await Prestations.RemoveLineAsync(line.Id, AdmissionId, PatientId, state.User);
+            if (!ok)
+            {
+                _error = err ?? "Suppression impossible.";
+                return;
+            }
+
+            _editingLineId = null;
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

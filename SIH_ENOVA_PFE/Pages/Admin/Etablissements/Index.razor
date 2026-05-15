@@ -1,5 +1,5 @@
 @page "/admin/etablissements"
-@attribute [Authorize(Roles = "AdminNational")]
+@attribute [Authorize(Roles = Rbac.NationalAdminOnly)]
 @layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
 @rendermode InteractiveServer
 
@@ -108,17 +108,17 @@
 
 @if (_detail is not null)
 {
-    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
-        <div class="modal-dialog modal-dialog-centered modal-lg" @onclick:stopPropagation="true">
-            <div class="modal-content admin-modal-content">
-                <div class="modal-header admin-modal-header">
+    <div class="app-modal-overlay" tabindex="-1" role="dialog" aria-modal="true">
+        <button type="button" class="app-modal-backdrop" aria-label="Fermer" @onclick="CloseDetail"></button>
+        <div class="app-modal-root admin-modal-content" @onclick:stopPropagation="true">
+                <header class="app-modal-header admin-modal-header">
                     <div>
                         <h2 class="admin-modal-title">@_detail.Name</h2>
                         <p class="admin-modal-sub">Fiche établissement</p>
                     </div>
                     <button type="button" class="btn-close" aria-label="Fermer" @onclick="CloseDetail"></button>
-                </div>
-                <div class="modal-body admin-modal-body">
+                </header>
+                <div class="app-modal-body admin-modal-body">
                     <dl class="row admin-dl mb-0">
                         <dt class="col-sm-4">Code</dt>
                         <dd class="col-sm-8"><span class="admin-code-pill">@_detail.Code</span></dd>
@@ -143,13 +143,11 @@
                         </dd>
                     </dl>
                 </div>
-                <div class="modal-footer admin-modal-footer">
+                <footer class="app-modal-footer admin-modal-footer">
                     <button type="button" class="btn btn-primary" @onclick="CloseDetail">Fermer</button>
-                </div>
-            </div>
+                </footer>
         </div>
     </div>
-    <div class="modal-backdrop fade show"></div>
 }
 
 @code {

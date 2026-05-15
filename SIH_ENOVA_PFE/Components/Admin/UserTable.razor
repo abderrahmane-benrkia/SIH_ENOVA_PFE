@@ -1,0 +1,99 @@
+@using SIH_ENOVA_PFE.Services.Admin
+
+<div class="um-table">
+    <table class="table table-hover align-middle mb-0">
+        <thead>
+        <tr>
+            <th>Nom complet</th>
+            <th>Username</th>
+            <th>Rôle</th>
+            <th>Service</th>
+            <th>Unité</th>
+            <th>Modules</th>
+            <th>E-mail</th>
+            <th>Statut</th>
+            <th class="text-end">Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+        @if (Items is null || Items.Count == 0)
+        {
+            <tr>
+                <td colspan="9" class="text-center text-muted py-4">Aucun utilisateur.</td>
+            </tr>
+        }
+        else
+        {
+            @foreach (var u in Items)
+            {
+                <tr>
+                    <td>
+                        <div class="um-name">
+                            <span class="um-avatar" aria-hidden="true">@GetInitials(u.DisplayName)</span>
+                            <div class="um-name__text">
+                                <div class="um-name__primary">@u.DisplayName</div>
+                                <div class="um-name__secondary">@u.Username</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td><code>@u.Username</code></td>
+                    <td><span class="badge text-bg-light um-badge">@u.RoleName</span></td>
+                    <td>@(u.ServiceName ?? "—")</td>
+                    <td>@(u.UnitName ?? "—")</td>
+                    <td><span class="badge text-bg-light um-badge">@u.ModulesCount</span></td>
+                    <td>@(u.Email ?? "—")</td>
+                    <td>
+                        @if (u.IsActive)
+                        {
+                            <span class="um-status um-status--ok">Actif</span>
+                        }
+                        else
+                        {
+                            <span class="um-status um-status--muted">Suspendu</span>
+                        }
+                    </td>
+                    <td class="text-end">
+                        <div class="btn-group">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => OnView.InvokeAsync(u.Id)">Voir</button>
+                            @if (CanMutate)
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => OnEdit.InvokeAsync(u.Id)">Modifier</button>
+                                <button type="button" class="btn btn-sm btn-outline-warning" @onclick="() => OnResetPassword.InvokeAsync(u.Id)">Reset Password</button>
+                                <button type="button" class="btn btn-sm @(u.IsActive ? "btn-outline-danger" : "btn-outline-success")"
+                                        @onclick="() => OnToggle.InvokeAsync(u.Id)">
+                                    @(u.IsActive ? "Suspendre" : "Activer")
+                                </button>
+                            }
+                        </div>
+                    </td>
+                </tr>
+            }
+        }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<UserListDto> Items { get; set; } = Array.Empty<UserListDto>();
+    [Parameter] public EventCallback<int> OnView { get; set; }
+    [Parameter] public EventCallback<int> OnEdit { get; set; }
+    [Parameter] public EventCallback<int> OnResetPassword { get; set; }
+    [Parameter] public EventCallback<int> OnToggle { get; set; }
+    [Parameter] public bool CanMutate { get; set; } = true;
+
+    private static string GetInitials(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return "U";
+        }
+
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var a = parts.Length > 0 ? parts[0] : name;
+        var b = parts.Length > 1 ? parts[^1] : string.Empty;
+        var i1 = a.Length > 0 ? a[0].ToString().ToUpperInvariant() : "U";
+        var i2 = b.Length > 0 ? b[0].ToString().ToUpperInvariant() : "";
+        return (i1 + i2).Trim();
+    }
+}
+

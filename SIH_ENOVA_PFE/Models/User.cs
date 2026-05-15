@@ -57,6 +57,7 @@ public class User
 
     public ICollection<LoginHistory> LoginHistories { get; set; } = new List<LoginHistory>();
     public ICollection<AuditLog> AuditLogs { get; set; } = new List<AuditLog>();
+    public ICollection<UserModule> UserModules { get; set; } = new List<UserModule>();
 
     public string DisplayName =>
         !string.IsNullOrWhiteSpace(FullName)

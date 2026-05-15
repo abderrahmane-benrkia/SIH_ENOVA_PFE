@@ -1,0 +1,268 @@
+@page "/mod/hospitalisations/create"
+@attribute [Authorize(Roles = Rbac.HospitalizationModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Web
+@using SIH_ENOVA_PFE.Services.Admissions
+
+@inject HospitalisationService Hospitalisation
+@inject AdmissionService Admissions
+@inject NavigationManager Nav
+
+<PageTitle>Nouvelle hospitalisation — VitaCore</PageTitle>
+
+<section class="hos-page">
+    <header class="hos-hero ds-fade-in">
+        <p class="hos-hero__kicker">Création</p>
+        <h1 class="hos-hero__title">Nouvelle hospitalisation</h1>
+        <p class="hos-hero__lead">Rattachement à une admission et affectation lit / service.</p>
+    </header>
+
+    @if (!_canCreate)
+    {
+        <div class="alert alert-warning">Votre profil ne permet pas de créer une hospitalisation.</div>
+        <a class="btn btn-outline-secondary" href="/mod/hospitalisations">Retour</a>
+    }
+    else if (AdmissionId is null or <= 0)
+    {
+        <div class="alert alert-info">Utilisez un lien avec <strong>?admissionId=</strong> (depuis la fiche admission patient).</div>
+        <a class="btn btn-outline-secondary" href="/mod/hospitalisations">Retour à la liste</a>
+    }
+    else if (_prefill is null && string.IsNullOrEmpty(_error))
+    {
+        <p class="text-muted">Chargement…</p>
+    }
+    else if (_prefill is null)
+    {
+        <div class="alert alert-danger">@_error</div>
+        <a class="btn btn-outline-secondary" href="/mod/hospitalisations">Retour</a>
+    }
+    else
+    {
+        @if (!string.IsNullOrEmpty(_error))
+        {
+            <div class="alert alert-danger">@_error</div>
+        }
+
+        <div class="hos-form card border-0 shadow-sm">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Patient / admission</h2>
+                <p><strong>@_prefill.PatientName</strong> — Admission <strong>@_prefill.AdmissionNumber</strong></p>
+                <p class="text-muted small">@_prefill.ServiceName · @_prefill.UnitName</p>
+
+                <hr />
+                <h2 class="h5 mb-3">Localisation</h2>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Service</label>
+                        <select class="form-select" @bind="_model.ServiceHospitalId" @bind:after="OnServiceChangedAsync">
+                            @foreach (var s in _services)
+                            {
+                                <option value="@s.Id">@s.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Unité</label>
+                        <select class="form-select" @bind="_model.HospitalUnitId">
+                            @foreach (var u in _units)
+                            {
+                                <option value="@u.Id">@u.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Chambre</label>
+                        <input class="form-control" @bind="_model.RoomCode" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Lit</label>
+                        <input class="form-control" @bind="_model.BedCode" />
+                    </div>
+                </div>
+
+                <hr />
+                <h2 class="h5 mb-3">Séjour</h2>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Type</label>
+                        <select class="form-select" @bind="_model.HospitalizationType">
+                            <option>Médical</option>
+                            <option>Chirurgical</option>
+                            <option>Obstétrique</option>
+                            <option>Réanimation</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Médecin traitant</label>
+                        <select class="form-select" value="@(_model.TreatingDoctorId?.ToString() ?? "")" @onchange="DoctorChange">
+                            <option value="">—</option>
+                            @foreach (var d in _doctors)
+                            {
+                                <option value="@d.Id">@d.DisplayName</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Sortie prévue</label>
+                        <InputDate class="form-control" @bind-Value="_expectedDischarge" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Motif</label>
+                        <textarea class="form-control" rows="2" @bind="_model.Motif"></textarea>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Observation initiale (soins)</label>
+                        <textarea class="form-control" rows="2" @bind="_model.InitialObservation"></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer d-flex gap-2">
+                <button type="button" class="btn btn-primary" disabled="@_saving" @onclick="SaveAsync">Enregistrer</button>
+                <a class="btn btn-outline-secondary" href="/mod/hospitalisations">Annuler</a>
+            </div>
+        </div>
+    }
+</section>
+
+@code {
+    [SupplyParameterFromQuery(Name = "admissionId")]
+    public int? AdmissionId { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthState { get; set; }
+
+    private string? _role;
+    private bool _canCreate;
+    private HospitalStayCreatePrefillDto? _prefill;
+    private string? _error;
+    private bool _saving;
+    private DateOnly? _expectedDischarge;
+
+    private readonly CreateFormModel _model = new();
+
+    private List<ServiceHospitalOptionDto> _services = new();
+    private List<HospitalUnitOptionDto> _units = new();
+    private List<DoctorOptionDto> _doctors = new();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (AuthState is null)
+        {
+            return;
+        }
+
+        var auth = await AuthState;
+        _role = auth.User.FindFirstValue(ClaimTypes.Role);
+        _canCreate = HospitalisationService.ResolvePermissions(_role).CanCreateStay;
+
+        if (!_canCreate || AdmissionId is null or <= 0)
+        {
+            _prefill = null;
+            return;
+        }
+
+        _error = null;
+        _prefill = await Hospitalisation.GetAdmissionPrefillAsync(AdmissionId.Value, auth.User);
+        if (_prefill is null)
+        {
+            _error = "Admission introuvable, déjà hospitalisée ou non autorisée.";
+            return;
+        }
+
+        _model.PatientAdmissionId = _prefill.PatientAdmissionId;
+        _model.ServiceHospitalId = _prefill.ServiceHospitalId;
+        _model.HospitalUnitId = _prefill.HospitalUnitId;
+        _model.TreatingDoctorId = _prefill.TreatingDoctorId;
+        _model.Motif = string.Empty;
+        _model.HospitalizationType = "Médical";
+        _model.EntryDateUtc = DateTime.UtcNow;
+
+        _services = (await Admissions.GetServicesAsync()).ToList();
+        await OnServiceChangedAsync();
+    }
+
+    private void DoctorChange(ChangeEventArgs e)
+    {
+        var s = e.Value?.ToString();
+        _model.TreatingDoctorId = int.TryParse(s, out var id) ? id : null;
+    }
+
+    private async Task OnServiceChangedAsync()
+    {
+        _units = (await Admissions.GetUnitsForServiceAsync(_model.ServiceHospitalId)).ToList();
+        if (_units.All(u => u.Id != _model.HospitalUnitId))
+        {
+            _model.HospitalUnitId = _units.FirstOrDefault()?.Id ?? 0;
+        }
+
+        _doctors = (await Admissions.GetDoctorsForServiceAsync(_model.ServiceHospitalId)).ToList();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (AuthState is null || _prefill is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_model.Motif) || string.IsNullOrWhiteSpace(_model.RoomCode) || string.IsNullOrWhiteSpace(_model.BedCode))
+        {
+            _error = "Motif, chambre et lit sont obligatoires.";
+            return;
+        }
+
+        _saving = true;
+        _error = null;
+        try
+        {
+            var auth = await AuthState;
+            var cmd = new CreateHospitalStayCommand
+            {
+                PatientAdmissionId = _model.PatientAdmissionId,
+                ServiceHospitalId = _model.ServiceHospitalId,
+                HospitalUnitId = _model.HospitalUnitId,
+                RoomCode = _model.RoomCode.Trim(),
+                BedCode = _model.BedCode.Trim(),
+                HospitalizationType = _model.HospitalizationType ?? "Médical",
+                Motif = _model.Motif.Trim(),
+                EntryDateUtc = _model.EntryDateUtc == default ? DateTime.UtcNow : _model.EntryDateUtc,
+                ExpectedDischargeDateUtc = _expectedDischarge.HasValue
+                    ? DateTime.SpecifyKind(_expectedDischarge.Value.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc)
+                    : null,
+                InitialObservation = _model.InitialObservation,
+                TreatingDoctorId = _model.TreatingDoctorId,
+            };
+
+            var (ok, err, stayId) = await Hospitalisation.CreateStayAsync(cmd, auth.User);
+            if (!ok || stayId is null)
+            {
+                _error = err ?? "Erreur.";
+                return;
+            }
+
+            Nav.NavigateTo($"/mod/hospitalisations/{stayId.Value}");
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private sealed class CreateFormModel
+    {
+        public int PatientAdmissionId { get; set; }
+        public int ServiceHospitalId { get; set; }
+        public int HospitalUnitId { get; set; }
+        public string? RoomCode { get; set; }
+        public string? BedCode { get; set; }
+        public string? HospitalizationType { get; set; }
+        public string? Motif { get; set; }
+        public DateTime EntryDateUtc { get; set; }
+        public string? InitialObservation { get; set; }
+        public int? TreatingDoctorId { get; set; }
+    }
+}

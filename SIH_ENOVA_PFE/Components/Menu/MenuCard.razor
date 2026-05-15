@@ -25,6 +25,11 @@
         "cash" => CashIcon,
         "wallet" => WalletIcon,
         "invoice" => InvoiceIcon,
+        "clipboard" => ClipboardIcon,
+        "prescription" => PrescriptionIcon,
+        "stethoscope" => StethoscopeIcon,
+        "settings" => SettingsIcon,
+        "user" => UserIcon,
         _ => DefaultIcon,
     };
 
@@ -135,6 +140,61 @@
         builder.AddAttribute(3, "stroke", "currentColor");
         builder.AddAttribute(4, "stroke-width", "1.75");
         builder.AddMarkupContent(5, "<path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z\"/><path d=\"M14 2v6h6\"/><path d=\"M16 13H8\"/><path d=\"M16 17H8\"/><path d=\"M10 9H8\"/>");
+        builder.CloseElement();
+    };
+
+    private static RenderFragment ClipboardIcon => builder =>
+    {
+        builder.OpenElement(0, "svg");
+        builder.AddAttribute(1, "viewBox", "0 0 24 24");
+        builder.AddAttribute(2, "fill", "none");
+        builder.AddAttribute(3, "stroke", "currentColor");
+        builder.AddAttribute(4, "stroke-width", "1.75");
+        builder.AddMarkupContent(5, "<path d=\"M9 3h6l1 2h3v16H5V5h3l1-2Z\"/><path d=\"M9 9h6M9 13h6M9 17h4\"/>");
+        builder.CloseElement();
+    };
+
+    private static RenderFragment PrescriptionIcon => builder =>
+    {
+        builder.OpenElement(0, "svg");
+        builder.AddAttribute(1, "viewBox", "0 0 24 24");
+        builder.AddAttribute(2, "fill", "none");
+        builder.AddAttribute(3, "stroke", "currentColor");
+        builder.AddAttribute(4, "stroke-width", "1.75");
+        builder.AddMarkupContent(5, "<path d=\"M6 3h9l3 3v15H6z\"/><path d=\"M14 3v4h4\"/><path d=\"M9 12h6M9 16h4\"/>");
+        builder.CloseElement();
+    };
+
+    private static RenderFragment StethoscopeIcon => builder =>
+    {
+        builder.OpenElement(0, "svg");
+        builder.AddAttribute(1, "viewBox", "0 0 24 24");
+        builder.AddAttribute(2, "fill", "none");
+        builder.AddAttribute(3, "stroke", "currentColor");
+        builder.AddAttribute(4, "stroke-width", "1.75");
+        builder.AddMarkupContent(5, "<path d=\"M6 3v6a4 4 0 0 0 8 0V3\"/><path d=\"M10 13v2a5 5 0 0 0 10 0v-2\"/><circle cx=\"20\" cy=\"10\" r=\"2\"/>");
+        builder.CloseElement();
+    };
+
+    private static RenderFragment SettingsIcon => builder =>
+    {
+        builder.OpenElement(0, "svg");
+        builder.AddAttribute(1, "viewBox", "0 0 24 24");
+        builder.AddAttribute(2, "fill", "none");
+        builder.AddAttribute(3, "stroke", "currentColor");
+        builder.AddAttribute(4, "stroke-width", "1.75");
+        builder.AddMarkupContent(5, "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83\"/>");
+        builder.CloseElement();
+    };
+
+    private static RenderFragment UserIcon => builder =>
+    {
+        builder.OpenElement(0, "svg");
+        builder.AddAttribute(1, "viewBox", "0 0 24 24");
+        builder.AddAttribute(2, "fill", "none");
+        builder.AddAttribute(3, "stroke", "currentColor");
+        builder.AddAttribute(4, "stroke-width", "1.75");
+        builder.AddMarkupContent(5, "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/>");
         builder.CloseElement();
     };
 

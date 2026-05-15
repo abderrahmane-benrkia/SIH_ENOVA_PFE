@@ -1,0 +1,288 @@
+/* VitaCore — Module Gestion de facturation (hub type Enova) */
+
+.fact-mod {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 0.25rem 2.5rem;
+}
+
+.fact-mod__crumb {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #64748b;
+    margin: 0 0 1.25rem;
+}
+
+.fact-mod__crumb a {
+    color: #2563eb;
+    text-decoration: none;
+}
+
+.fact-mod__crumb a:hover {
+    text-decoration: underline;
+}
+
+.fact-mod__crumb-sep {
+    opacity: 0.45;
+}
+
+.fact-mod__hero {
+    margin-bottom: 2rem;
+}
+
+.fact-mod__kicker {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #0ea5e9;
+    margin: 0 0 0.35rem;
+}
+
+.fact-mod__title {
+    font-size: clamp(1.25rem, 2.2vw, 1.75rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    margin: 0;
+    color: #0f172a;
+}
+
+.fact-mod__lead {
+    margin: 0.5rem 0 0;
+    color: #64748b;
+    font-size: 0.92rem;
+    max-width: 52ch;
+}
+
+/* Hub — deux tuiles hexagonales (sans pré-admissions) */
+.fact-hex-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: stretch;
+    gap: clamp(1.5rem, 4vw, 3rem);
+    padding: 1rem 0 2rem;
+    max-width: 720px;
+    margin: 0 auto;
+}
+
+.fact-hex-card {
+    flex: 0 1 220px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    text-decoration: none;
+    color: inherit;
+    transition: transform 0.2s ease;
+}
+
+.fact-hex-card:hover {
+    transform: translateY(-4px);
+    color: inherit;
+}
+
+.fact-hex-card:focus-visible {
+    outline: none;
+}
+
+.fact-hex-card:focus-visible .fact-hex-card__shape {
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.35), 0 18px 40px rgba(15, 23, 42, 0.12);
+}
+
+.fact-hex-card__shape {
+    width: clamp(140px, 22vw, 180px);
+    aspect-ratio: 1 / 1.12;
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    display: grid;
+    place-items: center;
+    margin-bottom: 0.85rem;
+    background: linear-gradient(160deg, #f8fafc 0%, #e2e8f0 100%);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
+    transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.fact-hex-card:hover .fact-hex-card__shape {
+    border-color: rgba(37, 99, 235, 0.35);
+    box-shadow: 0 18px 44px rgba(37, 99, 235, 0.15);
+}
+
+.fact-hex-card--admissions .fact-hex-card__shape {
+    background: linear-gradient(160deg, #eff6ff 0%, #dbeafe 55%, #bfdbfe 100%);
+}
+
+.fact-hex-card--patients .fact-hex-card__shape {
+    background: linear-gradient(160deg, #f0fdf4 0%, #dcfce7 55%, #bbf7d0 100%);
+}
+
+.fact-hex-card__icon {
+    color: #1e40af;
+}
+
+.fact-hex-card--patients .fact-hex-card__icon {
+    color: #166534;
+}
+
+.fact-hex-card__label {
+    font-size: 0.82rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #0f172a;
+}
+
+.fact-mod__hint {
+    text-align: center;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #2563eb;
+    margin: 0;
+    padding: 0.75rem 1rem;
+    border-radius: 12px;
+    background: rgba(37, 99, 235, 0.06);
+    border: 1px solid rgba(37, 99, 235, 0.12);
+}
+
+/* Layout avec menu latéral dossier facturation */
+.fact-mod-layout {
+    display: grid;
+    grid-template-columns: minmax(220px, 260px) 1fr;
+    gap: 1.25rem;
+    align-items: start;
+}
+
+@media (max-width: 900px) {
+    .fact-mod-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+.fact-mod-nav {
+    border-radius: 16px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: var(--ds-shadow-sm);
+    padding: 0.75rem 0;
+    overflow: hidden;
+}
+
+.fact-mod-nav__brand {
+    padding: 0.65rem 1rem 0.85rem;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #475569;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.fact-mod-nav__group-title {
+    padding: 0.65rem 1rem 0.35rem;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.fact-mod-nav__link {
+    display: block;
+    padding: 0.45rem 1rem 0.45rem 1.35rem;
+    font-size: 0.86rem;
+    font-weight: 550;
+    color: #334155;
+    text-decoration: none;
+    border-left: 3px solid transparent;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.fact-mod-nav__link:hover {
+    background: rgba(37, 99, 235, 0.06);
+    color: #1d4ed8;
+}
+
+.fact-mod-nav__link--active {
+    background: rgba(37, 99, 235, 0.1);
+    border-left-color: #2563eb;
+    color: #1d4ed8;
+    font-weight: 650;
+}
+
+.fact-mod-nav__link--disabled {
+    opacity: 0.5;
+    pointer-events: none;
+    cursor: default;
+}
+
+.fact-mod-nav__back {
+    display: block;
+    margin: 0.5rem 1rem 0;
+    font-size: 0.8rem;
+    color: #64748b;
+    text-decoration: none;
+}
+
+.fact-mod-nav__back:hover {
+    color: #2563eb;
+}
+
+.fact-mod-main {
+    min-width: 0;
+}
+
+.fact-mod-panel {
+    border-radius: 16px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: var(--ds-shadow-sm);
+    padding: 1.25rem 1.35rem;
+}
+
+.fact-mod-menu-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 1rem;
+}
+
+.fact-mod-menu-card {
+    display: block;
+    padding: 1.1rem 1.15rem;
+    border-radius: 14px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: #fff;
+    text-decoration: none;
+    color: inherit;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.fact-mod-menu-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(37, 99, 235, 0.3);
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+    color: inherit;
+}
+
+.fact-mod-menu-card__title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    margin: 0 0 0.35rem;
+    color: #0f172a;
+}
+
+.fact-mod-menu-card__desc {
+    font-size: 0.8rem;
+    color: #64748b;
+    margin: 0;
+    line-height: 1.45;
+}
+
+.fact-mod-menu-card--soon {
+    opacity: 0.65;
+    pointer-events: none;
+}

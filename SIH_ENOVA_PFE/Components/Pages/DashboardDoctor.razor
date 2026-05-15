@@ -1,5 +1,5 @@
 @page "/dashboard-doctor"
-@attribute [Authorize(Roles = "Doctor")]
+@attribute [Authorize(Roles = Rbac.DashboardDoctorRoles)]
 @rendermode InteractiveServer
 
 <PageTitle>Tableau de bord Médecin</PageTitle>
@@ -10,6 +10,6 @@
             <h1 class="h3 mb-1">Bienvenue</h1>
             <div class="text-secondary">Rôle : <span class="fw-semibold">Doctor</span></div>
         </div>
-        <a class="btn btn-outline-danger" href="/auth/logout">Déconnexion</a>
+        <LogoutButton CssClass="btn btn-outline-danger">Déconnexion</LogoutButton>
     </div>
 </div>

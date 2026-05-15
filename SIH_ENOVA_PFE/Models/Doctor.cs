@@ -15,5 +15,7 @@ public class Doctor
 
     public int ServiceHospitalId { get; set; }
     public ServiceHospital? ServiceHospital { get; set; }
+
+    public ICollection<Consultation> Consultations { get; set; } = new List<Consultation>();
 }
 

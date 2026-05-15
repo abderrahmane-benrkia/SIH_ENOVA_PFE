@@ -1,30 +1,206 @@
 @inherits LayoutComponentBase
+@implements IDisposable
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Security
+@using SIH_ENOVA_PFE.Services.Admin
+@using SIH_ENOVA_PFE.Services.Menu
+
 @inject NavigationManager Nav
+@inject MenuService MenuService
 
-<div class="portal-root">
-    <header class="portal-header">
-        <div class="portal-header__left">
-            <a class="portal-brand" href="/menu" title="Menu principal">
-                <span class="portal-brand__mark" aria-hidden="true"></span>
-                <span class="portal-brand__text">VitaCore</span>
+<div id="sih-ds-shell" class="ds-shell">
+    <aside class="ds-sidebar" aria-label="Navigation principale">
+        <div class="ds-sidebar__brand">
+            <span class="ds-sidebar__mark" aria-hidden="true"></span>
+            <span class="ds-sidebar__title">VitaCore</span>
+        </div>
+
+        <div class="ds-sidebar__scroll">
+        <p class="ds-sidebar__section-label">Espace</p>
+        <nav class="ds-nav">
+            @if (NavRouteAllowed("/menu"))
+            {
+                <a class="@NavLinkClass("/menu")" href="/menu" title="Menu principal">
+                    <span class="ds-nav__ico" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                    </span>
+                    <span class="ds-nav__text">Tableau de bord</span>
+                </a>
+            }
+            @if (Rbac.CanShowDossierConsultation(_role))
+            {
+                <a class="@NavLinkClass("/mod/dossier-consultation")" href="/mod/dossier-consultation" title="Dossier de Consultation">
+                    <span class="ds-nav__ico" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
+                    </span>
+                    <span class="ds-nav__text">Dossier de Consultation</span>
+                </a>
+            }
+            @if (NavRouteAllowed("/mod/rdv"))
+            {
+                <a class="@NavLinkClass("/mod/rdv")" href="/mod/rdv" title="Planification Hospitalière (Gestion RDV)">
+                    <span class="ds-nav__ico" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                    </span>
+                    <span class="ds-nav__text">Planification RDV</span>
+                </a>
+            }
+            @if (NavRouteAllowed("/mod/pharmacie"))
+            {
+                <a class="@NavLinkClass("/mod/pharmacie")" href="/mod/pharmacie" title="Pharmacie">
+                    <span class="ds-nav__ico" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10.5 20.5L3.5 13.5a5 5 0 0 1 7-7l7 7a5 5 0 0 1-7 7z"/><path d="M8.5 8.5l7 7"/></svg>
+                    </span>
+                    <span class="ds-nav__text">Pharmacie</span>
+                </a>
+            }
+            @if (NavRouteAllowed("/mod/hospitalisations"))
+            {
+                <a class="@NavLinkClass("/mod/hospitalisations")" href="/mod/hospitalisations" title="Hospitalisation">
+                    <span class="ds-nav__ico" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7"/><path d="M1 7h22"/><path d="M8 12h8M12 8v8"/></svg>
+                    </span>
+                    <span class="ds-nav__text">Hospitalisation</span>
+                </a>
+            }
+            @if (NavRouteAllowed("/mod/urgence"))
+            {
+                <a class="@NavLinkClass("/mod/urgence")" href="/mod/urgence" title="Urgence">
+                    <span class="ds-nav__ico" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+                    </span>
+                    <span class="ds-nav__text">Urgence</span>
+                </a>
+            }
+            @if (Rbac.CanShowBlocOperatoire(_role))
+            {
+                <a class="@NavLinkClass("/mod/bloc-operatoire")" href="/mod/bloc-operatoire" title="Bloc Opératoire">
+                    <span class="ds-nav__ico" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 2l4 4-10 10-4 1 1-4 9-9z"/></svg>
+                    </span>
+                    <span class="ds-nav__text">Bloc Opératoire</span>
+                </a>
+            }
+            @if (NavRouteAllowed("/mod/regie"))
+            {
+                <a class="@NavLinkClass("/mod/regie")" href="/mod/regie" title="Régie">
+                    <span class="ds-nav__ico" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+                    </span>
+                    <span class="ds-nav__text">Régie</span>
+                </a>
+            }
+            @if (NavRouteAllowed("/mod/recouvrement"))
+            {
+                <a class="@NavLinkClass("/mod/recouvrement")" href="/mod/recouvrement" title="Recouvrement">
+                    <span class="ds-nav__ico" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6"/></svg>
+                    </span>
+                    <span class="ds-nav__text">Recouvrement</span>
+                </a>
+            }
+            @if (NavRouteAllowed("/mod/facturation"))
+            {
+                <a class="@NavLinkClass("/mod/facturation")" href="/mod/facturation" title="Gestion de Facturation">
+                    <span class="ds-nav__ico" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h6M9 17h4"/></svg>
+                    </span>
+                    <span class="ds-nav__text">Facturation</span>
+                </a>
+            }
+            <a class="@NavLinkClass("/settings")" href="/settings" title="Paramètres">
+                <span class="ds-nav__ico" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+                </span>
+                <span class="ds-nav__text">Paramètres</span>
             </a>
-        </div>
-        <div class="portal-header__center">
-            <p class="portal-welcome">@_welcomeText</p>
-        </div>
-        <div class="portal-header__right">
-            <a class="portal-link" href="/about">À propos</a>
-            <a class="portal-link" href="/settings">Paramètres</a>
-            <span class="portal-user" title="Utilisateur connecté">@_userDisplay</span>
-            <a class="portal-logout" href="/auth/logout">Déconnexion</a>
-        </div>
-    </header>
+        </nav>
 
-    <main class="portal-body">
-        @Body
-    </main>
+        @if (Rbac.IsNationalAdmin(_role))
+        {
+            <p class="ds-sidebar__section-label">National</p>
+            <nav class="ds-nav">
+                <a class="@NavLinkClass("/admin/etablissements")" href="/admin/etablissements">
+                    <span class="ds-nav__ico" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 21h18M5 21V7l8-4 8 4v14M9 21v-4h6v4"/></svg>
+                    </span>
+                    <span class="ds-nav__text">Établissements</span>
+                </a>
+                <a class="@NavLinkClass("/admin/local-admins")" href="/admin/local-admins">
+                    <span class="ds-nav__ico" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    </span>
+                    <span class="ds-nav__text">Admins locaux</span>
+                </a>
+            </nav>
+        }
+
+        @if (Rbac.IsLocalAdmin(_role) || Rbac.IsNationalAdmin(_role))
+        {
+            <p class="ds-sidebar__section-label">Local</p>
+            <nav class="ds-nav">
+                <a class="@NavLinkClass("/admin/users")" href="/admin/users">
+                    <span class="ds-nav__ico" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    </span>
+                    <span class="ds-nav__text">Utilisateurs</span>
+                </a>
+            </nav>
+        }
+        </div>
+    </aside>
+
+    <div class="ds-shell__main">
+        <header class="ds-topbar">
+            <div class="ds-topbar__row">
+                <div class="ds-topbar__left">
+                    <SidebarToggle />
+                    <p class="ds-topbar__welcome">@_welcomeText</p>
+                </div>
+                <div class="ds-topbar__actions">
+                    @if (Rbac.IsNationalAdmin(_role))
+                    {
+                        <NationalPicker />
+                    }
+                    <a class="ds-link-quiet" href="/settings">Paramètres</a>
+                    <span class="ds-user-pill" title="Compte">@_userDisplay</span>
+                    <LogoutButton CssClass="ds-logout">Déconnexion</LogoutButton>
+                </div>
+            </div>
+            <div class="ds-breadcrumb-bar">
+                <ul class="ds-breadcrumb">
+                    @foreach (var c in _breadcrumbs)
+                    {
+                        <li>
+                            @if (c.Href is not null && !c.IsCurrent)
+                            {
+                                <a href="@c.Href">@c.Text</a>
+                            }
+                            else
+                            {
+                                <span>@c.Text</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            </div>
+        </header>
+
+        <main class="ds-content ds-page-enter">
+            @Body
+        </main>
+
+        <footer class="ds-footer">
+            Plateforme hospitalière VitaCore — expérience unifiée sécurisée
+        </footer>
+    </div>
+</div>
+
+<div id="blazor-error-ui">
+    Une erreur s’est produite.
+    <a href="" class="reload">Recharger</a>
+    <a class="dismiss">🗙</a>
 </div>
 
 @code {
@@ -32,8 +208,34 @@
 
     private string _welcomeText = "Bienvenue";
     private string _userDisplay = "—";
+    private string? _role;
+    private int? _userId;
+    private HashSet<string> _allowedNavRoutes = new(StringComparer.OrdinalIgnoreCase);
+    private bool _navRoutesReady;
+
+    private readonly List<BreadcrumbItem> _breadcrumbs = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        Nav.LocationChanged += OnLocationChanged;
+        await RefreshIdentityAsync();
+        await RefreshNavRoutesAsync();
+        RebuildBreadcrumbs();
+    }
 
     protected override async Task OnParametersSetAsync()
+    {
+        await RefreshIdentityAsync();
+        await RefreshNavRoutesAsync();
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        RebuildBreadcrumbs();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async Task RefreshIdentityAsync()
     {
         if (AuthenticationStateTask is null)
         {
@@ -47,11 +249,130 @@
             return;
         }
 
+        var name = user.Identity?.Name ?? "Utilisateur";
         var full = user.FindFirstValue(ClaimTypes.GivenName);
-        var name = user.Identity?.Name;
-        _userDisplay = !string.IsNullOrWhiteSpace(name) ? name! : "Utilisateur";
+        _userDisplay = name;
         _welcomeText = string.IsNullOrWhiteSpace(full)
-            ? $"Bienvenue, {_userDisplay}"
+            ? $"Bienvenue, {name}"
             : $"Bienvenue, {full}";
+
+        _role = user.FindFirstValue(ClaimTypes.Role);
+
+        var idStr = user.FindFirstValue("UserId") ?? user.FindFirstValue(ClaimTypes.NameIdentifier);
+        _userId = int.TryParse(idStr, out var uid) ? uid : null;
+    }
+
+    private async Task RefreshNavRoutesAsync()
+    {
+        _navRoutesReady = false;
+        _allowedNavRoutes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        if (_userId is not int userId)
+        {
+            return;
+        }
+
+        try
+        {
+            var routes = await MenuService.GetAllowedRoutesForUserAsync(userId);
+            _allowedNavRoutes = routes.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            _navRoutesReady = true;
+        }
+        catch
+        {
+            _navRoutesReady = false;
+        }
+    }
+
+    private bool NavRouteAllowed(string route)
+    {
+        if (!_navRoutesReady || _allowedNavRoutes.Count == 0)
+        {
+            return NavRouteAllowedByRole(route);
+        }
+
+        return _allowedNavRoutes.Contains(OfficialModuleCatalog.NormalizeRoute(route));
+    }
+
+    private bool NavRouteAllowedByRole(string route) => route switch
+    {
+        "/menu" => true,
+        "/mod/dossier-consultation" => Rbac.CanShowDossierConsultation(_role),
+        "/mod/rdv" => Rbac.CanShowRdv(_role),
+        "/mod/pharmacie" => Rbac.CanShowPharmacie(_role),
+        "/mod/hospitalisations" => Rbac.CanShowHospitalisation(_role),
+        "/mod/urgence" => Rbac.CanShowUrgence(_role),
+        "/mod/bloc-operatoire" => Rbac.CanShowBlocOperatoire(_role),
+        "/mod/regie" => Rbac.CanShowRegie(_role),
+        "/mod/recouvrement" => Rbac.CanShowRecouvrement(_role),
+        "/mod/facturation" => Rbac.CanShowFacturationHubSidebar(_role),
+        _ => false,
+    };
+
+    private string NavLinkClass(string href)
+    {
+        var path = "/" + (Nav.ToBaseRelativePath(Nav.Uri) ?? string.Empty).Trim('/');
+        href = href.TrimEnd('/');
+        path = path.TrimEnd('/');
+        if (path.Length == 0)
+        {
+            path = "/";
+        }
+
+        var active = string.Equals(path, href, StringComparison.OrdinalIgnoreCase)
+                     || (href != "/menu" && path.StartsWith(href + "/", StringComparison.OrdinalIgnoreCase));
+
+        return active ? "ds-nav__link ds-nav__link--active" : "ds-nav__link";
+    }
+
+    private void RebuildBreadcrumbs()
+    {
+        _breadcrumbs.Clear();
+        var path = "/" + (Nav.ToBaseRelativePath(Nav.Uri) ?? string.Empty).Trim('/');
+        if (string.IsNullOrWhiteSpace(path) || path == "/")
+        {
+            path = "/menu";
+        }
+
+        _breadcrumbs.Add(new BreadcrumbItem("Accueil", "/menu", false));
+
+        static string Title(string s) => s switch
+        {
+            "menu" => "Menu principal",
+            "patients" => "Patients",
+            "mod" => "Modules métier",
+            "dossier-consultation" => "Dossier consultation",
+            "consultation" => "Consultation",
+            "admissions" => "Admissions",
+            "bilans" => "Bilans",
+            "ordonnances" => "Ordonnances",
+            "hospitalisations" => "Hospitalisation",
+            "settings" => "Paramètres",
+            "admin" => "Administration",
+            "etablissements" => "Établissements",
+            "local-admins" => "Administrateurs locaux",
+            "users" => "Utilisateurs",
+            "create" => "Création",
+            "details" => "Détail",
+            "edit" => "Édition",
+            _ => s,
+        };
+
+        var segments = path.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var acc = "";
+        for (var i = 0; i < segments.Length; i++)
+        {
+            acc += "/" + segments[i];
+            var isLast = i == segments.Length - 1;
+            var text = Title(segments[i]);
+            _breadcrumbs.Add(new BreadcrumbItem(text, isLast ? null : acc, isLast));
+        }
+    }
+
+    private sealed record BreadcrumbItem(string Text, string? Href, bool IsCurrent);
+
+    public void Dispose()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
     }
 }

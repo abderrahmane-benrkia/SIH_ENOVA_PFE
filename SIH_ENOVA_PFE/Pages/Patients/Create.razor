@@ -1,0 +1,122 @@
+@page "/patients/create"
+@attribute [Authorize(Roles = Rbac.PatientCareStaff)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using SIH_ENOVA_PFE.Components.Patients
+@using SIH_ENOVA_PFE.Services.Patients
+
+@inject PatientService PatientService
+@inject AuthenticationStateProvider AuthState
+@inject NavigationManager Nav
+
+<PageTitle>Nouveau patient — VitaCore</PageTitle>
+
+<div class="pat-page">
+    <header class="pat-hero ds-fade-in">
+        <p class="pat-hero__kicker">Création</p>
+        <h1 class="pat-hero__title">Créer une identité patient</h1>
+        <p class="pat-hero__lead">Dossier unique par établissement propriétaire ; IPP généré automatiquement après enregistrement.</p>
+    </header>
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger border-0 shadow-sm">@_error</div>
+    }
+
+    <PatientEditForm Model="_model"
+                     ShowSaveAndOpen="true"
+                     OnSave="SaveAsync"
+                     OnSaveAndOpenFolder="SaveAndOpenAsync"
+                     OnCancel="Cancel"
+                     PhotoChanged="OnPhoto" />
+</div>
+
+@code {
+    private readonly PatientFormModel _model = new()
+    {
+        BirthDate = DateOnly.FromDateTime(DateTime.Today.AddYears(-30)),
+    };
+
+    private IBrowserFile? _photo;
+    private ClaimsPrincipal? _user;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _user = state.User;
+    }
+
+    private void OnPhoto(InputFileChangeEventArgs e)
+    {
+        _photo = e.FileCount > 0 ? e.File : null;
+    }
+
+    private async Task SaveAsync()
+    {
+        await SubmitAsync(openAfter: false);
+    }
+
+    private async Task SaveAndOpenAsync()
+    {
+        await SubmitAsync(openAfter: true);
+    }
+
+    private async Task SubmitAsync(bool openAfter)
+    {
+        if (_user is null)
+        {
+            return;
+        }
+
+        _error = null;
+        try
+        {
+            var (id, err) = await PatientService.CreateAsync(_model, _user);
+            if (err is not null)
+            {
+                _error = err;
+                return;
+            }
+
+            await UploadPhotoIfNeededAsync(id);
+
+            if (openAfter)
+            {
+                Nav.NavigateTo($"/patients/details/{id}");
+            }
+            else
+            {
+                Nav.NavigateTo("/patients");
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task UploadPhotoIfNeededAsync(int patientId)
+    {
+        if (_photo is null || _user is null)
+        {
+            return;
+        }
+
+        var name = _photo.Name;
+        var ext = Path.GetExtension(name).ToLowerInvariant();
+        if (ext is not ".jpg" and not ".jpeg" and not ".png" and not ".webp")
+        {
+            return;
+        }
+
+        await using var stream = _photo.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
+        await PatientService.SavePhotoAsync(patientId, stream, ext, _user);
+    }
+
+    private void Cancel() => Nav.NavigateTo("/patients");
+}

@@ -1,17 +1,4 @@
-/* VitaCore — production login (desktop-first, full-width fields, no collapsed inputs) */
-:root {
-    --vc-primary: #2563eb;
-    --vc-secondary: #14b8a6;
-    --vc-accent: #0f172a;
-    --vc-border: #d1d5db;
-    --vc-border-focus: #2563eb;
-    --vc-label: #374151;
-    --vc-text-muted: #6b7280;
-    --vc-input-h: 48px;
-    --vc-radius-input: 10px;
-    --vc-field-gap: 12px;
-    --vc-btn-mt: 18px;
-}
+/* VitaCore — production login (aligné sur le design system global) */
 
 @keyframes vc-card-enter {
     from {
@@ -43,6 +30,17 @@
 }
 
 .login-root {
+    --vc-primary: var(--ds-primary, #2563eb);
+    --vc-secondary: var(--ds-secondary, #0ea5e9);
+    --vc-accent: var(--ds-text, #0f172a);
+    --vc-border: var(--ds-border, #e5e7eb);
+    --vc-border-focus: var(--ds-primary, #2563eb);
+    --vc-label: #334155;
+    --vc-text-muted: var(--ds-muted, #64748b);
+    --vc-input-h: 48px;
+    --vc-radius-input: 14px;
+    --vc-field-gap: 12px;
+    --vc-btn-mt: 18px;
     position: relative;
     min-height: 100vh;
     min-height: 100dvh;
@@ -51,9 +49,34 @@
     box-sizing: border-box;
     overflow-x: clip;
     overflow-y: auto;
-    background: #f1f5f9;
+    background: var(--ds-bg, #f8fbff);
     display: flex;
     flex-direction: column;
+}
+
+.field--remember {
+    margin-top: 0.15rem;
+}
+
+.login-remember {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--vc-text-muted);
+    cursor: pointer;
+    user-select: none;
+}
+
+.login-remember .form-check-input {
+    margin-top: 0.2rem;
+    border-radius: 6px;
+    border-color: rgba(148, 163, 184, 0.65);
+}
+
+.login-remember .form-check-input:focus {
+    box-shadow: var(--ds-focus, 0 0 0 3px rgba(37, 99, 235, 0.28));
 }
 
 .login-split {
@@ -256,7 +279,7 @@
     justify-content: center;
     width: 100%;
     min-width: 0;
-    padding: clamp(16px, 3vh, 32px) max(12px, 3vw);
+    padding: clamp(1rem, 3dvh, 2rem) clamp(0.75rem, 3vw, 2rem);
     box-sizing: border-box;
     background:
         radial-gradient(ellipse 90% 70% at 50% 42%, rgba(37, 99, 235, 0.06) 0%, transparent 52%),
@@ -284,13 +307,13 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-    width: 460px;
-    max-width: min(460px, calc(100vw - 32px));
-    padding: 28px 32px 30px;
+    width: min(100%, clamp(20rem, 88vw, 28.75rem));
+    max-width: min(28.75rem, calc(100vw - 2rem));
+    padding: clamp(1.25rem, 3vw, 1.75rem) clamp(1.1rem, 3vw, 2rem) clamp(1.35rem, 3vw, 1.85rem);
     box-sizing: border-box;
-    border-radius: 22px;
+    border-radius: 1.375rem;
     margin: auto;
-    min-height: min(520px, calc(100dvh - 48px));
+    min-height: min(32.5rem, calc(100dvh - 3rem));
     background: rgba(255, 255, 255, 0.97);
     border: 1px solid rgba(255, 255, 255, 0.95);
     box-shadow:

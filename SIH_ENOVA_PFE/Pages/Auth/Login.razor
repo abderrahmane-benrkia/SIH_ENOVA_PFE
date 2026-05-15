@@ -6,12 +6,15 @@
 @using System.ComponentModel.DataAnnotations
 @using System.Text.Json
 @using System.Threading
+@using Microsoft.AspNetCore.Components
 @using Microsoft.JSInterop
 @using SIH_ENOVA_PFE.Services.Auth
 
 @inject AuthService AuthService
 @inject NavigationManager Nav
 @inject IJSRuntime Js
+
+@implements IAsyncDisposable
 
 <PageTitle>Connexion — VitaCore Health Systems</PageTitle>
 
@@ -122,8 +125,8 @@
                     <InputText id="username"
                                class="field-input"
                                @bind-Value="_model.Username"
-                               @onblur="LoadAssignmentAsync"
-                               disabled="@(_submitting || _assigning)"
+                               @bind-Value:after="ScheduleLoadAssignmentAsync"
+                               disabled="@_submitting"
                                autocomplete="username" />
                 </div>
                 <ValidationMessage For="() => _model.Username" />
@@ -166,6 +169,13 @@
                     </button>
                 </div>
                 <ValidationMessage For="() => _model.Password" />
+            </div>
+
+            <div class="field field--remember">
+                <label class="login-remember" for="remember-me">
+                    <input id="remember-me" type="checkbox" class="form-check-input" @bind="_rememberMe" disabled="@(_submitting || _assigning)" />
+                    <span>Se souvenir de moi sur cet appareil</span>
+                </label>
             </div>
 
             <div class="field">
@@ -233,76 +243,189 @@
 
 @code {
     private readonly LoginModel _model = new();
+    private bool _rememberMe;
     private bool _showPassword;
     private bool _submitting;
     private bool _assigning;
+    private bool _hardNavigateIssued;
     private bool _showAuthError;
     private bool _showInactive;
 
     private string _serviceText = string.Empty;
     private string _unitText = string.Empty;
 
-    private readonly SemaphoreSlim _dbGate = new(1, 1);
+    private readonly object _assignmentLock = new();
+    private CancellationTokenSource? _assignmentDebounceCts;
 
     private void TogglePassword() => _showPassword = !_showPassword;
 
-    private async Task LoadAssignmentAsync()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        await _dbGate.WaitAsync();
+        if (firstRender && !string.IsNullOrWhiteSpace(_model.Username))
+        {
+            await LoadAssignmentCoreAsync();
+        }
+    }
+
+    private async Task PopulateAssignmentFieldsAsync()
+    {
+        _serviceText = string.Empty;
+        _unitText = string.Empty;
+
+        var username = _model.Username.Trim();
+        if (username.Length == 0)
+        {
+            return;
+        }
+
+        var assignment = await AuthService.GetAssignmentByUsernameAsync(username);
+        if (assignment.ServiceId is int)
+        {
+            _serviceText = string.IsNullOrWhiteSpace(assignment.ServiceName)
+                ? "—"
+                : assignment.ServiceName;
+        }
+
+        if (assignment.UnitId is int)
+        {
+            _unitText = string.IsNullOrWhiteSpace(assignment.UnitName)
+                ? "—"
+                : assignment.UnitName;
+        }
+    }
+
+    private async Task ScheduleLoadAssignmentAsync()
+    {
+        if (_submitting || _hardNavigateIssued)
+        {
+            return;
+        }
+
+        CancellationTokenSource cts;
+        lock (_assignmentLock)
+        {
+            try
+            {
+                _assignmentDebounceCts?.Cancel();
+            }
+            catch
+            {
+            }
+
+            _assignmentDebounceCts?.Dispose();
+            _assignmentDebounceCts = new CancellationTokenSource();
+            cts = _assignmentDebounceCts;
+        }
+
         try
         {
-            _assigning = true;
-            ClearAlerts();
-            _serviceText = string.Empty;
-            _unitText = string.Empty;
+            await Task.Delay(80, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
 
-            if (string.IsNullOrWhiteSpace(_model.Username))
+        if (_submitting || _hardNavigateIssued)
+        {
+            return;
+        }
+
+        await LoadAssignmentCoreAsync();
+    }
+
+    private async Task LoadAssignmentCoreAsync()
+    {
+        if (_submitting || _hardNavigateIssued)
+        {
+            return;
+        }
+
+        _assigning = true;
+        ClearAlerts();
+        try
+        {
+            try
             {
-                return;
+                await PopulateAssignmentFieldsAsync();
+            }
+            catch
+            {
+                // Chargement service/unité facultatif
             }
 
-            var assignment = await AuthService.GetAssignmentByUsernameAsync(_model.Username.Trim());
-
-            if (!string.IsNullOrWhiteSpace(assignment.ServiceName))
-            {
-                _serviceText = assignment.ServiceName;
-            }
-
-            if (!string.IsNullOrWhiteSpace(assignment.UnitName))
-            {
-                _unitText = assignment.UnitName;
-            }
+            await SafeStateHasChangedAsync();
         }
         finally
         {
             _assigning = false;
-            _dbGate.Release();
         }
     }
 
     private async Task HandleSubmitAsync()
     {
-        await _dbGate.WaitAsync();
+        if (_submitting || _hardNavigateIssued)
+        {
+            return;
+        }
+
+        ClearAlerts();
+        _submitting = true;
+        await SafeStateHasChangedAsync();
+
+        var username = _model.Username.Trim();
+
         try
         {
-            ClearAlerts();
-            _submitting = true;
+            try
+            {
+                await PopulateAssignmentFieldsAsync();
+            }
+            catch
+            {
+                /* même logique que LoadAssignment : ne pas bloquer la connexion */
+            }
 
-            var username = _model.Username.Trim();
+            await SafeStateHasChangedAsync();
 
-            var antiforgery = await Js.InvokeAsync<JsonElement>("enovaAuth.getJson", "/auth/antiforgery");
+            JsonElement antiforgery;
+            try
+            {
+                antiforgery = await Js.InvokeAsync<JsonElement>("enovaAuth.getJson", "/auth/antiforgery");
+            }
+            catch (JSDisconnectedException)
+            {
+                return;
+            }
+            catch (TaskCanceledException)
+            {
+                return;
+            }
+
             if (!TryReadAntiforgery(antiforgery, out var token, out var headerName) || string.IsNullOrWhiteSpace(token))
             {
                 _showAuthError = true;
                 return;
             }
 
-            var loginResponse = await Js.InvokeAsync<JsonElement>(
-                "enovaAuth.postJson",
-                "/auth/login",
-                new { username, password = _model.Password },
-                token,
-                headerName);
+            JsonElement loginResponse;
+            try
+            {
+                loginResponse = await Js.InvokeAsync<JsonElement>(
+                    "enovaAuth.postJson",
+                    "/auth/login",
+                    new { username, password = _model.Password },
+                    token,
+                    headerName);
+            }
+            catch (JSDisconnectedException)
+            {
+                return;
+            }
+            catch (TaskCanceledException)
+            {
+                return;
+            }
 
             if (!TryDeserializeLoginResponse(loginResponse, out var payload))
             {
@@ -312,7 +435,16 @@
 
             if (payload.Success)
             {
-                Nav.NavigateTo("/menu", forceLoad: true);
+                _hardNavigateIssued = true;
+                try
+                {
+                    Nav.NavigateTo("/menu", forceLoad: true);
+                }
+                catch (NavigationException)
+                {
+                    // Navigation à chargement complet : fin de circuit attendue
+                }
+
                 return;
             }
 
@@ -327,8 +459,52 @@
         finally
         {
             _submitting = false;
-            _dbGate.Release();
+            if (!_hardNavigateIssued)
+            {
+                await SafeStateHasChangedAsync();
+            }
         }
+    }
+
+    private async Task SafeStateHasChangedAsync()
+    {
+        try
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+        catch (NavigationException)
+        {
+        }
+        catch (TaskCanceledException)
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        CancellationTokenSource? cts;
+        lock (_assignmentLock)
+        {
+            cts = _assignmentDebounceCts;
+            _assignmentDebounceCts = null;
+        }
+
+        try
+        {
+            cts?.Cancel();
+        }
+        catch
+        {
+        }
+
+        cts?.Dispose();
+        await ValueTask.CompletedTask;
     }
 
     private void ClearAlerts()

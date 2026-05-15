@@ -1,0 +1,16 @@
+@page "/mod/laboratoire"
+@attribute [Authorize(Policy = AuthPolicies.LegacyModulesRetired)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+<PageTitle>Laboratoire — VitaCore</PageTitle>
+
+<section class="mod-placeholder">
+    <div class="mod-placeholder__card ds-fade-in">
+        <h1 class="mod-placeholder__title">Laboratoire</h1>
+        <p class="mod-placeholder__text">
+            Demandes d’analyses, résultats et traçabilité des prélèvements. Disponibilité prévue dans une prochaine livraison.
+        </p>
+        <a class="btn btn-primary px-4" href="/menu">Retour au menu</a>
+    </div>
+</section>

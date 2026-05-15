@@ -1,17 +1,22 @@
 ﻿@page "/"
+@attribute [AllowAnonymous]
+@layout SIH_ENOVA_PFE.Components.Layout.EmptyLayout
+
+@using Microsoft.AspNetCore.Components.Authorization
 
 @inject NavigationManager Nav
+@inject AuthenticationStateProvider AuthState
 
 <PageTitle>Redirection</PageTitle>
 
 @code {
-    protected override void OnAfterRender(bool firstRender)
+    protected override async Task OnInitializedAsync()
     {
-        if (!firstRender)
-        {
-            return;
-        }
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var target = state.User.Identity?.IsAuthenticated == true
+            ? "/menu"
+            : "/login";
 
-        Nav.NavigateTo("/login", forceLoad: true);
+        Nav.NavigateTo(target, replace: true);
     }
 }

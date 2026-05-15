@@ -1,0 +1,553 @@
+@page "/admin/users"
+@attribute [Authorize(Roles = Rbac.Admins)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using System.Security.Claims
+@using Microsoft.Extensions.Logging
+@using SIH_ENOVA_PFE.Components.Admin
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Services.Admin
+
+@inject UserManagementService UserManagement
+@inject AuthenticationStateProvider AuthState
+@inject CurrentEstablishmentService CurrentEtab
+@inject IJSRuntime Js
+@inject ILogger<Index> Logger
+
+<PageTitle>Utilisateurs — Gestion</PageTitle>
+
+<section class="um-page">
+    <header class="um-hero">
+        <div class="um-hero__text">
+            <p class="um-kicker">Administration</p>
+            <h1 class="um-title">Gestion des Utilisateurs</h1>
+            <p class="um-sub">Administration des comptes de votre établissement.</p>
+        </div>
+        @if (!_isNationalAdmin)
+        {
+            <button type="button" class="btn um-btn-primary btn-lg" @onclick="OpenCreateAsync">
+                <span class="me-1">+</span> Nouvel Utilisateur
+            </button>
+        }
+    </header>
+
+    @if (_isNationalAdmin && !_saReady)
+    {
+        <div class="um-loading">
+            <span class="spinner-border text-primary"></span>
+            <span>Préparation du périmètre…</span>
+        </div>
+    }
+    else if (_isNationalAdmin && !_viewAll && _scopeEtabId is null)
+    {
+        <div class="um-overlay">
+            <div class="um-overlay__card">
+                <div class="um-overlay__icon" aria-hidden="true">🏥</div>
+                <h2 class="um-overlay__title">Sélection requise</h2>
+                <p class="um-overlay__text">
+                    Sélectionnez un établissement dans le menu national pour afficher les utilisateurs locaux.
+                </p>
+                <a class="btn btn-primary btn-lg" href="/menu">Aller au menu</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="um-stats">
+            <div class="um-stat">
+                <p class="um-stat__label">Total utilisateurs</p>
+                <p class="um-stat__value">@_stats.Total</p>
+            </div>
+            <div class="um-stat um-stat--ok">
+                <p class="um-stat__label">Actifs</p>
+                <p class="um-stat__value">@_stats.Actifs</p>
+            </div>
+            <div class="um-stat um-stat--muted">
+                <p class="um-stat__label">Inactifs</p>
+                <p class="um-stat__value">@_stats.Inactifs</p>
+            </div>
+            <div class="um-stat um-stat--info">
+                <p class="um-stat__label">Services couverts</p>
+                <p class="um-stat__value">@_stats.ServicesCouverts</p>
+            </div>
+        </div>
+
+        <div class="um-panel">
+            <div class="um-toolbar">
+                <div class="um-search">
+                    <span class="um-search__ico" aria-hidden="true">⌕</span>
+                    <input class="form-control um-search__input"
+                           placeholder="Rechercher (nom, username, e-mail, CIN…)"
+                           @bind="_search" @bind:event="oninput" />
+                </div>
+
+                <div class="um-toolbar__actions">
+                    @if (_isNationalAdmin)
+                    {
+                        <label class="form-check form-switch um-switch">
+                            <input class="form-check-input" type="checkbox" @bind="_viewAll" @bind:after="OnScopeChanged">
+                            <span class="form-check-label">Voir tous les établissements</span>
+                        </label>
+                    }
+                    <button type="button" class="btn btn-outline-primary" @onclick="SearchAsync">Rechercher</button>
+                    <button type="button" class="btn btn-outline-secondary" @onclick="ClearSearchAsync">Réinitialiser</button>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(_bannerError))
+            {
+                <div class="alert alert-danger um-alert" role="alert">@_bannerError</div>
+            }
+            @if (!string.IsNullOrEmpty(_bannerSuccess))
+            {
+                <div class="alert alert-success um-alert" role="alert">@_bannerSuccess</div>
+            }
+
+            @if (_loading)
+            {
+                <div class="um-loading">
+                    <span class="spinner-border text-primary"></span>
+                    <span>Chargement…</span>
+                </div>
+            }
+            else
+            {
+                <UserTable Items="_rows"
+                           OnView="ViewAsync"
+                           OnEdit="EditAsync"
+                           OnResetPassword="OpenResetAsync"
+                           OnToggle="ToggleAsync"
+                           CanMutate="@(!_isNationalAdmin)" />
+            }
+        </div>
+    }
+</section>
+
+<UserForm Model="@_form"
+          Roles="@_roles"
+          Services="@_services"
+          Units="@_units"
+          Modules="@_modules"
+          Title="@_formTitle"
+          Subtitle="@_formSubtitle"
+          IsVisible="@_showForm"
+          Saving="@_savingForm"
+          SaveError="@_formSaveError"
+          OnCancel="CloseForm"
+          OnValidSave="SaveFormAsync" />
+
+@if (_detail is not null)
+{
+    <div class="app-modal-overlay" tabindex="-1" role="dialog" aria-modal="true">
+        <button type="button" class="app-modal-backdrop um-backdrop" @onclick="() => _detail = null" aria-label="Fermer"></button>
+        <div class="app-modal-root um-modal" @onclick:stopPropagation="true">
+                <header class="app-modal-header um-modal__head">
+                    <div>
+                        <h2 class="um-modal__title">@_detail.DisplayName</h2>
+                        <p class="um-modal__sub">Fiche utilisateur</p>
+                    </div>
+                    <button type="button" class="btn-close" @onclick="() => _detail = null"></button>
+                </header>
+                <div class="app-modal-body um-modal__body">
+                    <dl class="row um-dl">
+                        <dt class="col-sm-4">Username</dt>
+                        <dd class="col-sm-8"><code>@_detail.Username</code></dd>
+                        <dt class="col-sm-4">Rôle</dt>
+                        <dd class="col-sm-8">@(_detail.Role?.Name ?? "—")</dd>
+                        <dt class="col-sm-4">Service</dt>
+                        <dd class="col-sm-8">@(_detail.ServiceHospital?.Name ?? "—")</dd>
+                        <dt class="col-sm-4">Unité</dt>
+                        <dd class="col-sm-8">@(_detail.HospitalUnit?.Name ?? "—")</dd>
+                        <dt class="col-sm-4">E-mail</dt>
+                        <dd class="col-sm-8">@(_detail.Email ?? "—")</dd>
+                        <dt class="col-sm-4">Téléphone</dt>
+                        <dd class="col-sm-8">@(_detail.Phone ?? "—")</dd>
+                        <dt class="col-sm-4">CIN</dt>
+                        <dd class="col-sm-8">@(_detail.Cin ?? "—")</dd>
+                        <dt class="col-sm-4">Statut</dt>
+                        <dd class="col-sm-8">@(_detail.IsActive ? "Actif" : "Suspendu")</dd>
+                    </dl>
+                </div>
+                <footer class="app-modal-footer um-modal__foot">
+                    <button type="button" class="btn um-btn-primary" @onclick="() => _detail = null">Fermer</button>
+                </footer>
+        </div>
+    </div>
+}
+
+@if (_showReset)
+{
+    <div class="app-modal-overlay um-reset-overlay" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="um-reset-title">
+        <button type="button" class="app-modal-backdrop um-backdrop" @onclick="CloseReset" aria-label="Fermer"></button>
+        <div class="app-modal-root app-modal-root--narrow um-modal um-modal--reset" @onclick:stopPropagation="true">
+                <header class="app-modal-header um-modal__head">
+                    <h2 id="um-reset-title" class="um-modal__title">Réinitialiser le mot de passe</h2>
+                    <button type="button" class="btn-close" @onclick="CloseReset" aria-label="Fermer"></button>
+                </header>
+                <div class="app-modal-body um-modal__body um-modal__body--reset">
+                    <div class="um-reset-field">
+                        <label class="form-label" for="um-reset-pw">Nouveau mot de passe</label>
+                        <input id="um-reset-pw" type="password" class="form-control um-input" @bind="_resetPw" @bind:event="oninput" autocomplete="new-password" />
+                    </div>
+                    <div class="um-reset-field">
+                        <label class="form-label" for="um-reset-pw2">Confirmer</label>
+                        <input id="um-reset-pw2" type="password" class="form-control um-input" @bind="_resetPw2" @bind:event="oninput" autocomplete="new-password" />
+                    </div>
+                    <p class="form-text um-reset-hint">@PasswordRules.RequirementsHint</p>
+                </div>
+                <footer class="app-modal-footer um-modal__foot um-modal__foot--reset">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="CloseReset">Annuler</button>
+                    <button type="button" class="btn um-btn-danger" @onclick="SaveResetAsync" disabled="@_resetSaving">Valider</button>
+                </footer>
+        </div>
+    </div>
+}
+
+@code {
+    private readonly UserFormModel _form = new();
+    private IReadOnlyList<UserListDto> _rows = Array.Empty<UserListDto>();
+    private IReadOnlyList<Role> _roles = Array.Empty<Role>();
+    private IReadOnlyList<ServiceHospital> _services = Array.Empty<ServiceHospital>();
+    private IReadOnlyList<HospitalUnit> _units = Array.Empty<HospitalUnit>();
+    private IReadOnlyList<Module> _modules = Array.Empty<Module>();
+    private UserMgmtStats _stats = new(0, 0, 0, 0);
+
+    private bool _loading = true;
+    private bool _showForm;
+    private bool _savingForm;
+    private string? _formSaveError;
+    private string _formTitle = "";
+    private string _formSubtitle = "";
+    private string _search = "";
+    private string? _bannerError;
+    private string? _bannerSuccess;
+
+    private User? _detail;
+
+    private bool _showReset;
+    private int _resetUserId;
+    private string _resetPw = "";
+    private string _resetPw2 = "";
+    private bool _resetSaving;
+
+    private bool _isNationalAdmin;
+    private bool _saReady;
+    private int _currentUserId;
+    private int? _scopeEtabId;
+    private bool _viewAll;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadLookupsAsync();
+        await LoadScopeAsync();
+        await RefreshAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !_isNationalAdmin)
+        {
+            return;
+        }
+
+        await CurrentEtab.HydrateAsync();
+        await CurrentEtab.ValidateOrClearAsync();
+        _scopeEtabId = CurrentEtab.SelectedId;
+        _saReady = true;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task LoadLookupsAsync()
+    {
+        _roles = await UserManagement.GetManagedRolesAsync();
+        _services = await UserManagement.GetServicesAsync();
+        _units = await UserManagement.GetUnitsAsync();
+        _modules = await UserManagement.GetModulesAsync();
+    }
+
+    private async Task LoadScopeAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var user = state.User;
+        if (user.Identity?.IsAuthenticated != true)
+        {
+            _bannerError = "Session non authentifiée.";
+            return;
+        }
+
+        var idStr = user.FindFirstValue("UserId") ?? user.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(idStr, out _currentUserId))
+        {
+            _bannerError = "Identifiant utilisateur introuvable.";
+            return;
+        }
+
+        var role = user.FindFirstValue(ClaimTypes.Role);
+        _isNationalAdmin = string.Equals(role, "AdminNational", StringComparison.OrdinalIgnoreCase);
+
+        if (_isNationalAdmin)
+        {
+            _scopeEtabId = CurrentEtab.SelectedId;
+            return;
+        }
+
+        var (etabId, _) = await UserManagement.GetUserContextAsync(_currentUserId);
+        _scopeEtabId = etabId;
+    }
+
+    private UserScope MakeScope() =>
+        new(
+            CurrentUserId: _currentUserId,
+            IsNationalAdmin: _isNationalAdmin,
+            EtablissementId: _scopeEtabId,
+            ViewAllEstablishments: _viewAll);
+
+    private async Task RefreshAsync()
+    {
+        _loading = true;
+        ClearBanners();
+        try
+        {
+            var scope = MakeScope();
+            _rows = await UserManagement.SearchAsync(scope, _search);
+            _stats = await UserManagement.GetStatsAsync(scope, _search);
+        }
+        catch (Exception ex)
+        {
+            _bannerError = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void ClearBanners()
+    {
+        _bannerError = null;
+        _bannerSuccess = null;
+    }
+
+    private Task SearchAsync() => RefreshAsync();
+
+    private async Task ClearSearchAsync()
+    {
+        _search = "";
+        await RefreshAsync();
+    }
+
+    private async Task OnScopeChanged()
+    {
+        _scopeEtabId = _isNationalAdmin ? CurrentEtab.SelectedId : _scopeEtabId;
+        await RefreshAsync();
+    }
+
+    private async Task OpenCreateAsync()
+    {
+        _form.RequirePassword = true;
+        _form.Id = null;
+        _form.FirstName = "";
+        _form.LastName = "";
+        _form.Username = "";
+        _form.Email = null;
+        _form.Phone = null;
+        _form.Cin = null;
+        _form.Password = "";
+        _form.ConfirmPassword = "";
+        _form.RoleId = 0;
+        var administration = _services.FirstOrDefault(s =>
+            string.Equals((s.Name ?? string.Empty).Trim(), "Administration", StringComparison.OrdinalIgnoreCase));
+        _form.ServiceHospitalId = administration?.Id ?? _services.FirstOrDefault()?.Id;
+        var svc = administration ?? (_form.ServiceHospitalId is int sidPick ? _services.FirstOrDefault(s => s.Id == sidPick) : null);
+        if (svc is null)
+        {
+            _form.HospitalUnitId = null;
+        }
+        else
+        {
+            var filtered = UserServiceUnitCatalog.FilterUnitsForService(svc.Name, _units.Where(u => u.ServiceHospitalId == svc.Id));
+            _form.HospitalUnitId = UserServiceUnitCatalog.PickDefaultUnitId(svc.Name, filtered);
+        }
+
+        _form.IsActive = true;
+        var official = OfficialModuleCatalog.FilterAndOrder(_modules).ToList();
+        _form.ModuleIds = HospitalServiceModulePolicy.GetAllowedModuleIds(svc?.Name, official).ToList();
+
+        _formTitle = "Nouvel utilisateur";
+        _formSubtitle = "Créez un compte local rattaché à votre établissement.";
+        _formSaveError = null;
+        _showForm = true;
+        await Task.CompletedTask;
+    }
+
+    private async Task EditAsync(int userId)
+    {
+        ClearBanners();
+        var u = await UserManagement.GetDetailsAsync(MakeScope(), userId);
+        if (u is null)
+        {
+            _bannerError = "Utilisateur introuvable.";
+            return;
+        }
+
+        _form.RequirePassword = false;
+        _form.Id = u.Id;
+        _form.FirstName = u.FirstName;
+        _form.LastName = u.LastName;
+        _form.Username = u.Username;
+        _form.Email = u.Email;
+        _form.Phone = u.Phone;
+        _form.Cin = u.Cin;
+        _form.Password = "";
+        _form.ConfirmPassword = "";
+        _form.RoleId = u.RoleId;
+        _form.ServiceHospitalId = u.ServiceHospitalId;
+        _form.HospitalUnitId = u.HospitalUnitId;
+        _form.IsActive = u.IsActive;
+        var officialOrdered = OfficialModuleCatalog.FilterAndOrder(_modules).ToList();
+        var officialIds = officialOrdered.Select(m => m.Id).ToHashSet();
+        var allowed = HospitalServiceModulePolicy.GetAllowedModuleIds(u.ServiceHospital?.Name, officialOrdered);
+        _form.ModuleIds = u.UserModules
+            .Where(x => x.IsActive && officialIds.Contains(x.ModuleId) && allowed.Contains(x.ModuleId))
+            .Select(x => x.ModuleId)
+            .ToList();
+
+        _formTitle = "Modifier l’utilisateur";
+        _formSubtitle = "Mettez à jour le profil, l’affectation et le statut.";
+        _formSaveError = null;
+        _showForm = true;
+    }
+
+    private async Task ViewAsync(int userId)
+    {
+        ClearBanners();
+        _detail = await UserManagement.GetDetailsAsync(MakeScope(), userId);
+        if (_detail is null)
+        {
+            _bannerError = "Utilisateur introuvable.";
+        }
+    }
+
+    private void CloseForm()
+    {
+        _showForm = false;
+        _savingForm = false;
+        _formSaveError = null;
+    }
+
+    private async Task SaveFormAsync()
+    {
+        _formSaveError = null;
+        _savingForm = true;
+        ClearBanners();
+        try
+        {
+            var scope = MakeScope();
+            (bool ok, string? error) res;
+            if (_form.Id is null)
+            {
+                res = await UserManagement.CreateAsync(scope, _form);
+            }
+            else
+            {
+                res = await UserManagement.UpdateAsync(scope, _form);
+            }
+
+            if (!res.ok)
+            {
+                var msg = res.error ?? "Échec de l’opération.";
+                _formSaveError = msg;
+                _bannerError = msg;
+                return;
+            }
+
+            _bannerSuccess = _form.Id is null
+                ? "Utilisateur créé avec succès."
+                : "Opération effectuée avec succès.";
+            CloseForm();
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "SaveFormAsync: échec création/mise à jour utilisateur");
+            _formSaveError = "Une erreur technique est survenue. Vérifiez les données ou réessayez.";
+            _bannerError = ex.Message;
+        }
+        finally
+        {
+            _savingForm = false;
+        }
+    }
+
+    private async Task ToggleAsync(int userId)
+    {
+        ClearBanners();
+        try
+        {
+            var ok = await Js.InvokeAsync<bool>("enovaConfirm", "Confirmer", "Changer le statut de cet utilisateur ?", "Oui", "Annuler");
+            if (!ok)
+            {
+                return;
+            }
+
+            var res = await UserManagement.ToggleActiveAsync(MakeScope(), userId);
+            if (!res.Ok)
+            {
+                _bannerError = res.Error ?? "Échec.";
+                return;
+            }
+
+            _bannerSuccess = "Statut mis à jour.";
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _bannerError = ex.Message;
+        }
+    }
+
+    private async Task OpenResetAsync(int userId)
+    {
+        _resetUserId = userId;
+        _resetPw = "";
+        _resetPw2 = "";
+        _showReset = true;
+        await Task.CompletedTask;
+    }
+
+    private void CloseReset()
+    {
+        _showReset = false;
+        _resetSaving = false;
+    }
+
+    private async Task SaveResetAsync()
+    {
+        if (!string.Equals(_resetPw, _resetPw2, StringComparison.Ordinal))
+        {
+            _bannerError = "Les mots de passe ne correspondent pas.";
+            return;
+        }
+
+        _resetSaving = true;
+        ClearBanners();
+        try
+        {
+            var res = await UserManagement.ResetPasswordAsync(MakeScope(), _resetUserId, _resetPw);
+            if (!res.Ok)
+            {
+                _bannerError = res.Error ?? "Échec.";
+                return;
+            }
+
+            _bannerSuccess = "Mot de passe réinitialisé.";
+            CloseReset();
+        }
+        finally
+        {
+            _resetSaving = false;
+        }
+    }
+}
+

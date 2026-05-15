@@ -1,0 +1,34 @@
+@using Microsoft.AspNetCore.Components.Routing
+
+<nav class="fact-mod-nav" aria-label="Dossier facturation">
+    <p class="fact-mod-nav__brand">Dossier facturation</p>
+    <a class="fact-mod-nav__back" href="/mod/facturation">← Accueil facturation</a>
+
+    <p class="fact-mod-nav__group-title">Gestion des admissions</p>
+    <NavLink class="fact-mod-nav__link" href="/mod/facturation/admissions" Match="NavLinkMatch.All">
+        Vue admissions
+    </NavLink>
+    <NavLink class="fact-mod-nav__link" href="/patients" Match="NavLinkMatch.Prefix">
+        Liste des admissions
+    </NavLink>
+    <span class="fact-mod-nav__link fact-mod-nav__link--disabled" title="Bientôt disponible">
+        Liste des admissions incomplètes
+    </span>
+    <span class="fact-mod-nav__link fact-mod-nav__link--disabled" title="Bientôt disponible">
+        Médicaments à facturer
+    </span>
+
+    <p class="fact-mod-nav__group-title">Gestion des patients</p>
+    <NavLink class="fact-mod-nav__link" href="/mod/facturation/patients" Match="NavLinkMatch.All">
+        Vue patients
+    </NavLink>
+    <NavLink class="fact-mod-nav__link" href="/patients" Match="NavLinkMatch.Prefix">
+        Liste des patients
+    </NavLink>
+    <span class="fact-mod-nav__link fact-mod-nav__link--disabled" title="Bientôt disponible">
+        Liste des patients annulés
+    </span>
+    <span class="fact-mod-nav__link fact-mod-nav__link--disabled" title="Bientôt disponible">
+        Recherche des identités à fusionner
+    </span>
+</nav>

@@ -1,0 +1,561 @@
+@page "/mod/dossier-consultation/consultation/{AdmissionId:int}"
+@attribute [Authorize(Roles = Rbac.DossierConsultationModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.JSInterop
+@using SIH_ENOVA_PFE.Services.Admissions
+@using SIH_ENOVA_PFE.Services.Consultations
+
+@inject DoctorConsultationService ConsultationService
+@inject AdmissionService AdmissionService
+@inject AuthenticationStateProvider AuthState
+@inject IJSRuntime Js
+
+<PageTitle>Workspace consultation — VitaCore</PageTitle>
+
+@if (_loadError is not null)
+{
+    <div class="alert alert-danger border-0 shadow-sm">@_loadError</div>
+    <a class="btn btn-outline-primary" href="/mod/dossier-consultation">Retour à la liste</a>
+}
+else if (_session is null)
+{
+    <p class="text-secondary">Chargement…</p>
+}
+else
+{
+    <div class="medical-workspace">
+        <aside class="medical-workspace__rail">
+            <a class="btn btn-light w-100 text-start mb-3" href="/mod/dossier-consultation">← Liste du jour</a>
+            <div class="patient-card">
+                <div class="patient-card__avatar">@Initials(_session.Patient.FullName)</div>
+                <h2>@_session.Patient.FullName</h2>
+                <p>@_session.Patient.AgeYears ans • @_session.Patient.Gender</p>
+                <span class="status-pill @StatusClass(_session.ConsultationStatus)">@_session.ConsultationStatus</span>
+            </div>
+            <dl class="patient-kv">
+                <div><dt>IPP</dt><dd>@Display(_session.Patient.Ipp)</dd></div>
+                <div><dt>CIN</dt><dd>@_session.Patient.Cin</dd></div>
+                <div><dt>Admission</dt><dd>@_session.AdmissionNumber</dd></div>
+                <div><dt>Service</dt><dd>@Display(_session.ServiceName)</dd></div>
+                <div><dt>Unité</dt><dd>@Display(_session.UnitName)</dd></div>
+                <div><dt>Médecin</dt><dd>@Display(_session.DoctorName)</dd></div>
+            </dl>
+        </aside>
+
+        <main class="medical-workspace__main">
+            <header class="workspace-hero">
+                <div>
+                    <p class="workspace-hero__kicker">Dossier de consultation</p>
+                    <h1>Workspace patient</h1>
+                    <p>Parcours, antécédents, diagnostic, bilans, ordonnance et avis spécialisés sur un seul écran clinique.</p>
+                </div>
+                <div class="workspace-hero__badge">SQL Server connecté</div>
+            </header>
+
+            @if (!string.IsNullOrEmpty(_saveError))
+            {
+                <div class="alert alert-danger border-0 shadow-sm">@_saveError</div>
+            }
+            @if (!string.IsNullOrEmpty(_saveMessage))
+            {
+                <div class="alert alert-success border-0 shadow-sm">@_saveMessage</div>
+            }
+
+            <nav class="medical-tabs" aria-label="Sections du dossier">
+                @foreach (var tab in _tabs)
+                {
+                    <button type="button" class="medical-tab @(tab.Key == _tab ? "is-active" : null)" @onclick="() => _tab = tab.Key">
+                        @tab.Label
+                    </button>
+                }
+            </nav>
+
+            <section class="workspace-panel">
+                @switch (_tab)
+                {
+                    case "parcours":
+                        <div class="timeline">
+                            @if (_session.Timeline.Count == 0)
+                            {
+                                <p class="text-secondary mb-0">Aucun événement de parcours enregistré.</p>
+                            }
+                            else
+                            {
+                                @foreach (var item in _session.Timeline)
+                                {
+                                    <article class="timeline-item">
+                                        <div class="timeline-dot"></div>
+                                        <div class="timeline-card">
+                                            <div class="d-flex flex-wrap justify-content-between gap-2">
+                                                <strong>@item.Type — @item.Title</strong>
+                                                <span class="badge text-bg-light border">@item.Status</span>
+                                            </div>
+                                            <p>@Display(item.Description)</p>
+                                            <small>@item.EventDateUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</small>
+                                        </div>
+                                    </article>
+                                }
+                            }
+                        </div>
+                        break;
+
+                    case "antecedents":
+                        <div class="section-head">
+                            <div><h2>Antécédents médicaux</h2><p>Les modifications sont sauvegardées sur le dossier patient SQL Server.</p></div>
+                            <button type="button" class="btn btn-primary" @onclick="SaveAntecedentsAsync" disabled="@_savingAntecedents">@(_savingAntecedents ? "Sauvegarde…" : "Sauvegarder")</button>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-md-6"><label class="form-label">Allergies</label><InputTextArea class="form-control" rows="3" @bind-Value="_allergies" /></div>
+                            <div class="col-md-6"><label class="form-label">Maladies chroniques</label><InputTextArea class="form-control" rows="3" @bind-Value="_chronicDiseases" /></div>
+                            <div class="col-md-6"><label class="form-label">Chirurgies</label><InputTextArea class="form-control" rows="3" @bind-Value="_surgicalHistory" /></div>
+                            <div class="col-md-6"><label class="form-label">Traitements en cours</label><InputTextArea class="form-control" rows="3" @bind-Value="_currentTreatments" /></div>
+                            <div class="col-12"><label class="form-label">Observations médicales</label><InputTextArea class="form-control" rows="4" @bind-Value="_medicalObservations" /></div>
+                        </div>
+                        break;
+
+                    case "diagnostics":
+                        <div class="section-head">
+                            <div><h2>Diagnostic et notes cliniques</h2><p>Créer ou mettre à jour la consultation du jour.</p></div>
+                            <button type="button" class="btn btn-primary" @onclick="SaveAsync" disabled="@_saving">@(_saving ? "Enregistrement…" : "Enregistrer la consultation")</button>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-md-6"><label class="form-label">Motif</label><InputTextArea class="form-control" rows="3" @bind-Value="_motif" /></div>
+                            <div class="col-md-6"><label class="form-label">Symptômes</label><InputTextArea class="form-control" rows="3" @bind-Value="_symptoms" /></div>
+                            <div class="col-md-8"><label class="form-label">Diagnostic</label><InputTextArea class="form-control" rows="3" @bind-Value="_diagnostic" /></div>
+                            <div class="col-md-4">
+                                <label class="form-label">Sévérité</label>
+                                <select class="form-select" @bind="_diagnosticSeverity">
+                                    <option value="">Non précisée</option>
+                                    <option>Légère</option>
+                                    <option>Modérée</option>
+                                    <option>Sévère</option>
+                                    <option>Critique</option>
+                                </select>
+                            </div>
+                            <div class="col-12"><label class="form-label">Observations cliniques</label><InputTextArea class="form-control" rows="4" @bind-Value="_observation" /></div>
+                            <div class="col-md-4">
+                                <label class="form-label">Décision</label>
+                                <select class="form-select" @bind="_decisionCode">
+                                    <option>Domicile</option>
+                                    <option>Suivi</option>
+                                    <option>Hospitalisation</option>
+                                    <option>Orientation</option>
+                                </select>
+                            </div>
+                            <div class="col-md-8"><label class="form-label">Précisions décision</label><InputTextArea class="form-control" rows="2" @bind-Value="_decisionNotes" /></div>
+                        </div>
+                        break;
+
+                    case "consultations":
+                        @if (_session.PreviousConsultations.Count == 0)
+                        {
+                            <p class="text-secondary mb-0">Aucun historique de consultation enregistré.</p>
+                        }
+                        else
+                        {
+                            <div class="history-grid">
+                                @foreach (var c in _session.PreviousConsultations)
+                                {
+                                    <article class="history-card">
+                                        <div class="d-flex justify-content-between gap-2">
+                                            <strong>@c.ConsultedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</strong>
+                                            <span class="badge text-bg-light border">@c.DecisionCode</span>
+                                        </div>
+                                        <p><b>Motif :</b> @c.Motif</p>
+                                        <p><b>Symptômes :</b> @Display(c.Symptoms)</p>
+                                        <p><b>Diagnostic :</b> @c.Diagnostic @SeverityBadge(c.DiagnosticSeverity)</p>
+                                        <p><b>Observations :</b> @Display(c.Observation)</p>
+                                    </article>
+                                }
+                            </div>
+                        }
+                        break;
+
+                    case "bilans":
+                        <div class="section-head">
+                            <div><h2>Bilans</h2><p>Prescrire de nouveaux bilans et consulter les résultats existants.</p></div>
+                            <button type="button" class="btn btn-outline-primary" @onclick="AddExamLine">Ajouter bilan</button>
+                        </div>
+                        @for (var i = 0; i < _examLines.Count; i++)
+                        {
+                            var idx = i;
+                            <div class="row g-2 align-items-end line-card">
+                                <div class="col-md-3"><label class="form-label small">Type</label><select class="form-select form-select-sm" @bind="_examLines[idx].Category"><option>Laboratoire</option><option>Radiologie</option><option>Autre</option></select></div>
+                                <div class="col-md-7"><label class="form-label small">Description</label><input class="form-control form-control-sm" @bind="_examLines[idx].Description" /></div>
+                                <div class="col-md-2 text-md-end"><button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => RemoveExamLine(idx)" disabled="@(_examLines.Count <= 1)">Retirer</button></div>
+                            </div>
+                        }
+                        <div class="subsection-title">Historique des bilans</div>
+                        @foreach (var b in _session.Bilans)
+                        {
+                            <article class="result-card"><strong>@b.Category</strong><span class="badge text-bg-light border">@b.Status</span><p>@b.Description</p><small>@Display(b.Result)</small></article>
+                        }
+                        break;
+
+                    case "ordonnances":
+                        <div class="section-head">
+                            <div><h2>Ordonnance</h2><p>Créer une prescription avec posologie, fréquence et durée.</p></div>
+                            <button type="button" class="btn btn-outline-primary" @onclick="AddRxLine">Ajouter médicament</button>
+                        </div>
+                        @for (var i = 0; i < _rxLines.Count; i++)
+                        {
+                            var idx = i;
+                            <div class="row g-2 align-items-end line-card">
+                                <div class="col-md-3"><label class="form-label small">Médicament</label><input class="form-control form-control-sm" @bind="_rxLines[idx].MedicineName" /></div>
+                                <div class="col-md-3"><label class="form-label small">Dosage</label><input class="form-control form-control-sm" @bind="_rxLines[idx].Dosage" /></div>
+                                <div class="col-md-2"><label class="form-label small">Fréquence</label><input class="form-control form-control-sm" @bind="_rxLines[idx].Frequency" /></div>
+                                <div class="col-md-2"><label class="form-label small">Durée</label><input class="form-control form-control-sm" @bind="_rxLines[idx].Duration" /></div>
+                                <div class="col-md-2 text-md-end"><button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => RemoveRxLine(idx)" disabled="@(_rxLines.Count <= 1)">Retirer</button></div>
+                            </div>
+                        }
+                        <div class="prescription-preview">
+                            <button type="button" class="btn btn-sm btn-outline-secondary float-end" @onclick="PrintAsync">Imprimer</button>
+                            <h3>Ordonnance</h3>
+                            <p>@_session.Patient.FullName — @_session.Patient.AgeYears ans</p>
+                            @foreach (var l in _rxLines.Where(l => !string.IsNullOrWhiteSpace(l.MedicineName)))
+                            {
+                                <div>@l.MedicineName — @l.Dosage — @l.Frequency — @l.Duration</div>
+                            }
+                        </div>
+                        <div class="subsection-title">Historique des ordonnances</div>
+                        @foreach (var o in _session.Ordonnances)
+                        {
+                            <article class="result-card"><strong>@o.MedicineName</strong><p>@o.Dosage • @Display(o.Frequency) • @o.Duration</p><small>@o.ConsultedAtUtc.ToLocalTime().ToString("dd/MM/yyyy")</small></article>
+                        }
+                        break;
+
+                    case "avis":
+                        <div class="section-head">
+                            <div><h2>Avis spécialisés</h2><p>Demander un avis auprès d’un service ou d’un autre médecin.</p></div>
+                            <button type="button" class="btn btn-outline-primary" @onclick="AddAvisLine">Ajouter avis</button>
+                        </div>
+                        @for (var i = 0; i < _avisLines.Count; i++)
+                        {
+                            var idx = i;
+                            <div class="row g-2 align-items-end line-card">
+                                <div class="col-md-3">
+                                    <label class="form-label small">Service</label>
+                                    <select class="form-select form-select-sm" value="@_avisLines[idx].RequestedServiceHospitalId" @onchange="e => OnAvisServiceChanged(idx, e)">
+                                        <option value="">Service à choisir</option>
+                                        @foreach (var s in _services)
+                                        {
+                                            <option value="@s.Id">@s.Name</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small">Médecin</label>
+                                    <select class="form-select form-select-sm" @bind="_avisLines[idx].RequestedDoctorId">
+                                        <option value="">Médecin optionnel</option>
+                                        @foreach (var d in _avisDoctors)
+                                        {
+                                            <option value="@d.Id">@d.DisplayName</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-md-4"><label class="form-label small">Motif</label><input class="form-control form-control-sm" @bind="_avisLines[idx].Reason" /></div>
+                                <div class="col-md-2 text-md-end"><button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => RemoveAvisLine(idx)" disabled="@(_avisLines.Count <= 1)">Retirer</button></div>
+                            </div>
+                        }
+                        <div class="subsection-title">Suivi des avis</div>
+                        @foreach (var a in _session.AvisSpecialises)
+                        {
+                            <article class="result-card"><strong>@Display(a.RequestedServiceName) @Display(a.RequestedDoctorName)</strong><span class="badge text-bg-light border">@a.Status</span><p>@a.DecisionNotes</p><small>@Display(a.Response)</small></article>
+                        }
+                        break;
+                }
+            </section>
+
+            <div class="workspace-actions">
+                <a class="btn btn-outline-secondary" href="/mod/dossier-consultation">Liste du jour</a>
+                <button type="button" class="btn btn-primary px-4" @onclick="SaveAsync" disabled="@_saving">@(_saving ? "Enregistrement…" : "Enregistrer consultation")</button>
+            </div>
+        </main>
+    </div>
+}
+
+<style>
+    .medical-workspace { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 1.1rem; align-items: start; }
+    .medical-workspace__rail { position: sticky; top: 1rem; display: grid; gap: .85rem; }
+    .patient-card, .patient-kv, .workspace-panel, .workspace-hero { border: 1px solid #e2e8f0; background: #fff; border-radius: 20px; box-shadow: 0 14px 36px rgba(15,23,42,.06); }
+    .patient-card { padding: 1.1rem; text-align: center; }
+    .patient-card__avatar { width: 62px; height: 62px; border-radius: 20px; margin: 0 auto .8rem; display: grid; place-items: center; background: linear-gradient(135deg, #0f766e, #14b8a6); color: #fff; font-weight: 900; font-size: 1.25rem; }
+    .patient-card h2 { margin: 0; font-size: 1.1rem; font-weight: 800; }
+    .patient-card p { margin: .2rem 0 .8rem; color: #64748b; }
+    .patient-kv { padding: .8rem 1rem; }
+    .patient-kv div { padding: .65rem 0; border-bottom: 1px solid #f1f5f9; }
+    .patient-kv div:last-child { border-bottom: 0; }
+    .patient-kv dt { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: #64748b; }
+    .patient-kv dd { margin: .1rem 0 0; font-weight: 700; color: #0f172a; }
+    .workspace-hero { display: flex; justify-content: space-between; gap: 1rem; padding: 1.2rem; margin-bottom: 1rem; background: linear-gradient(135deg, #ecfeff, #f8fafc); }
+    .workspace-hero h1 { margin: 0; font-size: 1.7rem; font-weight: 850; color: #0f172a; }
+    .workspace-hero p { margin: .25rem 0 0; color: #475569; }
+    .workspace-hero__kicker { margin: 0; color: #0f766e; font-weight: 900; text-transform: uppercase; letter-spacing: .1em; font-size: .72rem; }
+    .workspace-hero__badge { align-self: start; border-radius: 999px; background: #ccfbf1; color: #115e59; padding: .45rem .75rem; font-weight: 800; font-size: .8rem; }
+    .medical-tabs { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .85rem; }
+    .medical-tab { border: 1px solid #dbeafe; background: #fff; color: #0f172a; border-radius: 999px; padding: .52rem .82rem; font-weight: 800; font-size: .86rem; }
+    .medical-tab.is-active { background: #0f766e; border-color: #0f766e; color: #fff; }
+    .workspace-panel { padding: 1.1rem; min-height: 450px; }
+    .section-head { display: flex; justify-content: space-between; gap: 1rem; align-items: start; margin-bottom: 1rem; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; font-weight: 850; }
+    .section-head p { margin: .15rem 0 0; color: #64748b; }
+    .timeline { position: relative; display: grid; gap: .85rem; }
+    .timeline-item { position: relative; display: grid; grid-template-columns: 22px 1fr; gap: .75rem; }
+    .timeline-dot { width: 14px; height: 14px; margin-top: .55rem; border: 3px solid #99f6e4; border-radius: 999px; background: #0f766e; }
+    .timeline-card, .history-card, .result-card, .line-card { border: 1px solid #e2e8f0; border-radius: 16px; background: #f8fafc; padding: .9rem; }
+    .timeline-card p, .history-card p, .result-card p { margin: .45rem 0; color: #334155; }
+    .history-grid { display: grid; gap: .8rem; }
+    .subsection-title { margin: 1.2rem 0 .6rem; color: #0f766e; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; font-size: .74rem; }
+    .prescription-preview { margin-top: 1rem; border: 1px dashed #94a3b8; border-radius: 18px; padding: 1rem; background: #fff; }
+    .prescription-preview h3 { margin: 0 0 .35rem; font-family: Georgia, serif; }
+    .workspace-actions { position: sticky; bottom: .75rem; display: flex; justify-content: space-between; gap: .75rem; margin-top: 1rem; padding: .75rem; border-radius: 18px; background: rgba(255,255,255,.92); box-shadow: 0 16px 40px rgba(15,23,42,.12); backdrop-filter: blur(8px); }
+    .status-pill { display: inline-flex; border-radius: 999px; padding: .36rem .72rem; font-size: .78rem; font-weight: 900; }
+    .status-wait { background: #fef3c7; color: #92400e; }
+    .status-progress { background: #dbeafe; color: #1d4ed8; }
+    .status-done { background: #dcfce7; color: #166534; }
+    @@media (max-width: 1050px) {
+        .medical-workspace { grid-template-columns: 1fr; }
+        .medical-workspace__rail { position: static; }
+        .workspace-hero, .section-head { flex-direction: column; }
+    }
+</style>
+
+@code {
+    [Parameter] public int AdmissionId { get; set; }
+
+    private ConsultationSessionDto? _session;
+    private string? _loadError;
+    private string? _saveError;
+    private string? _saveMessage;
+    private bool _saving;
+    private bool _savingAntecedents;
+    private string _tab = "parcours";
+
+    private readonly (string Key, string Label)[] _tabs =
+    [
+        ("parcours", "Parcours"),
+        ("antecedents", "Antécédents"),
+        ("diagnostics", "Diagnostics"),
+        ("consultations", "Consultations"),
+        ("bilans", "Bilans"),
+        ("ordonnances", "Ordonnances"),
+        ("avis", "Avis spécialisés"),
+    ];
+
+    private string? _allergies;
+    private string? _chronicDiseases;
+    private string? _surgicalHistory;
+    private string? _currentTreatments;
+    private string? _medicalObservations;
+
+    private string _motif = string.Empty;
+    private string? _symptoms;
+    private string _diagnostic = string.Empty;
+    private string? _diagnosticSeverity;
+    private string? _observation;
+    private string _decisionCode = "Domicile";
+    private string? _decisionNotes;
+
+    private List<RxLine> _rxLines = new() { new() };
+    private List<ExamLine> _examLines = new() { new() };
+    private List<AvisLine> _avisLines = new() { new() };
+    private IReadOnlyList<ServiceHospitalOptionDto> _services = Array.Empty<ServiceHospitalOptionDto>();
+    private IReadOnlyList<DoctorOptionDto> _avisDoctors = Array.Empty<DoctorOptionDto>();
+
+    private sealed class RxLine
+    {
+        public string MedicineName { get; set; } = string.Empty;
+        public string Dosage { get; set; } = string.Empty;
+        public string? Frequency { get; set; }
+        public string Duration { get; set; } = string.Empty;
+    }
+
+    private sealed class ExamLine
+    {
+        public string Category { get; set; } = "Laboratoire";
+        public string Description { get; set; } = string.Empty;
+    }
+
+    private sealed class AvisLine
+    {
+        public int? RequestedServiceHospitalId { get; set; }
+        public int? RequestedDoctorId { get; set; }
+        public string Reason { get; set; } = string.Empty;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loadError = null;
+        _session = null;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            _session = await ConsultationService.GetConsultationSessionAsync(AdmissionId, state.User);
+            _services = await AdmissionService.GetServicesAsync();
+            if (_session is null)
+            {
+                _loadError = "Impossible de charger cette admission (accès refusé ou dossier introuvable).";
+                return;
+            }
+
+            LoadAntecedents();
+        }
+        catch (Exception ex)
+        {
+            _loadError = ex.Message;
+        }
+    }
+
+    private void LoadAntecedents()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        _allergies = _session.Antecedents.Allergies;
+        _chronicDiseases = _session.Antecedents.ChronicDiseases;
+        _surgicalHistory = _session.Antecedents.SurgicalHistory;
+        _currentTreatments = _session.Antecedents.CurrentTreatments;
+        _medicalObservations = _session.Antecedents.MedicalObservations;
+    }
+
+    private async Task SaveAntecedentsAsync()
+    {
+        _saveError = null;
+        _saveMessage = null;
+        _savingAntecedents = true;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            var (ok, err) = await ConsultationService.SaveAntecedentsAsync(new AntecedentsSaveRequest
+            {
+                AdmissionId = AdmissionId,
+                Allergies = _allergies,
+                ChronicDiseases = _chronicDiseases,
+                SurgicalHistory = _surgicalHistory,
+                CurrentTreatments = _currentTreatments,
+                MedicalObservations = _medicalObservations,
+            }, state.User);
+
+            _saveMessage = ok ? "Antécédents sauvegardés." : null;
+            _saveError = ok ? null : err;
+        }
+        catch (Exception ex)
+        {
+            _saveError = ex.Message;
+        }
+        finally
+        {
+            _savingAntecedents = false;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        _saveError = null;
+        _saveMessage = null;
+        _saving = true;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            var req = new ConsultationSaveRequest
+            {
+                AdmissionId = AdmissionId,
+                Motif = _motif,
+                Symptoms = _symptoms,
+                Diagnostic = _diagnostic,
+                DiagnosticSeverity = _diagnosticSeverity,
+                Observation = _observation,
+                DecisionCode = _decisionCode,
+                DecisionNotes = _decisionNotes,
+                PrescriptionLines = _rxLines
+                    .Where(l => !string.IsNullOrWhiteSpace(l.MedicineName))
+                    .Select(l => new PrescriptionLineRequest
+                    {
+                        MedicineName = l.MedicineName,
+                        Dosage = l.Dosage,
+                        Frequency = l.Frequency,
+                        Duration = l.Duration,
+                    })
+                    .ToList(),
+                RequestedExams = _examLines
+                    .Where(e => !string.IsNullOrWhiteSpace(e.Description))
+                    .Select(e => new RequestedExamLineRequest { Category = e.Category, Description = e.Description })
+                    .ToList(),
+                SpecialistOpinions = _avisLines
+                    .Where(a => !string.IsNullOrWhiteSpace(a.Reason))
+                    .Select(a => new SpecialistOpinionRequestLine
+                    {
+                        RequestedServiceHospitalId = a.RequestedServiceHospitalId,
+                        RequestedDoctorId = a.RequestedDoctorId,
+                        Reason = a.Reason,
+                    })
+                    .ToList(),
+            };
+
+            var (ok, err) = await ConsultationService.SaveConsultationAsync(req, state.User);
+            if (!ok)
+            {
+                _saveError = err ?? "Erreur d’enregistrement.";
+                return;
+            }
+
+            _saveMessage = "Consultation enregistrée et patient marqué terminé.";
+            _session = await ConsultationService.GetConsultationSessionAsync(AdmissionId, state.User);
+            LoadAntecedents();
+        }
+        catch (Exception ex)
+        {
+            _saveError = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void AddRxLine() => _rxLines.Add(new RxLine());
+    private void RemoveRxLine(int idx) { if (_rxLines.Count > 1) { _rxLines.RemoveAt(idx); } }
+    private void AddExamLine() => _examLines.Add(new ExamLine());
+    private void RemoveExamLine(int idx) { if (_examLines.Count > 1) { _examLines.RemoveAt(idx); } }
+    private void AddAvisLine() => _avisLines.Add(new AvisLine());
+    private void RemoveAvisLine(int idx) { if (_avisLines.Count > 1) { _avisLines.RemoveAt(idx); } }
+    private async Task PrintAsync() => await Js.InvokeVoidAsync("print");
+
+    private async Task OnAvisServiceChanged(int idx, ChangeEventArgs e)
+    {
+        if (idx < 0 || idx >= _avisLines.Count)
+        {
+            return;
+        }
+
+        _avisLines[idx].RequestedServiceHospitalId = int.TryParse(e.Value?.ToString(), out var serviceId) ? serviceId : null;
+        _avisLines[idx].RequestedDoctorId = null;
+        _avisDoctors = serviceId > 0 ? await AdmissionService.GetDoctorsForServiceAsync(serviceId) : Array.Empty<DoctorOptionDto>();
+    }
+
+    private static MarkupString SeverityBadge(string? severity) =>
+        string.IsNullOrWhiteSpace(severity)
+            ? new MarkupString(string.Empty)
+            : new MarkupString($"<span class=\"badge text-bg-warning ms-1\">{severity}</span>");
+
+    private static string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value.Trim();
+
+    private static string Initials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return string.Concat(parts.Take(2).Select(p => char.ToUpperInvariant(p[0])));
+    }
+
+    private static string StatusClass(string status) => status switch
+    {
+        "Terminé" => "status-done",
+        "En cours" => "status-progress",
+        _ => "status-wait",
+    };
+}

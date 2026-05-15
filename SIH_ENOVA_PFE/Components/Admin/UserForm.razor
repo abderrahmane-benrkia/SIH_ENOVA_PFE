@@ -1,0 +1,598 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.JSInterop
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Services.Admin
+@using SIH_ENOVA_PFE.Services.Auth
+@implements IAsyncDisposable
+@inject IJSRuntime JsRuntime
+@inject AuthService AuthService
+
+@if (IsVisible)
+{
+    <div class="app-modal-overlay um-user-drawer-scope @(_closing ? "app-modal-overlay--closing" : null)" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="um-user-form-title">
+        <button type="button" class="app-modal-backdrop" @onclick="CancelAsync" aria-label="Fermer le panneau"></button>
+        <div class="app-modal-root" @onclick:stopPropagation="true">
+                <header class="app-modal-header um-user-drawer__header">
+                    <div class="um-user-drawer__header-main">
+                        <div class="um-user-drawer__icon" aria-hidden="true">
+                            <svg class="um-user-drawer__icon-svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                                <circle cx="9" cy="7" r="4" />
+                                <path d="M19 8v6M22 11h-6" />
+                            </svg>
+                        </div>
+                        <div class="um-user-drawer__titles">
+                            <h2 class="um-user-drawer__title" id="um-user-form-title">@Title</h2>
+                            <p class="um-user-drawer__subtitle">@Subtitle</p>
+                        </div>
+                    </div>
+                    <button type="button" class="um-user-drawer__close" @onclick="CancelAsync" aria-label="Fermer">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+                    </button>
+                </header>
+
+            <div class="app-modal-body um-user-drawer__body">
+                <EditForm Model="Model" OnValidSubmit="ValidSave" class="app-modal-edit-form um-user-drawer__edit-form" @attributes="UserFormHtmlAttributes">
+                    <DataAnnotationsValidator />
+                        <ValidationSummary class="um-user-drawer__validation" />
+
+                        @if (!string.IsNullOrWhiteSpace(SaveError))
+                        {
+                            <div class="alert alert-danger um-user-drawer__server-error" role="alert">
+                                <span class="um-user-drawer__server-error-title">Erreur</span>
+                                <span class="um-user-drawer__server-error-text">@SaveError</span>
+                            </div>
+                        }
+
+                        <section class="um-drawer__panel" aria-labelledby="um-sec-personal">
+                            <div class="um-drawer__panel-head">
+                                <span class="um-drawer__panel-badge" aria-hidden="true"></span>
+                                <h3 class="um-drawer__panel-title" id="um-sec-personal">Informations personnelles</h3>
+                            </div>
+                            <div class="um-grid um-grid--drawer-cols">
+                                <div class="um-field">
+                                    <label class="um-drawer__label" for="um-fn">Prénom</label>
+                                    <InputText id="um-fn" class="form-control um-drawer__control" @bind-Value="Model.FirstName" autocomplete="given-name" placeholder="Ex. Samira" />
+                                </div>
+                                <div class="um-field">
+                                    <label class="um-drawer__label" for="um-ln">Nom</label>
+                                    <InputText id="um-ln" class="form-control um-drawer__control" @bind-Value="Model.LastName" autocomplete="family-name" placeholder="Ex. Alaoui" />
+                                </div>
+                                <div class="um-field">
+                                    <label class="um-drawer__label" for="um-un">Nom d’utilisateur</label>
+                                    <InputText id="um-un" class="form-control um-drawer__control" @bind-Value="Model.Username" @bind-Value:after="ScheduleAssignmentFromUsernameAsync" autocomplete="username" placeholder="Identifiant de connexion" disabled="@(_usernameAssigning || Saving)" />
+                                </div>
+                                <div class="um-field">
+                                    <label class="um-drawer__label" for="um-cin">CIN</label>
+                                    <InputText id="um-cin" class="form-control um-drawer__control" @bind-Value="Model.Cin" autocomplete="off" placeholder="Carte d’identité nationale" />
+                                </div>
+                                <div class="um-field">
+                                    <label class="um-drawer__label" for="um-em">E-mail</label>
+                                    <InputText id="um-em" class="form-control um-drawer__control" @bind-Value="Model.Email" autocomplete="email" placeholder="prenom.nom@etablissement.ma" />
+                                </div>
+                                <div class="um-field">
+                                    <label class="um-drawer__label" for="um-tel">Téléphone</label>
+                                    <InputText id="um-tel" class="form-control um-drawer__control" @bind-Value="Model.Phone" autocomplete="tel" placeholder="+212 …" />
+                                </div>
+                            </div>
+                        </section>
+
+                        @if (Model.RequirePassword)
+                        {
+                            <section class="um-drawer__panel" aria-labelledby="um-sec-security">
+                                <div class="um-drawer__panel-head">
+                                    <span class="um-drawer__panel-badge um-drawer__panel-badge--accent" aria-hidden="true"></span>
+                                    <h3 class="um-drawer__panel-title" id="um-sec-security">Sécurité</h3>
+                                </div>
+                                <div class="um-grid um-grid--drawer-cols">
+                                    <div class="um-field">
+                                        <label class="um-drawer__label" for="um-pw">Mot de passe</label>
+                                        <div class="um-drawer__field-wrap">
+                                            <InputText id="um-pw" type="@(_revealPasswords ? "text" : "password")" class="form-control um-drawer__control um-drawer__control--with-toggle" @bind-Value="Model.Password" @bind-Value:after="OnPasswordChanged" autocomplete="new-password" placeholder="••••••••" />
+                                            <button type="button" class="um-drawer__eye" @onclick="ToggleRevealPasswords" aria-label="@(_revealPasswords ? "Masquer les mots de passe" : "Afficher les mots de passe")" tabindex="-1">
+                                                @if (_revealPasswords)
+                                                {
+                                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+                                                }
+                                                else
+                                                {
+                                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
+                                                }
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="um-field">
+                                        <label class="um-drawer__label" for="um-pw2">Confirmation mot de passe</label>
+                                        <div class="um-drawer__field-wrap">
+                                            <InputText id="um-pw2" type="@(_revealPasswords ? "text" : "password")" class="form-control um-drawer__control um-drawer__control--with-toggle" @bind-Value="Model.ConfirmPassword" @bind-Value:after="OnPasswordChanged" autocomplete="new-password" placeholder="Répétez le mot de passe" />
+                                            <button type="button" class="um-drawer__eye" @onclick="ToggleRevealPasswords" aria-label="@(_revealPasswords ? "Masquer les mots de passe" : "Afficher les mots de passe")" tabindex="-1">
+                                                @if (_revealPasswords)
+                                                {
+                                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+                                                }
+                                                else
+                                                {
+                                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
+                                                }
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="um-grid__full">
+                                        <div class="um-drawer__strength" aria-hidden="true">
+                                            <div class="um-drawer__strength-track">
+                                                <div class="um-drawer__strength-fill um-drawer__strength-fill--@PasswordStrengthTier" style="width: @(PasswordStrengthPercent)%"></div>
+                                            </div>
+                                            <span class="um-drawer__strength-label">@PasswordStrengthLabel</span>
+                                        </div>
+                                        <p class="um-drawer__hint">@PasswordRules.RequirementsHint</p>
+                                    </div>
+                                </div>
+                            </section>
+                        }
+
+                        <section class="um-drawer__panel" aria-labelledby="um-sec-org">
+                            <div class="um-drawer__panel-head">
+                                <span class="um-drawer__panel-badge um-drawer__panel-badge--muted" aria-hidden="true"></span>
+                                <h3 class="um-drawer__panel-title" id="um-sec-org">Organisation</h3>
+                            </div>
+                            <div class="um-grid um-grid--drawer-cols um-grid--org">
+                                <div class="um-field">
+                                    <label class="um-drawer__label" for="um-role">Rôle</label>
+                                    <InputSelect id="um-role" class="form-select um-drawer__control" @bind-Value="Model.RoleId">
+                                        <option value="0">— Sélectionner —</option>
+                                        @foreach (var r in Roles)
+                                        {
+                                            <option value="@r.Id">@r.Name</option>
+                                        }
+                                    </InputSelect>
+                                </div>
+                                <div class="um-field">
+                                    <label class="um-drawer__label" for="um-svc">Service</label>
+                                    <InputSelect id="um-svc" class="@ServiceSelectClass" @bind-Value="Model.ServiceHospitalId" @bind-Value:after="OnServiceHospitalChanged" disabled="@(_usernameAssigning || Saving)">
+                                        <option value="">— Aucun —</option>
+                                        @foreach (var s in Services)
+                                        {
+                                            <option value="@s.Id">@s.Name</option>
+                                        }
+                                    </InputSelect>
+                                </div>
+                                <div class="um-field">
+                                    <label class="um-drawer__label" for="um-unit">Unité</label>
+                                    <InputSelect id="um-unit" class="@UnitSelectClass" @bind-Value="Model.HospitalUnitId" disabled="@(_usernameAssigning || Saving || Model.ServiceHospitalId is null)">
+                                        <option value="">— Aucune —</option>
+                                        @foreach (var u in FilteredUnits)
+                                        {
+                                            <option value="@u.Id">@u.Name</option>
+                                        }
+                                    </InputSelect>
+                                </div>
+                                <div class="um-grid__full">
+                                    <div class="um-drawer__switch">
+                                        <label class="um-drawer__switch-label">
+                                            <span class="um-drawer__switch-text">
+                                                <span class="um-drawer__switch-title">Statut du compte</span>
+                                                <span class="um-drawer__switch-desc">Compte actif et autorisé à se connecter</span>
+                                            </span>
+                                            <span class="um-drawer__switch-ui">
+                                                <InputCheckbox class="form-check-input um-drawer__switch-input" @bind-Value="Model.IsActive" />
+                                            </span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section class="um-drawer__panel um-drawer__panel--flush" aria-labelledby="um-sec-modules">
+                            <div class="um-drawer__panel-head">
+                                <span class="um-drawer__panel-badge um-drawer__panel-badge--modules" aria-hidden="true"></span>
+                                <div>
+                                    <h3 class="um-drawer__panel-title" id="um-sec-modules">Modules autorisés</h3>
+                                    <p class="um-drawer__panel-desc">Même périmètre que la navigation VitaCore pour les administrateurs : tous les modules officiels sont listés ; seuls ceux compatibles avec le service choisi peuvent être cochés.</p>
+                                </div>
+                            </div>
+                            <div class="um-module-grid">
+                                @foreach (var m in FilteredModules)
+                                {
+                                    var assignable = IsModuleAssignableForService(m);
+                                    var checkedNow = Model.ModuleIds.Contains(m.Id);
+                                    <label class="um-module-card @(checkedNow ? "um-module-card--selected" : "um-module-card--inactive") @(assignable ? null : "um-module-card--locked")"
+                                           title="@(assignable ? null : "Incompatible avec le service sélectionné — changez de service pour activer ce module.")">
+                                        <input class="um-module-card__input" type="checkbox" checked="@checkedNow" disabled="@(!assignable)" @onchange="(e) => ToggleModule(m, assignable, e)" />
+                                        <span class="um-module-card__body">
+                                            <span class="um-module-card__icon" aria-hidden="true">
+                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
+                                            </span>
+                                            <span class="um-module-card__content">
+                                                <span class="um-module-card__name-row">
+                                                    <span class="um-module-card__name">@OfficialModuleCatalog.DisplayLabel(m)</span>
+                                                    <span class="um-module-card__tick" aria-hidden="true">✓</span>
+                                                </span>
+                                                <span class="um-module-card__route" title="@m.Route">@m.Route</span>
+                                            </span>
+                                        </span>
+                                    </label>
+                                }
+                            </div>
+                        </section>
+                </EditForm>
+            </div>
+
+            <footer class="app-modal-footer um-user-drawer__footer">
+                        <button type="button" class="um-user-drawer__btn-ghost" @onclick="CancelAsync">Annuler</button>
+                        <button type="button" class="um-user-drawer__btn-submit" disabled="@Saving" @onclick="HandleSubmitClick">
+                            @if (Saving)
+                            {
+                                <span class="um-user-drawer__spinner" aria-hidden="true"></span>
+                                <span>@(Model.Id is null ? "Création en cours..." : "Enregistrement…")</span>
+                            }
+                            else
+                            {
+                                <svg class="um-user-drawer__btn-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" /><polyline points="17 21 17 13 7 13 7 21" /><polyline points="7 3 7 8 15 8" /></svg>
+                                <span>@(Model.Id is null ? "Enregistrer utilisateur" : "Enregistrer")</span>
+                            }
+                        </button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    private const string UserFormDomId = "um-user-drawer-form";
+    private static readonly Dictionary<string, object> UserFormHtmlAttributes = new() { ["id"] = UserFormDomId };
+
+    [Parameter] public UserFormModel Model { get; set; } = new();
+    [Parameter] public IReadOnlyList<Role> Roles { get; set; } = Array.Empty<Role>();
+    [Parameter] public IReadOnlyList<ServiceHospital> Services { get; set; } = Array.Empty<ServiceHospital>();
+    [Parameter] public IReadOnlyList<HospitalUnit> Units { get; set; } = Array.Empty<HospitalUnit>();
+    [Parameter] public IReadOnlyList<Module> Modules { get; set; } = Array.Empty<Module>();
+
+    [Parameter] public string Title { get; set; } = "Utilisateur";
+    [Parameter] public string Subtitle { get; set; } = "";
+    [Parameter] public bool IsVisible { get; set; }
+    [Parameter] public bool Saving { get; set; }
+    /// <summary>Erreur serveur (Create/Update) — affichée dans le panneau latéral.</summary>
+    [Parameter] public string? SaveError { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+    [Parameter] public EventCallback OnValidSave { get; set; }
+
+    private bool _revealPasswords;
+    private bool _prevVisible;
+    private bool _scrollLockHeld;
+    private bool _closing;
+    private bool _usernameAssigning;
+    private readonly object _usernameAssignLock = new();
+    private CancellationTokenSource? _usernameAssignCts;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_prevVisible == IsVisible)
+        {
+            return;
+        }
+
+        _prevVisible = IsVisible;
+
+        if (IsVisible)
+        {
+            _closing = false;
+        }
+
+        await SetModalScrollLockAsync(IsVisible);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        lock (_usernameAssignLock)
+        {
+            try
+            {
+                _usernameAssignCts?.Cancel();
+            }
+            catch
+            {
+            }
+
+            _usernameAssignCts?.Dispose();
+            _usernameAssignCts = null;
+        }
+
+        if (!_scrollLockHeld)
+        {
+            return;
+        }
+
+        await SetModalScrollLockAsync(false);
+    }
+
+    private Task ScheduleAssignmentFromUsernameAsync()
+    {
+        if (Saving)
+        {
+            return Task.CompletedTask;
+        }
+
+        CancellationTokenSource cts;
+        lock (_usernameAssignLock)
+        {
+            try
+            {
+                _usernameAssignCts?.Cancel();
+            }
+            catch
+            {
+            }
+
+            _usernameAssignCts?.Dispose();
+            _usernameAssignCts = new CancellationTokenSource();
+            cts = _usernameAssignCts;
+        }
+
+        return DebouncedAssignmentAsync(cts.Token);
+    }
+
+    private async Task DebouncedAssignmentAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(120, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        await ApplyAssignmentFromUsernameAsync();
+    }
+
+    private async Task ApplyAssignmentFromUsernameAsync()
+    {
+        var username = Model.Username?.Trim() ?? string.Empty;
+        if (username.Length < 2)
+        {
+            return;
+        }
+
+        _usernameAssigning = true;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            var assignment = await AuthService.GetAssignmentByUsernameAsync(username);
+            if (assignment.ServiceId is not int serviceId)
+            {
+                return;
+            }
+
+            Model.ServiceHospitalId = serviceId;
+            Model.HospitalUnitId = assignment.UnitId;
+
+            var svc = Services.FirstOrDefault(s => s.Id == serviceId);
+            var official = OfficialModuleCatalog.FilterAndOrder(Modules).ToList();
+            var allowed = HospitalServiceModulePolicy.GetAllowedModuleIds(svc?.Name, official);
+
+            if (Model.Id is null && Model.ModuleIds.Count == 0)
+            {
+                Model.ModuleIds = allowed.ToList();
+            }
+            else
+            {
+                Model.ModuleIds = Model.ModuleIds.Where(allowed.Contains).ToList();
+            }
+        }
+        finally
+        {
+            _usernameAssigning = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task SetModalScrollLockAsync(bool visible)
+    {
+        try
+        {
+            if (visible && !_scrollLockHeld)
+            {
+                await JsRuntime.InvokeVoidAsync("appModalLock", 1);
+                _scrollLockHeld = true;
+            }
+            else if (!visible && _scrollLockHeld)
+            {
+                await JsRuntime.InvokeVoidAsync("appModalLock", -1);
+                _scrollLockHeld = false;
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (JSException)
+        {
+            if (!visible)
+            {
+                _scrollLockHeld = false;
+            }
+        }
+    }
+
+    private string ServiceSelectClass =>
+        _usernameAssigning
+            ? "form-select um-drawer__control um-drawer__control--loading"
+            : "form-select um-drawer__control";
+
+    private string UnitSelectClass =>
+        _usernameAssigning
+            ? "form-select um-drawer__control um-drawer__control--loading"
+            : "form-select um-drawer__control";
+
+    private IEnumerable<HospitalUnit> FilteredUnits
+    {
+        get
+        {
+            if (Model.ServiceHospitalId is not int sid)
+            {
+                return Array.Empty<HospitalUnit>();
+            }
+
+            var svc = Services.FirstOrDefault(s => s.Id == sid);
+            return UserServiceUnitCatalog.FilterUnitsForService(
+                svc?.Name,
+                Units.Where(x => x.ServiceHospitalId == sid));
+        }
+    }
+
+    /// <summary>Grille exhaustive alignée menu / sidebar admin ; la compatibilité service ↔ module contrôle uniquement la case à cocher.</summary>
+    private IEnumerable<Module> FilteredModules => OfficialModuleCatalog.FilterAndOrder(Modules);
+
+    private bool IsModuleAssignableForService(Module m)
+    {
+        var official = OfficialModuleCatalog.FilterAndOrder(Modules).ToList();
+        var svc = Model.ServiceHospitalId is int sid
+            ? Services.FirstOrDefault(s => s.Id == sid)?.Name
+            : null;
+        return HospitalServiceModulePolicy.GetAllowedModuleIds(svc, official).Contains(m.Id);
+    }
+
+    /// <summary>0–100 pour la barre de force (affichage uniquement).</summary>
+    private int PasswordStrengthPercent
+    {
+        get
+        {
+            var p = Model.Password ?? string.Empty;
+            if (p.Length == 0)
+            {
+                return 0;
+            }
+
+            var score = 0;
+            if (p.Length >= 8)
+            {
+                score += 20;
+            }
+
+            if (p.Length >= 12)
+            {
+                score += 10;
+            }
+
+            var upper = p.Any(char.IsUpper);
+            var lower = p.Any(char.IsLower);
+            var digit = p.Any(char.IsDigit);
+            var special = p.Any(c => !char.IsLetterOrDigit(c) && !char.IsWhiteSpace(c));
+            if (upper)
+            {
+                score += 18;
+            }
+
+            if (lower)
+            {
+                score += 18;
+            }
+
+            if (digit)
+            {
+                score += 17;
+            }
+
+            if (special)
+            {
+                score += 17;
+            }
+
+            return Math.Min(100, score);
+        }
+    }
+
+    private string PasswordStrengthTier => PasswordStrengthPercent switch
+    {
+        0 => "none",
+        < 40 => "weak",
+        < 70 => "medium",
+        _ => "strong",
+    };
+
+    private string PasswordStrengthLabel => PasswordStrengthPercent switch
+    {
+        0 => "Force du mot de passe",
+        < 40 => "Faible",
+        < 70 => "Moyen",
+        _ => "Robuste",
+    };
+
+    private void ToggleRevealPasswords() => _revealPasswords = !_revealPasswords;
+
+    private void OnPasswordChanged()
+    {
+        StateHasChanged();
+    }
+
+    private void OnServiceHospitalChanged()
+    {
+        var svc = Services.FirstOrDefault(s => s.Id == Model.ServiceHospitalId);
+        var filtered = FilteredUnits.ToList();
+        Model.HospitalUnitId = UserServiceUnitCatalog.PickDefaultUnitId(svc?.Name, filtered);
+
+        var official = OfficialModuleCatalog.FilterAndOrder(Modules).ToList();
+        var allowed = HospitalServiceModulePolicy.GetAllowedModuleIds(svc?.Name, official);
+        Model.ModuleIds = Model.ModuleIds.Where(allowed.Contains).ToList();
+    }
+
+    private void ToggleModule(Module module, bool assignable, ChangeEventArgs e)
+    {
+        if (!assignable)
+        {
+            return;
+        }
+
+        var isChecked = e.Value is bool b && b;
+        if (isChecked)
+        {
+            if (!Model.ModuleIds.Contains(module.Id))
+            {
+                Model.ModuleIds.Add(module.Id);
+            }
+        }
+        else
+        {
+            Model.ModuleIds.Remove(module.Id);
+        }
+    }
+
+    private EditContext? _editContext;
+
+    protected override void OnParametersSet()
+    {
+        _editContext = new EditContext(Model);
+    }
+
+    private async Task HandleSubmitClick()
+    {
+        if (Saving)
+        {
+            return;
+        }
+
+        _editContext ??= new EditContext(Model);
+        var isValid = _editContext.Validate();
+        if (isValid)
+        {
+            await OnValidSave.InvokeAsync();
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task CancelAsync()
+    {
+        if (_closing)
+        {
+            return;
+        }
+
+        _closing = true;
+        StateHasChanged();
+        await Task.Delay(220);
+        _closing = false;
+        await OnCancel.InvokeAsync();
+    }
+
+    private async Task ValidSave() => await OnValidSave.InvokeAsync();
+}

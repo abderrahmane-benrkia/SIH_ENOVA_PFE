@@ -1,0 +1,98 @@
+@using Microsoft.JSInterop
+@using SIH_ENOVA_PFE.Services.Billing
+
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+
+@if (IsOpen && Detail is not null)
+{
+    <div class="app-modal-overlay" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="vc-fprev-title">
+        <button type="button" class="app-modal-backdrop vc-modal__backdrop" @onclick="Close" aria-label="Fermer"></button>
+        <div class="app-modal-root vc-modal__panel vc-modal__panel--lg" @onclick:stopPropagation="true">
+            <header class="app-modal-header vc-modal__head no-print">
+                <div>
+                    <h2 class="vc-modal__title" id="vc-fprev-title">Aperçu facture</h2>
+                    <p class="vc-modal__sub">@Detail.FactureNumber · @Detail.PatientName</p>
+                </div>
+                <button type="button" class="vc-modal__close" @onclick="Close" aria-label="Fermer">×</button>
+            </header>
+            <div class="app-modal-body vc-modal__body">
+                <div class="vc-print-area vc-invoice-print">
+                    <div class="vc-invoice-print__head">
+                        <div class="fw-bold fs-5">VitaCore</div>
+                        <div class="text-muted small">@Detail.EtablissementName — @Detail.EtablissementCity</div>
+                        <div class="mt-2"><span class="badge text-bg-primary">@Detail.Status</span></div>
+                    </div>
+                    <div class="row g-2 mb-3 small">
+                        <div class="col-md-6">
+                            <div class="text-muted text-uppercase" style="font-size:.7rem">Patient</div>
+                            <div class="fw-semibold">@Detail.PatientName</div>
+                            <div>CIN @Detail.PatientCin · @Detail.PatientBirthDate.ToString("dd/MM/yyyy")</div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="text-muted text-uppercase" style="font-size:.7rem">Facture</div>
+                            <div class="fw-semibold">@Detail.FactureNumber</div>
+                            <div>@Detail.DateCreation.ToLocalTime().ToString("g")</div>
+                            <div class="font-monospace small">Code-barres *@Detail.FactureNumber*</div>
+                        </div>
+                    </div>
+                    <p class="small mb-2"><strong>Admission</strong> @Detail.AdmissionNumber — @Detail.AdmissionDate.ToString("dd/MM/yyyy")</p>
+                    <p class="small mb-3 text-muted">@Detail.DebtorSummary</p>
+                    <div class="table-responsive">
+                        <table class="table table-sm mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Code</th>
+                                    <th>Libellé</th>
+                                    <th class="text-center">Qté</th>
+                                    <th class="text-end">PU</th>
+                                    <th class="text-end">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var l in Detail.Lines)
+                                {
+                                    <tr>
+                                        <td><code>@l.Code</code></td>
+                                        <td>@l.Label</td>
+                                        <td class="text-center">@l.Quantity</td>
+                                        <td class="text-end">@l.UnitPrice.ToString("N2")</td>
+                                        <td class="text-end">@l.LineTotal.ToString("N2")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="mt-3 text-end small">
+                        <div>Total global : <strong>@Detail.TotalGlobal.ToString("N2") DH</strong></div>
+                        <div>Part patient : <strong>@Detail.TotalPatient.ToString("N2") DH</strong></div>
+                        <div>Part organisme : <strong>@Detail.TotalOrganisme.ToString("N2") DH</strong></div>
+                        <div class="mt-1">Payé (patient) : @Detail.PaidPatient.ToString("N2") DH · Reste : <strong>@Detail.RemainingPatient.ToString("N2") DH</strong></div>
+                    </div>
+                    <div class="mt-4 pt-3 border-top small text-muted">Signature / cachet</div>
+                </div>
+            </div>
+            <footer class="app-modal-footer vc-modal__foot no-print">
+                <a class="btn btn-outline-secondary" href="@PdfUrl" target="_blank" rel="noopener">PDF</a>
+                <button type="button" class="btn btn-outline-primary" @onclick="PrintAsync">Imprimer</button>
+                <button type="button" class="btn btn-primary" @onclick="Close">Fermer</button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public FactureDetailDto? Detail { get; set; }
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private string PdfUrl =>
+        Detail is null ? "#" : $"{Nav.BaseUri.TrimEnd('/')}/api/billing/factures/{Detail.Id}/pdf";
+
+    private Task Close() => OnClose.InvokeAsync();
+
+    private async Task PrintAsync()
+    {
+        await Js.InvokeVoidAsync("vcPrintInvoice");
+    }
+}

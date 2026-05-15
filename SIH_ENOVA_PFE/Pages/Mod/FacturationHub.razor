@@ -1,0 +1,95 @@
+@page "/mod/facturation"
+@attribute [Authorize(Roles = $"{Rbac.Admins},{Rbac.Administratif},{Rbac.Pharmacien}")]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using System.Security.Claims
+@using SIH_ENOVA_PFE.Security
+
+@inject AuthenticationStateProvider AuthState
+
+<PageTitle>Gestion de facturation — VitaCore</PageTitle>
+
+@if (!_authReady)
+{
+    <div class="fact-mod"><p class="text-secondary small py-4 px-2">Chargement de l’espace facturation…</p></div>
+}
+else
+{
+    <div class="fact-mod">
+        <p class="fact-mod__crumb">
+            <a href="/menu">Accueil</a>
+            <span class="fact-mod__crumb-sep">/</span>
+            <span>Facturation</span>
+        </p>
+
+        <header class="fact-mod__hero ds-fade-in">
+            <p class="fact-mod__kicker">Dossier facturation</p>
+            <h1 class="fact-mod__title">Gestion de facturation</h1>
+            <p class="fact-mod__lead">
+                Choisissez le parcours <strong>Admissions</strong> ou <strong>Patients</strong> (sans pré-admissions).
+            </p>
+            @if (_patientId is int pid)
+            {
+                <div class="alert alert-info border-0 shadow-sm mt-3 mb-0 py-2 small">
+                    Contexte patient <strong>#@pid</strong> —
+                    <a class="alert-link" href="@($"/patients/details/{pid}?tab=admissions")">Ouvrir l’onglet Admissions</a>
+                    ou <a class="alert-link" href="/mod/facturation/patients">vue Patients</a>.
+                </div>
+            }
+        </header>
+
+        <div class="fact-hex-grid" role="navigation" aria-label="Menu facturation">
+            <a class="fact-hex-card fact-hex-card--admissions" href="@AdmissionsMenuHref" title="Admissions">
+                <div class="fact-hex-card__shape">
+                    <span class="fact-hex-card__icon" aria-hidden="true">
+                        <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+                            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                            <path d="M9 22V12h6v10"/>
+                        </svg>
+                    </span>
+                </div>
+                <span class="fact-hex-card__label">Admissions</span>
+            </a>
+
+            <a class="fact-hex-card fact-hex-card--patients" href="/mod/facturation/patients" title="Patients">
+                <div class="fact-hex-card__shape">
+                    <span class="fact-hex-card__icon" aria-hidden="true">
+                        <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                            <circle cx="9" cy="7" r="4"/>
+                            <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                        </svg>
+                    </span>
+                </div>
+                <span class="fact-hex-card__label">Patients</span>
+            </a>
+        </div>
+
+        <p class="fact-mod__hint">
+            Étape 1 : après accès au module Facturation, cliquez sur « Patients » ou « Admissions » selon votre parcours.
+        </p>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "patientId")]
+    public int? PatientIdQuery { get; set; }
+
+    private int? _patientId;
+    private bool _authReady;
+
+    private string AdmissionsMenuHref =>
+        _patientId is int pid
+            ? $"/mod/facturation/admissions?patientId={pid}"
+            : "/mod/facturation/admissions";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await AuthState.GetAuthenticationStateAsync();
+        _authReady = true;
+    }
+
+    protected override void OnParametersSet() => _patientId = PatientIdQuery;
+}

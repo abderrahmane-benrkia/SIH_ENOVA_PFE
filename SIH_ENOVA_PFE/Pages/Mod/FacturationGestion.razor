@@ -1,0 +1,301 @@
+@page "/mod/facturation/gestion"
+@attribute [Authorize(Policy = AuthPolicies.LegacyModulesRetired)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Services.Billing
+@using SIH_ENOVA_PFE.Services.Prestations
+
+@inject FacturationService Facturation
+@inject PrestationService Prestations
+@inject AuthenticationStateProvider AuthState
+@inject NavigationManager Nav
+
+<PageTitle>Gestion de la facturation — VitaCore</PageTitle>
+
+<div class="vc-fact-page">
+    <header class="vc-fact-hero ds-fade-in">
+        <h1 class="vc-fact-hero__title">Gestion de la facturation</h1>
+        <p class="vc-fact-hero__lead">
+            Sélectionnez une admission avec prestations, contrôlez les montants (tiers payant intégré), puis générez la facture officielle (PDF, impression).
+        </p>
+    </header>
+
+    <div class="vc-sticky-actions d-flex flex-wrap align-items-center gap-2">
+        <a class="btn btn-outline-secondary btn-sm" href="/mod/facturation">← Accueil facturation</a>
+        @if (_selected is not null)
+        {
+            <button type="button" class="btn btn-primary btn-sm shadow-sm" disabled="@(_busy || _selected.HasActiveFacture)" @onclick="GenerateAsync">
+                Générer la facture
+            </button>
+            <a class="btn btn-outline-dark btn-sm" href="@($"/patients/{_selected.PatientId}")">Fiche patient</a>
+        }
+        <button type="button" class="btn btn-light btn-sm border" disabled="@_busy" @onclick="ReloadAsync">Actualiser</button>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_banner))
+    {
+        <div class="alert alert-info border-0 shadow-sm py-2 small mb-3">@_banner</div>
+    }
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger border-0 shadow-sm py-2 small mb-3">@_error</div>
+    }
+
+    <div class="row g-3">
+        <div class="col-lg-5">
+            <div class="vc-table-card">
+                <div class="p-3 border-bottom bg-white">
+                    <h2 class="h6 mb-0 text-muted text-uppercase small">Admissions à facturer</h2>
+                </div>
+                <div class="vc-table-scroll" style="max-height:min(60vh,28rem)">
+                    <table class="table table-hover table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Admission</th>
+                                <th>Patient</th>
+                                <th class="text-end">Total</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (_candidates.Count == 0)
+                            {
+                                <tr><td colspan="4" class="text-center text-muted py-4">Aucune admission éligible.</td></tr>
+                            }
+                            else
+                            {
+                                @foreach (var r in _candidates)
+                                {
+                                    var sel = _selected?.AdmissionId == r.AdmissionId;
+                                    <tr class="@(sel ? "table-primary" : null)">
+                                        <td>
+                                            <code class="small">@r.AdmissionNumber</code>
+                                            @if (r.HasActiveFacture)
+                                            {
+                                                <span class="badge text-bg-secondary ms-1">Facturé</span>
+                                            }
+                                        </td>
+                                        <td class="small">@r.PatientName</td>
+                                        <td class="text-end small">@r.TotalGlobal.ToString("N2")</td>
+                                        <td class="text-end">
+                                            <button type="button" class="btn btn-sm @(sel ? "btn-primary" : "btn-outline-primary") py-0 px-2" @onclick="() => SelectAsync(r)">Voir</button>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            @if (_selected is null)
+            {
+                <div class="vc-table-card p-4 text-muted text-center">Sélectionnez une admission dans la liste.</div>
+            }
+            else
+            {
+                <div class="row g-2 vc-totals-row mb-3">
+                    <div class="col-6 col-md-3">
+                        <div class="vc-total-card">
+                            <div class="vc-total-card__label">Global</div>
+                            <div class="vc-total-card__value">@_selected.TotalGlobal.ToString("N2")</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="vc-total-card">
+                            <div class="vc-total-card__label">Patient</div>
+                            <div class="vc-total-card__value text-primary">@_selected.TotalPatient.ToString("N2")</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="vc-total-card">
+                            <div class="vc-total-card__label">Organisme</div>
+                            <div class="vc-total-card__value">@_selected.TotalOrganisme.ToString("N2")</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="vc-total-card">
+                            <div class="vc-total-card__label">Paiement</div>
+                            <div class="vc-total-card__value small">@_selected.PaymentStatus</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="vc-table-card mb-3">
+                    <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+                        <h2 class="h6 mb-0 text-muted text-uppercase small">Prestations (admission)</h2>
+                    </div>
+                    <div class="vc-table-scroll">
+                        <table class="table table-sm mb-0 align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Code</th>
+                                    <th>Libellé</th>
+                                    <th class="text-center">Qté</th>
+                                    <th class="text-end">PU</th>
+                                    <th class="text-end">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (_lines.Count == 0)
+                                {
+                                    <tr><td colspan="5" class="text-center text-muted py-3">Aucune ligne.</td></tr>
+                                }
+                                else
+                                {
+                                    @foreach (var l in _lines)
+                                    {
+                                        <tr>
+                                            <td><code class="small">@l.Code</code></td>
+                                            <td>@l.Label</td>
+                                            <td class="text-center">@l.Quantity</td>
+                                            <td class="text-end">@l.UnitPrice.ToString("N2")</td>
+                                            <td class="text-end">@l.LineTotal.ToString("N2")</td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="vc-table-card">
+                    <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+                        <h2 class="h6 mb-0 text-muted text-uppercase small">Factures émises</h2>
+                    </div>
+                    <div class="vc-table-scroll">
+                        <table class="table table-sm mb-0 align-middle">
+                            <thead>
+                                <tr>
+                                    <th>N°</th>
+                                    <th>Statut</th>
+                                    <th class="text-end">Part pat.</th>
+                                    <th class="text-end">Payé</th>
+                                    <th class="text-end">Reste</th>
+                                    <th class="text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (_factures.Count == 0)
+                                {
+                                    <tr><td colspan="6" class="text-center text-muted py-3">Aucune facture.</td></tr>
+                                }
+                                else
+                                {
+                                    @foreach (var f in _factures)
+                                    {
+                                        <tr>
+                                            <td><code class="small">@f.FactureNumber</code></td>
+                                            <td><span class="badge rounded-pill text-bg-light border">@f.Status</span></td>
+                                            <td class="text-end">@f.TotalPatient.ToString("N2")</td>
+                                            <td class="text-end">@f.PaidPatient.ToString("N2")</td>
+                                            <td class="text-end fw-semibold">@f.RemainingPatient.ToString("N2")</td>
+                                            <td class="text-end text-nowrap">
+                                                <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" @onclick="() => OpenPreviewAsync(f.Id)">Aperçu</button>
+                                                <a class="btn btn-outline-secondary btn-sm py-0 px-2" href="@($"{Nav.BaseUri.TrimEnd('/')}/api/billing/factures/{f.Id}/pdf")" target="_blank" rel="noopener">PDF</a>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<FacturePreviewModal Detail="_preview" IsOpen="_previewOpen" OnClose="ClosePreview" />
+
+@code {
+    private List<AdmissionBillingCandidateDto> _candidates = new();
+    private AdmissionBillingCandidateDto? _selected;
+    private List<AdmissionPrestationLineDto> _lines = new();
+    private List<FactureListItemDto> _factures = new();
+
+    private FactureDetailDto? _preview;
+    private bool _previewOpen;
+
+    private bool _busy;
+    private string? _error;
+    private string? _banner;
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        _busy = true;
+        _error = null;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _candidates = (await Facturation.ListBillableAdmissionsAsync(state.User)).ToList();
+        if (_selected is not null)
+        {
+            var still = _candidates.FirstOrDefault(c => c.AdmissionId == _selected.AdmissionId);
+            if (still is null)
+            {
+                _selected = null;
+                _lines = new();
+                _factures = new();
+            }
+            else
+            {
+                await SelectAsync(still);
+            }
+        }
+
+        _busy = false;
+    }
+
+    private async Task SelectAsync(AdmissionBillingCandidateDto row)
+    {
+        _selected = row;
+        _error = null;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _lines = (await Prestations.ListLinesAsync(row.AdmissionId, row.PatientId, state.User)).ToList();
+        _factures = (await Facturation.ListFacturesForAdmissionAsync(row.AdmissionId, row.PatientId, state.User)).ToList();
+    }
+
+    private async Task GenerateAsync()
+    {
+        if (_selected is null)
+        {
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        _banner = null;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var (ok, err, fid) = await Facturation.TryGenerateFactureAsync(_selected.AdmissionId, _selected.PatientId, state.User);
+        _busy = false;
+        if (!ok)
+        {
+            _error = err ?? "Échec.";
+            return;
+        }
+
+        _banner = $"Facture générée (n° {fid}).";
+        await ReloadAsync();
+        if (_selected is not null && fid is int id)
+        {
+            await OpenPreviewAsync(id);
+        }
+    }
+
+    private async Task OpenPreviewAsync(int factureId)
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _preview = await Facturation.GetFactureDetailAsync(factureId, state.User);
+        _previewOpen = _preview is not null;
+    }
+
+    private void ClosePreview()
+    {
+        _previewOpen = false;
+        _preview = null;
+    }
+}

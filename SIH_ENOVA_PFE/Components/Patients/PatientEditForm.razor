@@ -1,0 +1,187 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using SIH_ENOVA_PFE.Services.Admissions
+@using SIH_ENOVA_PFE.Services.Patients
+
+<EditForm EditContext="_editContext" OnValidSubmit="HandleValidSubmit">
+    <DataAnnotationsValidator />
+    <ValidationSummary class="alert alert-danger pat-alert-inline" />
+
+    <section class="pat-section">
+        <h2 class="pat-section__title">A. Identité</h2>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label">Nom <span class="text-danger">*</span></label>
+                <InputText class="form-control" @bind-Value="Model.LastName" />
+                <ValidationMessage For="() => Model.LastName" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Prénom <span class="text-danger">*</span></label>
+                <InputText class="form-control" @bind-Value="Model.FirstName" />
+                <ValidationMessage For="() => Model.FirstName" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">CIN <span class="text-danger">*</span></label>
+                <InputText class="form-control" @bind-Value="Model.Cin" />
+                <ValidationMessage For="() => Model.Cin" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Sexe <span class="text-danger">*</span></label>
+                <InputSelect class="form-select" @bind-Value="Model.Gender">
+                    <option value="M">Masculin</option>
+                    <option value="F">Féminin</option>
+                    <option value="Autre">Autre</option>
+                </InputSelect>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Date de naissance <span class="text-danger">*</span></label>
+                <InputDate class="form-control" @bind-Value="Model.BirthDate" />
+                <ValidationMessage For="() => Model.BirthDate" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Nationalité</label>
+                <InputText class="form-control" @bind-Value="Model.Nationality" placeholder="ex. Marocaine" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Photo (optionnel)</label>
+                <InputFile class="form-control" OnChange="OnPhotoChange" accept="image/jpeg,image/png,image/webp" />
+                @if (!string.IsNullOrEmpty(Model.PhotoPath))
+                {
+                    <div class="mt-2">
+                        <img src="@Model.PhotoPath" alt="Photo patient" class="rounded border" style="max-height: 96px; object-fit: cover;" />
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+
+    <section class="pat-section">
+        <h2 class="pat-section__title">B. Coordonnées</h2>
+        <div class="row g-3">
+            <div class="col-12">
+                <label class="form-label">Adresse</label>
+                <InputTextArea class="form-control" rows="2" @bind-Value="Model.Address" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Ville</label>
+                <InputText class="form-control" @bind-Value="Model.City" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Région</label>
+                <InputText class="form-control" @bind-Value="Model.Region" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Téléphone</label>
+                <InputText class="form-control" @bind-Value="Model.Phone" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">E-mail</label>
+                <InputText class="form-control" type="email" @bind-Value="Model.Email" />
+                <ValidationMessage For="() => Model.Email" />
+            </div>
+        </div>
+    </section>
+
+    @if (!string.IsNullOrEmpty(_debtorFormError))
+    {
+        <div class="alert alert-danger border-0 shadow-sm pat-alert-inline" role="alert">@_debtorFormError</div>
+    }
+
+    <PatientDebtorDefaultsSection Model="Model" OnDebtorTouched="OnDebtorTouched" />
+
+    <section class="pat-section">
+        <h2 class="pat-section__title">D. Divers</h2>
+        <div class="row g-3">
+            <div class="col-12">
+                <label class="form-label">Commentaire</label>
+                <InputTextArea class="form-control" rows="2" @bind-Value="Model.Commentaire" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Allergies</label>
+                <InputTextArea class="form-control" rows="2" @bind-Value="Model.Allergies" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Notes cliniques</label>
+                <InputTextArea class="form-control" rows="2" @bind-Value="Model.Notes" />
+            </div>
+        </div>
+    </section>
+
+    <div class="pat-toolbar justify-content-between border-0 pt-0 mt-0">
+        <button type="button" class="btn btn-outline-secondary" @onclick="OnCancelClick">Annuler</button>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-primary px-4 shadow-sm">Enregistrer</button>
+            @if (ShowSaveAndOpen)
+            {
+                <button type="button" class="btn btn-outline-primary px-4" @onclick="SaveAndOpenClick">Enregistrer et ouvrir dossier</button>
+            }
+        </div>
+    </div>
+</EditForm>
+
+@code {
+    private EditContext? _editContext;
+    private string? _debtorFormError;
+
+    [Parameter, EditorRequired]
+    public PatientFormModel Model { get; set; } = new();
+
+    [Parameter]
+    public bool ShowSaveAndOpen { get; set; } = true;
+
+    [Parameter]
+    public EventCallback OnSave { get; set; }
+
+    [Parameter]
+    public EventCallback OnSaveAndOpenFolder { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    [Parameter]
+    public EventCallback<InputFileChangeEventArgs> PhotoChanged { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (_editContext is null || !ReferenceEquals(_editContext.Model, Model))
+        {
+            _editContext = new EditContext(Model);
+        }
+    }
+
+    private Task OnPhotoChange(InputFileChangeEventArgs e) => PhotoChanged.InvokeAsync(e);
+
+    private void OnDebtorTouched() => _debtorFormError = null;
+
+    private async Task HandleValidSubmit()
+    {
+        AdmissionDebtorRules.ApplyCategoryDefaults(Model);
+        if (AdmissionDebtorRules.ValidatePatientDebtor(Model) is { } dErr)
+        {
+            _debtorFormError = dErr;
+            return;
+        }
+
+        _debtorFormError = null;
+        await OnSave.InvokeAsync();
+    }
+
+    private async Task SaveAndOpenClick()
+    {
+        if (_editContext is null || !_editContext.Validate())
+        {
+            return;
+        }
+
+        AdmissionDebtorRules.ApplyCategoryDefaults(Model);
+        if (AdmissionDebtorRules.ValidatePatientDebtor(Model) is { } dErr)
+        {
+            _debtorFormError = dErr;
+            return;
+        }
+
+        _debtorFormError = null;
+        await OnSaveAndOpenFolder.InvokeAsync();
+    }
+
+    private Task OnCancelClick() => OnCancel.InvokeAsync();
+}

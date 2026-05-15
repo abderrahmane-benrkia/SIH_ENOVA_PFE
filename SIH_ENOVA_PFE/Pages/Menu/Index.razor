@@ -1,6 +1,6 @@
 @page "/menu"
-@attribute [Authorize]
-@layout SIH_ENOVA_PFE.Components.Layout.EmptyLayout
+@attribute [Authorize(Roles = Rbac.AllStaff)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
 @rendermode InteractiveServer
 @implements IDisposable
 
@@ -10,19 +10,14 @@
 @using SIH_ENOVA_PFE.Models
 @using SIH_ENOVA_PFE.Services.Admin
 @using SIH_ENOVA_PFE.Services.Menu
+@using SIH_ENOVA_PFE.Services.Ui
 
 @inject MenuService MenuService
 @inject AuthenticationStateProvider AuthState
-@inject EtablissementService EtabService
 @inject CurrentEstablishmentService CurrentEtab
+@inject NationalShellUi NationalShellUi
 
 <PageTitle>Menu principal — VitaCore</PageTitle>
-
-<HeadContent>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-</HeadContent>
 
 @if (_isNationalAdmin)
 {
@@ -31,62 +26,9 @@
         {
             <div class="alert alert-danger m-3" role="alert">@_error</div>
         }
-        <header class="sa-topbar">
-            <div class="sa-topbar__inner">
-                <div class="sa-topbar__left">
-                    <a class="sa-brand" href="/menu" title="VitaCore">
-                        <span class="sa-brand__mark" aria-hidden="true"></span>
-                        <span class="sa-brand__text">VitaCore</span>
-                    </a>
-                </div>
-                <div class="sa-topbar__center">
-                    <p class="sa-welcome">Bienvenue, Super Administrateur National</p>
-                </div>
-                <div class="sa-topbar__right">
-                    <a class="sa-link" href="/about">À propos</a>
-                    <a class="sa-link" href="/settings">Paramètres</a>
-
-                    <div class="sa-pick @( _pickOpen ? "sa-pick--open" : "" )">
-                        <button type="button"
-                                class="sa-pick__trigger"
-                                @onclick="TogglePick"
-                                aria-haspopup="listbox"
-                                aria-expanded="@_pickOpen">
-                            <span class="sa-pick__ico" aria-hidden="true">🏥</span>
-                            <span class="sa-pick__label">@_pickLabel</span>
-                            <span class="sa-pick__caret" aria-hidden="true">▼</span>
-                        </button>
-                        @if (_pickOpen)
-                        {
-                            <div class="sa-pick__backdrop" @onclick="ClosePick"></div>
-                            <ul class="sa-pick__list" role="listbox">
-                                @foreach (var e in _etablissements)
-                                {
-                                    var selected = CurrentEtab.SelectedId == e.Id;
-                                    <li>
-                                        <button type="button"
-                                                class="sa-pick__item @(selected ? "sa-pick__item--active" : "")"
-                                                @onclick="() => SelectEtabAsync(e.Id)">
-                                            <span class="sa-pick__check" aria-hidden="true">@(selected ? "✔" : "")</span>
-                                            <span class="sa-pick__text">
-                                                <span class="sa-pick__name">@e.Name</span>
-                                                <span class="sa-pick__meta">@e.City · @e.Type</span>
-                                            </span>
-                                        </button>
-                                    </li>
-                                }
-                            </ul>
-                        }
-                    </div>
-
-                    <span class="sa-user" title="Compte connecté">@_userName</span>
-                    <a class="sa-logout" href="/auth/logout">Déconnexion</a>
-                </div>
-            </div>
-        </header>
 
         <main class="sa-main">
-            @if (!_saReady)
+            @if (!_nationalUiReady)
             {
                 <div class="sa-loading">
                     <span class="spinner-border sa-loading__spin" role="status"></span>
@@ -220,81 +162,116 @@
 }
 else
 {
-    <div class="portal-root">
-        <header class="portal-header">
-            <div class="portal-header__left">
-                <a class="portal-brand" href="/menu" title="Menu principal">
-                    <span class="portal-brand__mark" aria-hidden="true"></span>
-                    <span class="portal-brand__text">VitaCore</span>
-                </a>
-            </div>
-            <div class="portal-header__center">
-                <p class="portal-welcome">@_welcomeLegacy</p>
-            </div>
-            <div class="portal-header__right">
-                <a class="portal-link" href="/about">À propos</a>
-                <a class="portal-link" href="/settings">Paramètres</a>
-                <span class="portal-user" title="Utilisateur connecté">@_userDisplayLegacy</span>
-                <a class="portal-logout" href="/auth/logout">Déconnexion</a>
-            </div>
+    <section class="menu-page" aria-labelledby="menu-heading">
+        <header class="menu-page__head">
+            <h1 id="menu-heading" class="menu-page__title">Modules applicatifs</h1>
+            <p class="menu-page__lead">
+                Sélectionnez un module selon vos habilitations (service, unité et profil).
+            </p>
         </header>
 
-        <main class="portal-body">
-            <section class="menu-page" aria-labelledby="menu-heading">
-                <header class="menu-page__head">
-                    <h1 id="menu-heading" class="menu-page__title">Modules applicatifs</h1>
-                    <p class="menu-page__lead">
-                        Sélectionnez un module selon vos habilitations (service, unité et profil).
-                    </p>
-                </header>
-
-                @if (_loading)
-                {
-                    <div class="menu-page__loading" role="status">
-                        <span class="spinner-border text-primary" aria-hidden="true"></span>
-                        <span>Chargement des modules…</span>
+        @if (_isLocalAdmin)
+        {
+            <section class="menu-admin" aria-label="Administration locale">
+                <article class="menu-admin__card">
+                    <div class="menu-admin__icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                            <circle cx="9" cy="7" r="4" />
+                            <path d="M19 8l1.5 1.5L23 7" />
+                        </svg>
                     </div>
-                }
-                else if (_error is not null)
-                {
-                    <div class="alert alert-danger menu-page__alert" role="alert">@_error</div>
-                }
-                else if (_modules is { Count: 0 })
-                {
-                    <div class="menu-page__empty">
-                        <p>Aucun module n’est disponible pour votre profil actuel.</p>
-                        <p class="menu-page__hint">Contactez l’administrateur pour l’attribution des droits.</p>
+                    <div class="menu-admin__text">
+                        <h2 class="menu-admin__title">Gestion des Utilisateurs</h2>
+                        <p class="menu-admin__desc">Administration des comptes de votre établissement (rôles métiers, services et unités).</p>
                     </div>
-                }
-                else if (_modules is not null)
-                {
-                    <div class="menu-grid">
-                        @foreach (var m in _modules)
-                        {
-                            <MenuCard Module="m" />
-                        }
-                    </div>
-                }
+                    <a class="menu-admin__btn" href="/admin/users">Accéder</a>
+                </article>
             </section>
-        </main>
-    </div>
+        }
+
+        @if (_loading)
+        {
+            <div class="menu-page__loading" role="status">
+                <span class="spinner-border text-primary" aria-hidden="true"></span>
+                <span>Chargement des modules…</span>
+            </div>
+        }
+        else if (_error is not null)
+        {
+            <div class="alert alert-danger menu-page__alert" role="alert">@_error</div>
+        }
+        else if (VisibleCenterModules.Count == 0)
+        {
+            <div class="menu-page__empty">
+                <p>Aucun module n’est disponible pour votre profil actuel.</p>
+                <p class="menu-page__hint">Contactez l’administrateur pour l’attribution des droits.</p>
+            </div>
+        }
+        else if (_modules is not null)
+        {
+            <div class="menu-grid @(_compactMenuGrid ? "menu-grid--balanced" : null)">
+                @foreach (var m in VisibleCenterModules)
+                {
+                    <MenuCard Module="m" />
+                }
+            </div>
+        }
+    </section>
 }
 
 @code {
+    private bool _nationalUiReady;
+
     private bool _loading = true;
     private bool _isNationalAdmin;
-    private bool _saReady;
+    private bool _isLocalAdmin;
     private string? _error;
+    private string? _role;
     private IReadOnlyList<MenuModuleDefinition>? _modules;
 
-    private string _welcomeLegacy = "Bienvenue";
-    private string _userDisplayLegacy = "—";
+    private IReadOnlyList<MenuModuleDefinition> VisibleCenterModules
+    {
+        get
+        {
+            if (_modules is null)
+            {
+                return Array.Empty<MenuModuleDefinition>();
+            }
 
-    private IReadOnlyList<Etablissement> _etablissements = Array.Empty<Etablissement>();
+            if (IsAdminRole(_role))
+            {
+                return _modules;
+            }
+
+            if (IsMedecinRole(_role))
+            {
+                return DoctorCenterModules();
+            }
+
+            return _modules;
+        }
+    }
+
+    private static readonly MenuModuleDefinition DoctorHospitalisationCenterCard =
+        new("hospitalisation-center", "Hospitalisation", "/mod/hospitalisations", "bed");
+
+    /// <summary>Grille centrée pour les profils agent de saisie (peu de tuiles).</summary>
+    private bool _compactMenuGrid;
+
     private Etablissement? _selectedEtab;
-    private bool _pickOpen;
-    private string _pickLabel = "Établissement…";
-    private string _userName = "";
+
+    protected override void OnInitialized()
+    {
+        NationalShellUi.NationalUiReadyChanged += OnNationalUiReadyChanged;
+        _nationalUiReady = NationalShellUi.NationalUiReady;
+    }
+
+    private void OnNationalUiReadyChanged()
+    {
+        _nationalUiReady = NationalShellUi.NationalUiReady;
+        InvokeAsync(StateHasChanged);
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -315,25 +292,19 @@ else
                 return;
             }
 
-            var role = user.FindFirstValue(ClaimTypes.Role);
-            _isNationalAdmin = string.Equals(role, "AdminNational", StringComparison.OrdinalIgnoreCase);
-
-            var name = user.Identity?.Name ?? "utilisateur";
-            _userName = name;
-            _userDisplayLegacy = name;
-            var full = user.FindFirstValue(ClaimTypes.GivenName);
-            _welcomeLegacy = string.IsNullOrWhiteSpace(full)
-                ? $"Bienvenue, {name}"
-                : $"Bienvenue, {full}";
+            _role = user.FindFirstValue(ClaimTypes.Role);
+            _isNationalAdmin = string.Equals(_role, "AdminNational", StringComparison.OrdinalIgnoreCase);
+            _isLocalAdmin = string.Equals(_role, "AdminLocal", StringComparison.OrdinalIgnoreCase);
 
             if (_isNationalAdmin)
             {
                 CurrentEtab.SelectionChanged += OnEtabSelectionChanged;
-                _etablissements = await EtabService.GetAllAsync();
+                await RefreshPickLabelAsync();
             }
             else
             {
                 _modules = await MenuService.GetModulesForUserAsync(userId);
+                _compactMenuGrid = Rbac.IsAgentDeSaisieNavProfile(_role) && _modules is { Count: > 0 };
             }
         }
         catch (Exception ex)
@@ -344,20 +315,6 @@ else
         {
             _loading = false;
         }
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender || !_isNationalAdmin)
-        {
-            return;
-        }
-
-        await CurrentEtab.HydrateAsync();
-        await CurrentEtab.ValidateOrClearAsync();
-        await RefreshPickLabelAsync();
-        _saReady = true;
-        await InvokeAsync(StateHasChanged);
     }
 
     private void OnEtabSelectionChanged()
@@ -372,35 +329,38 @@ else
     private async Task RefreshPickLabelAsync()
     {
         _selectedEtab = await CurrentEtab.GetSelectedEtablissementAsync();
-        if (_selectedEtab is not null)
-        {
-            _pickLabel = _selectedEtab.Name;
-        }
-        else
-        {
-            _pickLabel = "Choisir un établissement…";
-        }
-    }
-
-    private void TogglePick() => _pickOpen = !_pickOpen;
-
-    private void ClosePick() => _pickOpen = false;
-
-    private async Task SelectEtabAsync(int id)
-    {
-        await CurrentEtab.SetSelectedIdAsync(id);
-        ClosePick();
-        await RefreshPickLabelAsync();
-        StateHasChanged();
     }
 
     private void OpenPickerFromOverlay()
     {
-        _pickOpen = true;
+        NationalShellUi.RequestOpenEtabPicker();
+    }
+
+    private static bool IsAdminRole(string? role) =>
+        Rbac.IsNationalAdmin(role)
+        || Rbac.IsLocalAdmin(role)
+        || string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsMedecinRole(string? role) => Rbac.IsIn(role, Rbac.MedecinOnly);
+
+    private IReadOnlyList<MenuModuleDefinition> DoctorCenterModules()
+    {
+        var list = new List<MenuModuleDefinition>();
+        var dossier = _modules?.FirstOrDefault(m =>
+            string.Equals(m.Route, "/mod/dossier-consultation", StringComparison.OrdinalIgnoreCase));
+
+        if (dossier is not null)
+        {
+            list.Add(dossier);
+        }
+
+        list.Add(DoctorHospitalisationCenterCard);
+        return list;
     }
 
     public void Dispose()
     {
+        NationalShellUi.NationalUiReadyChanged -= OnNationalUiReadyChanged;
         if (_isNationalAdmin)
         {
             CurrentEtab.SelectionChanged -= OnEtabSelectionChanged;

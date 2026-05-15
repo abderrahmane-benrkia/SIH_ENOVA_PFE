@@ -1,0 +1,312 @@
+@page "/patients"
+@attribute [Authorize(Roles = Rbac.PatientCareStaff)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using SIH_ENOVA_PFE.Services.Patients
+
+@inject PatientService PatientService
+@inject AuthenticationStateProvider AuthState
+
+<PageTitle>Patients — VitaCore</PageTitle>
+
+<div class="pat-page">
+    <header class="pat-hero ds-fade-in">
+        <p class="pat-hero__kicker">Parcours clinique</p>
+        <h1 class="pat-hero__title">Identités patients</h1>
+        <p class="pat-hero__lead">
+            Recherche multi-critères, périmètre intra ou inter-établissements, import de dossier sans duplication.
+        </p>
+    </header>
+
+    @if (!string.IsNullOrEmpty(_banner))
+    {
+        <div class="alert alert-success border-0 shadow-sm mb-3">@_banner</div>
+    }
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger border-0 shadow-sm mb-3">@_error</div>
+    }
+
+    <div class="pat-filters">
+        <h2 class="pat-filters__title">Filtres de recherche</h2>
+        <div class="row g-3">
+            <div class="col-md-3 col-lg-2">
+                <label class="form-label">IPP</label>
+                <input class="form-control" @bind="_filters.Ipp" />
+            </div>
+            <div class="col-md-3 col-lg-2">
+                <label class="form-label">CIN</label>
+                <input class="form-control" @bind="_filters.Cin" />
+            </div>
+            <div class="col-md-3 col-lg-2">
+                <label class="form-label">Nom</label>
+                <input class="form-control" @bind="_filters.Nom" />
+            </div>
+            <div class="col-md-3 col-lg-2">
+                <label class="form-label">Prénom</label>
+                <input class="form-control" @bind="_filters.Prenom" />
+            </div>
+            <div class="col-md-3 col-lg-2">
+                <label class="form-label">Sexe</label>
+                <select class="form-select" @bind="_filters.Sexe">
+                    <option value="">—</option>
+                    <option value="M">M</option>
+                    <option value="F">F</option>
+                    <option value="Autre">Autre</option>
+                </select>
+            </div>
+            <div class="col-md-3 col-lg-2">
+                <label class="form-label">Date naissance</label>
+                <InputDate class="form-control" @bind-Value="_birthDateFilter" />
+            </div>
+            <div class="col-md-3 col-lg-2">
+                <label class="form-label">Téléphone</label>
+                <input class="form-control" @bind="_filters.Telephone" />
+            </div>
+            <div class="col-md-3 col-lg-2">
+                <label class="form-label">Ville</label>
+                <input class="form-control" @bind="_filters.Ville" />
+            </div>
+            <div class="col-md-4 col-lg-3 d-flex flex-column justify-content-end gap-2">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="intra" checked="@_intraOnly" @onchange="IntraChanged" />
+                    <label class="form-check-label" for="intra">Intra établissement</label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="inter" checked="@_interNetwork" @onchange="InterChanged" />
+                    <label class="form-check-label" for="inter">Inter établissement</label>
+                </div>
+            </div>
+        </div>
+        <div class="pat-toolbar">
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-primary px-4 shadow-sm" @onclick="SearchAsync">Rechercher</button>
+                <button type="button" class="btn btn-outline-secondary" @onclick="ResetAsync">Réinitialiser</button>
+            </div>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                @if (_showCreateCta)
+                {
+                    <a class="btn btn-outline-primary" href="/patients/create">Créer identité patient</a>
+                }
+            </div>
+        </div>
+    </div>
+
+    @if (_result?.ContextMessage is { } ctx)
+    {
+        <div class="alert alert-warning border-0 shadow-sm pat-alert-inline">@ctx</div>
+    }
+
+    <div class="pat-table-card">
+        <div class="pat-table-wrap">
+            <table class="pat-table">
+                <thead>
+                    <tr>
+                        <th>IPP</th>
+                        <th>Nom complet</th>
+                        <th>Sexe</th>
+                        <th>Naissance</th>
+                        <th>Téléphone</th>
+                        <th>Ville</th>
+                        <th>Établissement</th>
+                        <th>Créé le</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (_loading)
+                    {
+                        <tr>
+                            <td colspan="9" class="text-center py-5 text-muted">Chargement…</td>
+                        </tr>
+                    }
+                    else if (_result is null || _result.Items.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="9" class="text-center py-5 text-muted">Aucun résultat. Ajustez les filtres ou élargissez la recherche.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var row in _result.Items)
+                        {
+                            <tr>
+                                <td>
+                                    <span class="fw-semibold">@(row.Ipp ?? "—")</span>
+                                    @if (row.ShowForeignBadge && !string.IsNullOrEmpty(row.ForeignEtablissementName))
+                                    {
+                                        <span class="pat-badge-foreign d-block" title="Dossier principal">Existe dans @row.ForeignEtablissementName</span>
+                                    }
+                                </td>
+                                <td>@row.FullName</td>
+                                <td>@row.Gender</td>
+                                <td>@row.BirthDate.ToString("dd/MM/yyyy")</td>
+                                <td>@(row.Phone ?? "—")</td>
+                                <td>@(row.City ?? "—")</td>
+                                <td>@row.EtablissementName</td>
+                                <td>@row.CreatedAt.ToLocalTime().ToString("g")</td>
+                                <td>
+                                    <div class="pat-actions">
+                                        <a class="btn btn-outline-primary btn-sm" href="@($"/patients/details/{row.Id}")">Voir</a>
+                                        <a class="btn btn-outline-secondary btn-sm" href="@($"/patients/edit/{row.Id}")">Modifier</a>
+                                        <a class="btn btn-outline-info btn-sm" href="@($"/patients/details/{row.Id}?tab=consultations")" title="Dossier clinique">Dossier clinique</a>
+                                        @if (row.ShowForeignBadge && _canImport)
+                                        {
+                                            <button type="button" class="btn btn-warning btn-sm" @onclick="() => ImportAsync(row.Id)">Importer localement</button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (_result is { TotalCount: > 0 })
+        {
+            <div class="pat-pagination">
+                <span>@_result.TotalCount résultat(s) — page @_page / @_totalPages</span>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@(_page <= 1)" @onclick="PrevPage">Précédent</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@(_page >= _totalPages)" @onclick="NextPage">Suivant</button>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private const int PageSize = 12;
+
+    private readonly PatientSearchFilters _filters = new();
+    private DateOnly? _birthDateFilter;
+    private bool _intraOnly = true;
+    private bool _interNetwork;
+    private int _page = 1;
+    private bool _loading = true;
+    private PatientSearchPageResult? _result;
+    private ClaimsPrincipal? _user;
+    private bool _canImport;
+    private bool _showCreateCta = true;
+    private string? _banner;
+    private string? _error;
+
+    private int _totalPages => _result is null ? 1 : Math.Max(1, (int)Math.Ceiling(_result.TotalCount / (double)PageSize));
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _user = state.User;
+        _canImport = await PatientService.ResolveEffectiveEstablishmentIdAsync(_user) is not null;
+        await SearchAsync();
+    }
+
+    private void IntraChanged(ChangeEventArgs e)
+    {
+        _intraOnly = e.Value is bool b && b;
+        if (_intraOnly)
+        {
+            _interNetwork = false;
+        }
+    }
+
+    private void InterChanged(ChangeEventArgs e)
+    {
+        _interNetwork = e.Value is bool b && b;
+        if (_interNetwork)
+        {
+            _intraOnly = false;
+        }
+    }
+
+    private void ApplyScopeToFilters()
+    {
+        _filters.InterEtablissement = _interNetwork;
+        _filters.IntraEtablissement = !_interNetwork;
+        _filters.DateNaissance = _birthDateFilter;
+    }
+
+    private async Task SearchAsync()
+    {
+        if (_user is null)
+        {
+            return;
+        }
+
+        _loading = true;
+        _error = null;
+        ApplyScopeToFilters();
+        try
+        {
+            _result = await PatientService.SearchAsync(_filters, _page, PageSize, _user);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task ResetAsync()
+    {
+        _filters.Ipp = _filters.Cin = _filters.Nom = _filters.Prenom = _filters.Sexe = null;
+        _filters.Telephone = _filters.Ville = null;
+        _filters.DateNaissance = null;
+        _birthDateFilter = null;
+        _intraOnly = true;
+        _interNetwork = false;
+        _page = 1;
+        await SearchAsync();
+    }
+
+    private async Task PrevPage()
+    {
+        if (_page <= 1)
+        {
+            return;
+        }
+
+        _page--;
+        await SearchAsync();
+    }
+
+    private async Task NextPage()
+    {
+        if (_page >= _totalPages)
+        {
+            return;
+        }
+
+        _page++;
+        await SearchAsync();
+    }
+
+    private async Task ImportAsync(int patientId)
+    {
+        if (_user is null)
+        {
+            return;
+        }
+
+        _banner = null;
+        _error = null;
+        try
+        {
+            var (ok, msg) = await PatientService.ImportToCurrentEstablishmentAsync(patientId, _user);
+            _banner = ok ? msg : null;
+            _error = ok ? null : msg;
+            await SearchAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+}

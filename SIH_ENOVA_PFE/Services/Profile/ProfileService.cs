@@ -1,0 +1,104 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using SIH_ENOVA_PFE.Data;
+using SIH_ENOVA_PFE.Services.Security;
+
+namespace SIH_ENOVA_PFE.Services.Profile;
+
+public sealed record UserProfileDto(
+    string FirstName,
+    string LastName,
+    string Username,
+    string? ServiceName,
+    string? UnitName,
+    string? RoleName);
+
+public sealed class ProfileService
+{
+    private readonly IDbContextFactory<ApplicationDbContext> _dbFactory;
+    private readonly ILogger<ProfileService> _logger;
+
+    public ProfileService(IDbContextFactory<ApplicationDbContext> dbFactory, ILogger<ProfileService> logger)
+    {
+        _dbFactory = dbFactory;
+        _logger = logger;
+    }
+
+    public async Task<UserProfileDto?> GetProfileAsync(int userId, CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var u = await db.Users.AsNoTracking()
+            .Include(x => x.Role)
+            .Include(x => x.ServiceHospital)
+            .Include(x => x.HospitalUnit)
+            .FirstOrDefaultAsync(x => x.Id == userId, ct);
+
+        if (u is null)
+        {
+            return null;
+        }
+
+        return new UserProfileDto(
+            u.FirstName,
+            u.LastName,
+            u.Username,
+            u.ServiceHospital?.Name,
+            u.HospitalUnit?.Name,
+            u.Role?.Name);
+    }
+
+    public async Task<(bool Ok, string? Error)> ChangePasswordAsync(
+        int userId,
+        string currentPassword,
+        string newPassword,
+        string confirmPassword,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(currentPassword))
+        {
+            return (false, "Le mot de passe actuel est obligatoire.");
+        }
+
+        if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 8)
+        {
+            return (false, "Le nouveau mot de passe doit contenir au moins 8 caractères.");
+        }
+
+        if (!string.Equals(newPassword, confirmPassword, StringComparison.Ordinal))
+        {
+            return (false, "La confirmation ne correspond pas au nouveau mot de passe.");
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var u = await db.Users.FirstOrDefaultAsync(x => x.Id == userId, ct);
+        if (u is null)
+        {
+            return (false, "Utilisateur introuvable.");
+        }
+
+        var storedFmt = PasswordHasher.DescribeStoredHashForLog(u.PasswordHash);
+        var verifyOk = PasswordHasher.Verify(currentPassword, u.PasswordHash);
+        _logger.LogWarning(
+            "[AUTH_PBKDF2] password_change_verify user_id={UserId} algorithm={Alg} stored_format={StoredFmt} verify_ok={VerifyOk}",
+            userId,
+            PasswordHasher.AlgorithmLabel,
+            storedFmt,
+            verifyOk);
+
+        if (!verifyOk)
+        {
+            return (false, "Mot de passe actuel incorrect.");
+        }
+
+        var newHash = PasswordHasher.Hash(newPassword);
+        _logger.LogWarning(
+            "[AUTH_PBKDF2] password_change_hash user_id={UserId} algorithm={Alg} new_hash_format={NewFmt}",
+            userId,
+            PasswordHasher.AlgorithmLabel,
+            PasswordHasher.DescribeStoredHashForLog(newHash));
+
+        u.PasswordHash = newHash;
+        await db.SaveChangesAsync(ct);
+        return (true, null);
+    }
+}

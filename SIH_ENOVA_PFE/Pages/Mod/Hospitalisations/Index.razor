@@ -1,0 +1,131 @@
+@page "/mod/hospitalisations"
+@attribute [Authorize(Roles = Rbac.HospitalizationModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authorization
+
+@inject HospitalisationService Hospitalisation
+
+<PageTitle>Hospitalisation — VitaCore</PageTitle>
+
+<section class="hos-page">
+    <header class="hos-hero ds-fade-in">
+        <p class="hos-hero__kicker">Module séjour</p>
+        <h1 class="hos-hero__title">Hospitalisation</h1>
+        <p class="hos-hero__lead">Suivi des patients hospitalisés, transferts et sorties.</p>
+    </header>
+
+    <div class="hos-toolbar">
+        <div class="hos-toolbar__filters">
+            <label class="form-label small mb-0">Statut</label>
+            <select class="form-select form-select-sm" style="max-width: 200px" @bind="_statusFilter" @bind:after="ReloadAsync">
+                <option value="Tous">Tous</option>
+                <option value="Active">Actifs</option>
+                <option value="Discharged">Sortis</option>
+            </select>
+            <input class="form-control form-control-sm" style="max-width: 260px" placeholder="Recherche (nom, IPP, chambre…)" @bind="_search" @bind:event="oninput" />
+            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ReloadAsync">Filtrer</button>
+        </div>
+        @if (HospitalisationService.ResolvePermissions(_role).CanCreateStay)
+        {
+            <a class="btn btn-sm btn-primary" href="/mod/hospitalisations/create">Nouvelle hospitalisation</a>
+        }
+    </div>
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger" role="alert">@_error</div>
+    }
+
+    @if (_loading)
+    {
+        <p class="text-muted">Chargement…</p>
+    }
+    else if (_rows.Count == 0)
+    {
+        <div class="hos-empty">Aucun séjour ne correspond aux critères.</div>
+    }
+    else
+    {
+        <div class="hos-grid">
+            @foreach (var r in _rows)
+            {
+                <article class="hos-card">
+                    <div class="hos-card__head">
+                        <div>
+                            <h2 class="hos-card__title">@r.PatientName</h2>
+                            <p class="hos-card__meta">IPP @(r.Ipp ?? "—") · Admission @r.AdmissionNumber</p>
+                        </div>
+                        <span class="hos-badge hos-badge--@StatusCss(r.Status)">@r.Status</span>
+                    </div>
+                    <dl class="hos-card__dl">
+                        <div><dt>Service</dt><dd>@r.ServiceName</dd></div>
+                        <div><dt>Unité</dt><dd>@r.UnitName</dd></div>
+                        <div><dt>Chambre / Lit</dt><dd>@r.RoomCode / @r.BedCode</dd></div>
+                        <div><dt>Durée</dt><dd>@r.LengthOfStayDays jour(s)</dd></div>
+                    </dl>
+                    <div class="hos-card__actions">
+                        <a class="btn btn-sm btn-primary" href="@($"/mod/hospitalisations/{r.StayId}")">Ouvrir le dossier</a>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private string? _role;
+    private bool _loading = true;
+    private string? _error;
+    private string _statusFilter = "Active";
+    private string _search = string.Empty;
+    private List<HospitalStayListItemDto> _rows = new();
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthState { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthState is not null)
+        {
+            var auth = await AuthState;
+            _role = auth.User.FindFirstValue(ClaimTypes.Role);
+        }
+
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        if (AuthState is null)
+        {
+            return;
+        }
+
+        _loading = true;
+        _error = null;
+        try
+        {
+            var auth = await AuthState;
+            _rows = (await Hospitalisation.ListStaysAsync(auth.User, _statusFilter, _search)).ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            _rows = new();
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private static string StatusCss(string s) => s.ToLowerInvariant() switch
+    {
+        "active" => "ok",
+        "discharged" => "muted",
+        _ => "warn",
+    };
+}

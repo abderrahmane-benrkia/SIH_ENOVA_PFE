@@ -1,0 +1,256 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.JSInterop
+@using System.Security.Claims
+@using SIH_ENOVA_PFE.Services.Admissions
+@using SIH_ENOVA_PFE.Services.Hospitalisation
+
+@inject AdmissionService Admissions
+@inject HospitalisationService Hospitalisation
+@inject AuthenticationStateProvider AuthState
+@inject IJSRuntime JS
+
+<section class="pat-section pat-section--tab">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 class="pat-section__title mb-0">Liste des admissions</h2>
+        <button type="button" class="btn btn-primary btn-sm px-3 shadow-sm" @onclick="OpenCreate">
+            + Ajouter une admission
+        </button>
+    </div>
+
+    <div class="row g-2 align-items-end mb-3">
+        <div class="col-md-6 col-lg-4">
+            <label class="form-label small text-muted mb-1">Filtrer</label>
+            <input class="form-control form-control-sm" placeholder="N°, service, unité, débiteur, médecin, statut…" @bind="_filter" @bind:event="oninput" />
+        </div>
+    </div>
+
+    @if (_loading)
+    {
+        <p class="text-muted py-4 mb-0">Chargement des admissions…</p>
+    }
+    else if (_rows.Count == 0)
+    {
+        <div class="pat-placeholder border rounded-3 p-4 bg-white">
+            <p class="mb-2 fw-semibold">Aucune admission pour ce patient dans votre périmètre.</p>
+            <p class="mb-0 text-muted small">Créez une admission avec le bouton ci-dessus. L’historique est limité à l’établissement courant.</p>
+        </div>
+    }
+    else
+    {
+        <div class="pat-table-card">
+            <div class="pat-table-wrap">
+                <table class="pat-table pat-table--compact pat-adm-table">
+                    <thead>
+                        <tr>
+                            <th><button type="button" class="pat-sort" @onclick='() => ToggleSort("num")'>N°@SortIcon("num")</button></th>
+                            <th><button type="button" class="pat-sort" @onclick='() => ToggleSort("date")'>Date@SortIcon("date")</button></th>
+                            <th><button type="button" class="pat-sort" @onclick='() => ToggleSort("service")'>Service@SortIcon("service")</button></th>
+                            <th><button type="button" class="pat-sort" @onclick='() => ToggleSort("unit")'>Unité@SortIcon("unit")</button></th>
+                            <th><button type="button" class="pat-sort" @onclick='() => ToggleSort("debtor")'>Débiteur@SortIcon("debtor")</button></th>
+                            <th><button type="button" class="pat-sort" @onclick='() => ToggleSort("doc")'>Médecin@SortIcon("doc")</button></th>
+                            <th><button type="button" class="pat-sort" @onclick='() => ToggleSort("adm")'>Statut@SortIcon("adm")</button></th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in FilteredSorted())
+                        {
+                            var isCancelled = string.Equals(r.AdmissionStatus, AdmissionWorkflowStatuses.Annulee, StringComparison.Ordinal);
+                            <tr class="@(isCancelled ? "pat-adm-row--muted" : null)">
+                                <td><span class="fw-semibold">@r.AdmissionNumber</span></td>
+                                <td>@r.RealAdmissionDate.ToString("dd/MM/yyyy")</td>
+                                <td>@r.ServiceName</td>
+                                <td class="small">@r.UnitName</td>
+                                <td class="small text-break">@r.DebtorDisplay</td>
+                                <td class="small">@r.DoctorSummary</td>
+                                <td><span class="pat-adm-pill @StatusPillClass(r.AdmissionStatus)">@r.AdmissionStatus</span></td>
+                                <td class="text-end text-nowrap pat-adm-actions">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" @onclick="() => OpenView(r.Id)">Voir</button>
+                                    <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" disabled="@isCancelled" @onclick="() => OpenEdit(r.Id)">Modifier</button>
+                                    @if (_canHospitalize && !isCancelled)
+                                    {
+                                        <a class="btn btn-outline-success btn-sm py-0 px-2" href="@($"/mod/hospitalisations/create?admissionId={r.Id}")">Hospitaliser</a>
+                                    }
+                                    <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" disabled="@isCancelled" @onclick="() => ConfirmCancelAsync(r)">Annuler</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</section>
+
+<PatientAdmissionFormDrawer PatientId="PatientId"
+                            EditingAdmissionId="_editingAdmissionId"
+                            DefaultOrganisme="DefaultOrganisme"
+                            DefaultDebtorType="DefaultDebtorType"
+                            DefaultNumeroImmatriculation="DefaultNumeroImmatriculation"
+                            DefaultAssureNom="DefaultAssureNom"
+                            IsOpen="_drawerOpen"
+                            OnClose="CloseDrawer"
+                            OnSaved="AfterSaveAsync"
+                            OnAdmissionCreated="AfterAdmissionCreatedAsync" />
+
+<PatientAdmissionDetailModal PatientId="PatientId"
+                             AdmissionId="_viewAdmissionId"
+                             IsOpen="_detailOpen"
+                             OnClose="CloseDetail" />
+
+@code {
+    [Parameter] public int PatientId { get; set; }
+    [Parameter] public string? DefaultOrganisme { get; set; }
+    [Parameter] public string? DefaultDebtorType { get; set; }
+    [Parameter] public string? DefaultNumeroImmatriculation { get; set; }
+    [Parameter] public string? DefaultAssureNom { get; set; }
+    [Parameter] public EventCallback<string?> OnBanner { get; set; }
+
+    private List<PatientAdmissionListDto> _rows = new();
+    private bool _loading = true;
+    private bool _drawerOpen;
+    private int? _editingAdmissionId;
+    private bool _detailOpen;
+    private int? _viewAdmissionId;
+    private string _filter = string.Empty;
+    private string _sortKey = "date";
+    private bool _sortAsc;
+    private bool _canHospitalize;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var role = state.User.FindFirstValue(ClaimTypes.Role);
+        _canHospitalize = HospitalisationService.ResolvePermissions(role).CanCreateStay;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _rows = (await Admissions.ListForPatientAsync(PatientId, state.User)).ToList();
+        _loading = false;
+    }
+
+    private void OpenCreate()
+    {
+        _editingAdmissionId = null;
+        _drawerOpen = true;
+    }
+
+    private void OpenEdit(int id)
+    {
+        _editingAdmissionId = id;
+        _drawerOpen = true;
+    }
+
+    private void OpenView(int id)
+    {
+        _viewAdmissionId = id;
+        _detailOpen = true;
+    }
+
+    private Task CloseDrawer()
+    {
+        _drawerOpen = false;
+        _editingAdmissionId = null;
+        return Task.CompletedTask;
+    }
+
+    private Task CloseDetail()
+    {
+        _detailOpen = false;
+        _viewAdmissionId = null;
+        return Task.CompletedTask;
+    }
+
+    private async Task AfterSaveAsync()
+    {
+        await LoadAsync();
+        await OnBanner.InvokeAsync("Admission enregistrée. La liste a été mise à jour.");
+    }
+
+    private async Task AfterAdmissionCreatedAsync(int newAdmissionId)
+    {
+        _editingAdmissionId = newAdmissionId;
+        _drawerOpen = true;
+        await LoadAsync();
+        await OnBanner.InvokeAsync("Admission créée. Saisissez les prestations, puis validez à nouveau pour fermer ou continuez l’édition.");
+    }
+
+    private async Task ConfirmCancelAsync(PatientAdmissionListDto r)
+    {
+        var ok = await JS.InvokeAsync<bool>("confirm",
+            $"Annuler l’admission {r.AdmissionNumber} ? L’admission sera marquée comme « {AdmissionWorkflowStatuses.Annulee} » (aucune suppression en base).");
+        if (!ok)
+        {
+            return;
+        }
+
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var (success, err) = await Admissions.CancelAsync(r.Id, PatientId, state.User);
+        if (!success)
+        {
+            await OnBanner.InvokeAsync(err ?? "Annulation impossible.");
+            return;
+        }
+
+        await LoadAsync();
+        await OnBanner.InvokeAsync($"Admission {r.AdmissionNumber} : statut « {AdmissionWorkflowStatuses.Annulee} ».");
+    }
+
+    private void ToggleSort(string key)
+    {
+        if (_sortKey == key)
+        {
+            _sortAsc = !_sortAsc;
+        }
+        else
+        {
+            _sortKey = key;
+            _sortAsc = key is "num" or "service" or "unit" or "debtor" or "doc";
+        }
+    }
+
+    private string SortIcon(string key) => _sortKey == key ? (_sortAsc ? " ▲" : " ▼") : "";
+
+    private static string StatusPillClass(string status) => status switch
+    {
+        AdmissionWorkflowStatuses.Ouverte => "pat-adm-pill--open",
+        AdmissionWorkflowStatuses.EnCours => "pat-adm-pill--progress",
+        AdmissionWorkflowStatuses.Cloturee => "pat-adm-pill--closed",
+        AdmissionWorkflowStatuses.Annulee => "pat-adm-pill--cancelled",
+        _ => "pat-adm-pill--default",
+    };
+
+    private IEnumerable<PatientAdmissionListDto> FilteredSorted()
+    {
+        var q = _filter.Trim();
+        IEnumerable<PatientAdmissionListDto> x = _rows;
+        if (!string.IsNullOrEmpty(q))
+        {
+            x = x.Where(r =>
+                r.AdmissionNumber.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || r.ServiceName.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || r.UnitName.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || r.DebtorDisplay.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || r.DoctorSummary.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || r.AdmissionStatus.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || r.MotifAdmission.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || r.TypeAdmission.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || r.PaymentStatus.Contains(q, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return _sortKey switch
+        {
+            "num" => _sortAsc ? x.OrderBy(r => r.AdmissionNumber) : x.OrderByDescending(r => r.AdmissionNumber),
+            "service" => _sortAsc ? x.OrderBy(r => r.ServiceName) : x.OrderByDescending(r => r.ServiceName),
+            "unit" => _sortAsc ? x.OrderBy(r => r.UnitName) : x.OrderByDescending(r => r.UnitName),
+            "debtor" => _sortAsc ? x.OrderBy(r => r.DebtorDisplay) : x.OrderByDescending(r => r.DebtorDisplay),
+            "doc" => _sortAsc ? x.OrderBy(r => r.DoctorSummary) : x.OrderByDescending(r => r.DoctorSummary),
+            "adm" => _sortAsc ? x.OrderBy(r => r.AdmissionStatus) : x.OrderByDescending(r => r.AdmissionStatus),
+            _ => _sortAsc ? x.OrderBy(r => r.RealAdmissionDate) : x.OrderByDescending(r => r.RealAdmissionDate),
+        };
+    }
+}

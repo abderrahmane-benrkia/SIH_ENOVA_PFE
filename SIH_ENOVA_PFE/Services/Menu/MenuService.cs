@@ -1,166 +1,363 @@
 using Microsoft.EntityFrameworkCore;
+
 using SIH_ENOVA_PFE.Data;
+
+using SIH_ENOVA_PFE.Models;
+
+using SIH_ENOVA_PFE.Services.Admin;
+
+
 
 namespace SIH_ENOVA_PFE.Services.Menu;
 
+
+
 public class MenuService
+
 {
+
     private readonly IDbContextFactory<ApplicationDbContext> _dbFactory;
 
+
+
     public MenuService(IDbContextFactory<ApplicationDbContext> dbFactory)
+
     {
+
         _dbFactory = dbFactory;
+
     }
 
-    /// <summary>
-    /// Retourne les modules accessibles selon Service / Unité / Rôle en base.
-    /// </summary>
-    public async Task<IReadOnlyList<MenuModuleDefinition>> GetModulesForUserAsync(int userId, CancellationToken ct = default)
+
+
+    /// <summary>Routes autorisées pour la navigation (sidebar), dérivées des modules utilisateur.</summary>
+
+    public async Task<IReadOnlySet<string>> GetAllowedRoutesForUserAsync(int userId, CancellationToken ct = default)
+
     {
+
+        var modules = await GetModulesForUserAsync(userId, ct);
+
+        return modules
+
+            .Select(m => OfficialModuleCatalog.NormalizeRoute(m.Route))
+
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    }
+
+
+
+    public async Task<IReadOnlyList<MenuModuleDefinition>> GetModulesForUserAsync(int userId, CancellationToken ct = default)
+
+    {
+
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
 
+
+
         var user = await db.Users
+
             .AsNoTracking()
+
             .Include(u => u.Role)
+
             .Include(u => u.ServiceHospital)
+
             .Include(u => u.HospitalUnit)
+
             .FirstOrDefaultAsync(u => u.Id == userId, ct);
 
+
+
         if (user is null)
+
         {
+
             return Array.Empty<MenuModuleDefinition>();
+
         }
+
+
 
         var roleName = NormalizeRole(user.Role?.Name);
-        var serviceName = (user.ServiceHospital?.Name ?? string.Empty).Trim();
-        var unitName = (user.HospitalUnit?.Name ?? string.Empty).Trim();
+
+
 
         if (IsAdminRole(roleName))
+
         {
-            return MenuCatalog.AllInOrder.ToList();
+
+            return OrderLikeOfficialCatalog(MenuCatalog.AllInOrder.ToList());
+
         }
 
-        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        // —— Service SAA ——
-        if (NameEquals(serviceName, "SAA"))
+
+        var explicitMods = await db.UserModules.AsNoTracking()
+
+            .Where(um => um.UserId == userId && um.IsActive)
+
+            .Join(db.Modules.AsNoTracking(), um => um.ModuleId, m => m.Id, (_, m) => m)
+
+            .ToListAsync(ct);
+
+
+
+        if (explicitMods.Count > 0)
+
         {
-            if (NameEquals(unitName, "SAA"))
-            {
-                ids.Add("facturation");
-            }
-            else if (NameEquals(unitName, "Régie") || NameEquals(unitName, "Régie Centrale"))
-            {
-                ids.Add("regie");
-                ids.Add("facturation");
-                ids.Add("tableaux-bi");
-            }
+
+            var ordered = OfficialModuleCatalog.FilterAndOrder(explicitMods).Select(ToMenuDef).ToList();
+
+            return OrderLikeOfficialCatalog(ordered);
+
         }
 
-        // —— Service Régie (autonome) ——
-        else if (NameEquals(serviceName, "Régie"))
-        {
-            ids.Add("regie");
-            ids.Add("facturation");
-            ids.Add("tableaux-bi");
-        }
 
-        // —— Médecine (et libellé historique « Médecin ») ——
-        else if (NameEquals(serviceName, "Médecine") || NameEquals(serviceName, "Médecin"))
-        {
-            if (IsMedecinRole(roleName))
-            {
-                ids.Add("dossier-consultation");
-                ids.Add("hospitalisation");
-            }
-            else if (IsInfirmierChefRole(roleName))
-            {
-                ids.Add("hospitalisation");
-                ids.Add("pharmacie");
-            }
-            else if (NameEquals(roleName, "Infirmier"))
-            {
-                ids.Add("hospitalisation");
-            }
-        }
 
-        // —— Service Chirurgie ——
-        else if (NameEquals(serviceName, "Chirurgie"))
-        {
-            if (IsMedecinRole(roleName))
-            {
-                ids.Add("dossier-consultation");
-                ids.Add("hospitalisation");
-            }
-            else if (IsInfirmierChefRole(roleName))
-            {
-                ids.Add("hospitalisation");
-                ids.Add("pharmacie");
-            }
-            else if (NameEquals(roleName, "Infirmier"))
-            {
-                ids.Add("hospitalisation");
-            }
-        }
+        return OrderLikeOfficialCatalog(RoleDefaultModules(roleName).ToList());
 
-        // —— Urgences ——
-        else if (NameEquals(serviceName, "Urgences"))
-        {
-            ids.Add("urgence");
-            ids.Add("hospitalisation");
-        }
-
-        // —— Bloc Opératoire ——
-        else if (NameEquals(serviceName, "Bloc Opératoire"))
-        {
-            ids.Add("bloc-operatoire");
-            ids.Add("hospitalisation");
-        }
-
-        // —— Service Pharmacie ——
-        else if (NameEquals(serviceName, "Pharmacie"))
-        {
-            ids.Add("pharmacie");
-        }
-
-        // —— Pharmacien ——
-        else if (NameEquals(roleName, "Pharmacien"))
-        {
-            ids.Add("pharmacie");
-            ids.Add("facturation");
-        }
-
-        // —— Agent : accès opérationnel large si aucune règle spécifique ——
-        else if (NameEquals(roleName, "Agent") && ids.Count == 0)
-        {
-            ids.Add("planification");
-            ids.Add("tableaux-bi");
-            ids.Add("recouvrement");
-        }
-
-        return MenuCatalog.Resolve(ids);
     }
+
+
 
     private static bool IsAdminRole(string roleName) =>
+
         NameEquals(roleName, "Admin")
+
         || NameEquals(roleName, "AdminNational")
+
         || NameEquals(roleName, "AdminLocal");
 
+
+
     private static bool IsMedecinRole(string roleName) =>
-        NameEquals(roleName, "Médecin")
+
+        NameEquals(roleName, "M\u00e9decin")
+
         || NameEquals(roleName, "Medecin")
+
         || NameEquals(roleName, "Doctor");
 
-    private static bool IsInfirmierChefRole(string roleName) =>
-        NameEquals(roleName, "Infirmier Chef")
-        || NameEquals(roleName, "InfirmierChef");
 
-    private static string NormalizeRole(string? name)
+
+    private static IReadOnlyList<MenuModuleDefinition> RoleDefaultModules(string roleName)
+
     {
-        var n = (name ?? string.Empty).Trim();
-        return n;
+
+        if (IsAdminRole(roleName))
+
+        {
+
+            return MenuCatalog.AllInOrder;
+
+        }
+
+
+
+        if (IsMedecinRole(roleName))
+
+        {
+
+            return MenuCatalog.Resolve([
+
+                "menu-dashboard",
+
+                "dossier-consultation",
+
+                "hospitalisation",
+
+                "planification-rdv",
+
+            ]);
+
+        }
+
+
+
+        if (NameEquals(roleName, "Pharmacien"))
+
+        {
+
+            return MenuCatalog.Resolve([
+
+                "menu-dashboard",
+
+                "pharmacie",
+
+                "recouvrement",
+
+                "facturation",
+
+            ]);
+
+        }
+
+
+
+        if (NameEquals(roleName, "InfirmierChef"))
+
+        {
+
+            return MenuCatalog.Resolve([
+
+                "menu-dashboard",
+
+                "pharmacie",
+
+                "hospitalisation",
+
+                "planification-rdv",
+
+            ]);
+
+        }
+
+
+
+        if (NameEquals(roleName, "Infirmier"))
+
+        {
+
+            return MenuCatalog.Resolve([
+
+                "menu-dashboard",
+
+                "hospitalisation",
+
+                "urgence",
+
+            ]);
+
+        }
+
+
+
+        if (HospitalOrgLabels.IsAgentDeSaisieRole(roleName))
+
+        {
+
+            return MenuCatalog.Resolve([
+
+                "menu-dashboard",
+
+                "regie",
+
+                "recouvrement",
+
+                "facturation",
+
+                "planification-rdv",
+
+            ]);
+
+        }
+
+
+
+        return MenuCatalog.Resolve(["menu-dashboard"]);
+
     }
 
+
+
+    private static string NormalizeRole(string? name) => (name ?? string.Empty).Trim();
+
+
+
     private static bool NameEquals(string? a, string b) =>
+
         string.Equals((a ?? string.Empty).Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+
+
+
+    private static List<MenuModuleDefinition> OrderLikeOfficialCatalog(List<MenuModuleDefinition> modules)
+
+    {
+
+        modules.RemoveAll(m => !OfficialModuleCatalog.IsOfficialRoute(m.Route));
+
+
+
+        var order = OfficialModuleCatalog.Definitions
+
+            .Select((d, i) => (Key: OfficialModuleCatalog.NormalizeRoute(d.Route), i))
+
+            .ToDictionary(x => x.Key, x => x.i, StringComparer.OrdinalIgnoreCase);
+
+
+
+        return modules
+
+            .OrderBy(m => order.GetValueOrDefault(OfficialModuleCatalog.NormalizeRoute(m.Route), 999))
+
+            .ThenBy(m => m.Title, StringComparer.OrdinalIgnoreCase)
+
+            .ToList();
+
+    }
+
+
+
+    private static MenuModuleDefinition ToMenuDef(Module m)
+
+    {
+
+        var official = OfficialModuleCatalog.TryGetByRoute(m.Route);
+
+        var id = official?.MenuCardId ?? $"m{m.Id}";
+
+        var icon = official?.IconKey ?? IconForRoute(m.Route);
+
+        return new MenuModuleDefinition(id, OfficialModuleCatalog.DisplayLabel(m), m.Route, icon);
+
+    }
+
+
+
+    private static string IconForRoute(string route)
+
+    {
+
+        var official = OfficialModuleCatalog.TryGetByRoute(route);
+
+        if (official is not null)
+
+        {
+
+            return official.IconKey;
+
+        }
+
+
+
+        var r = OfficialModuleCatalog.NormalizeRoute(route);
+
+        if (r == "/menu") return "grid";
+
+        if (r.Contains("dossier-consultation")) return "folder";
+
+        if (r.Contains("rdv")) return "calendar";
+
+        if (r.Contains("pharmacie")) return "pill";
+
+        if (r.Contains("hospitalisation")) return "bed";
+
+        if (r.Contains("urgence")) return "ambulance";
+
+        if (r.Contains("bloc-operatoire")) return "scalpel";
+
+        if (r.Contains("regie")) return "cash";
+
+        if (r.Contains("recouvrement")) return "receipt";
+
+        if (r.Contains("facturation")) return "invoice";
+
+        return "grid";
+
+    }
+
 }
+
+

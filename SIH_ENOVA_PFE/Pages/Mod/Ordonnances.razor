@@ -1,0 +1,103 @@
+@page "/mod/ordonnances"
+@attribute [Authorize(Roles = Rbac.DossierConsultationModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Services.Consultations
+
+@inject DoctorConsultationService ConsultationService
+@inject AuthenticationStateProvider AuthState
+
+<PageTitle>Ordonnances — VitaCore</PageTitle>
+
+<section class="consult-list" aria-labelledby="ord-title">
+    <header class="pat-hero ds-fade-in">
+        <p class="pat-hero__kicker">Dossier de consultation</p>
+        <h1 id="ord-title" class="pat-hero__title">Ordonnances</h1>
+        <p class="pat-hero__lead">Traitements prescrits dans les consultations enregistrées.</p>
+    </header>
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger border-0 shadow-sm">@_error</div>
+    }
+
+    <div class="card border-0 shadow-sm consult-list__card">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 consult-table">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Date</th>
+                            <th>Patient</th>
+                            <th>Admission</th>
+                            <th>Médicament</th>
+                            <th>Posologie</th>
+                            <th>Fréquence</th>
+                            <th>Durée</th>
+                            <th class="text-end">Dossier</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (_loading)
+                        {
+                            <tr><td colspan="8" class="text-center py-4 text-secondary">Chargement…</td></tr>
+                        }
+                        else if (_rows.Count == 0)
+                        {
+                            <tr><td colspan="8" class="text-center py-4 text-secondary">Aucune ordonnance enregistrée pour le moment.</td></tr>
+                        }
+                        else
+                        {
+                            @foreach (var r in _rows)
+                            {
+                                <tr>
+                                    <td class="text-nowrap small">@r.ConsultedAtUtc.ToLocalTime().ToString("g")</td>
+                                    <td class="fw-semibold">@r.PatientName</td>
+                                    <td><code>@r.AdmissionNumber</code></td>
+                                    <td>@r.MedicineName</td>
+                                    <td>@r.Dosage</td>
+                                    <td>@(string.IsNullOrWhiteSpace(r.Frequency) ? "—" : r.Frequency)</td>
+                                    <td>@r.Duration</td>
+                                    <td class="text-end">
+                                        <a class="btn btn-sm btn-outline-primary" href="@($"/mod/dossier-consultation/consultation/{r.AdmissionId}")">Ouvrir</a>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
+<style>
+    .consult-list__card { border-radius: 14px; overflow: hidden; }
+    .consult-table thead th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; border-bottom-width: 1px; }
+    .consult-table td { vertical-align: middle; padding-top: 0.85rem; padding-bottom: 0.85rem; }
+</style>
+
+@code {
+    private bool _loading = true;
+    private string? _error;
+    private List<ClinicalOrdonnanceDto> _rows = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            _rows = (await ConsultationService.ListRecentOrdonnancesAsync(state.User)).ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

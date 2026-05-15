@@ -1,0 +1,17 @@
+@page "/mod/dossier-anesthesie"
+@attribute [Authorize(Roles = Rbac.DossierConsultationModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+<PageTitle>Dossier anesthésie — VitaCore</PageTitle>
+
+<section class="mod-placeholder">
+    <div class="mod-placeholder__card ds-fade-in">
+        <h1 class="mod-placeholder__title">Dossier anesthésie</h1>
+        <p class="mod-placeholder__text">
+            Évaluation pré-anesthésique, protocole anesthésique et suivi post-opératoire.
+            Ce module sera connecté au bloc opératoire et au dossier patient.
+        </p>
+        <a class="btn btn-primary px-4" href="/menu">Retour au menu principal</a>
+    </div>
+</section>

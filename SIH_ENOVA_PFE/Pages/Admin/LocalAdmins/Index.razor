@@ -1,5 +1,5 @@
 @page "/admin/local-admins"
-@attribute [Authorize(Roles = "AdminNational")]
+@attribute [Authorize(Roles = Rbac.NationalAdminOnly)]
 @layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
 @rendermode InteractiveServer
 
@@ -94,17 +94,17 @@
 
 @if (_detail is not null)
 {
-    <div class="modal fade show d-block" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered" @onclick:stopPropagation="true">
-            <div class="modal-content la-modal">
-                <div class="la-modal__head">
+    <div class="app-modal-overlay" tabindex="-1" role="dialog" aria-modal="true">
+        <button type="button" class="app-modal-backdrop la-backdrop" @onclick="() => _detail = null" aria-label="Fermer"></button>
+        <div class="app-modal-root la-modal" @onclick:stopPropagation="true">
+                <header class="app-modal-header la-modal__head">
                     <div>
                         <h2 class="la-modal__title">@_detail.DisplayName</h2>
                         <p class="la-modal__sub">Fiche administrateur local</p>
                     </div>
                     <button type="button" class="btn-close" @onclick="() => _detail = null"></button>
-                </div>
-                <div class="la-modal__body">
+                </header>
+                <div class="app-modal-body la-modal__body">
                     <dl class="row la-dl">
                         <dt class="col-sm-4">Username</dt>
                         <dd class="col-sm-8"><code>@_detail.Username</code></dd>
@@ -120,43 +120,39 @@
                         <dd class="col-sm-8">@_detail.CreatedAt.ToLocalTime().ToString("g")</dd>
                     </dl>
                 </div>
-                <div class="la-modal__foot">
+                <footer class="app-modal-footer la-modal__foot">
                     <button type="button" class="btn la-btn-primary" @onclick="() => _detail = null">Fermer</button>
-                </div>
-            </div>
+                </footer>
         </div>
     </div>
-    <div class="modal-backdrop fade show la-backdrop"></div>
 }
 
 @if (_showReset)
 {
-    <div class="modal fade show d-block" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered" @onclick:stopPropagation="true">
-            <div class="modal-content la-modal">
-                <div class="la-modal__head">
-                    <h2 class="la-modal__title">Réinitialiser le mot de passe</h2>
-                    <button type="button" class="btn-close" @onclick="CloseReset"></button>
-                </div>
-                <div class="la-modal__body">
-                    <div class="mb-3">
-                        <label class="form-label">Nouveau mot de passe</label>
-                        <input type="password" class="form-control la-input" @bind="_resetPw" @bind:event="oninput" />
+    <div class="app-modal-overlay la-reset-overlay" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="la-reset-title">
+        <button type="button" class="app-modal-backdrop la-backdrop" @onclick="CloseReset" aria-label="Fermer"></button>
+        <div class="app-modal-root app-modal-root--narrow la-modal la-modal--reset" @onclick:stopPropagation="true">
+                <header class="app-modal-header la-modal__head">
+                    <h2 id="la-reset-title" class="la-modal__title">Réinitialiser le mot de passe</h2>
+                    <button type="button" class="btn-close" @onclick="CloseReset" aria-label="Fermer"></button>
+                </header>
+                <div class="app-modal-body la-modal__body la-modal__body--reset">
+                    <div class="la-reset-field">
+                        <label class="form-label" for="la-reset-pw">Nouveau mot de passe</label>
+                        <input id="la-reset-pw" type="password" class="form-control la-input" @bind="_resetPw" @bind:event="oninput" autocomplete="new-password" />
                     </div>
-                    <div class="mb-2">
-                        <label class="form-label">Confirmer</label>
-                        <input type="password" class="form-control la-input" @bind="_resetPw2" @bind:event="oninput" />
+                    <div class="la-reset-field">
+                        <label class="form-label" for="la-reset-pw2">Confirmer</label>
+                        <input id="la-reset-pw2" type="password" class="form-control la-input" @bind="_resetPw2" @bind:event="oninput" autocomplete="new-password" />
                     </div>
-                    <p class="form-text">@PasswordRules.RequirementsHint</p>
+                    <p class="form-text la-reset-hint">@PasswordRules.RequirementsHint</p>
                 </div>
-                <div class="la-modal__foot">
+                <footer class="app-modal-footer la-modal__foot la-modal__foot--reset">
                     <button type="button" class="btn btn-outline-secondary" @onclick="CloseReset">Annuler</button>
                     <button type="button" class="btn la-btn-danger" @onclick="SaveResetAsync" disabled="@_resetSaving">Valider</button>
-                </div>
-            </div>
+                </footer>
         </div>
     </div>
-    <div class="modal-backdrop fade show la-backdrop"></div>
 }
 
 @code {

@@ -1,0 +1,439 @@
+/* VitaCore — modales et écrans ERP (phases facturation / régie) */
+
+:root {
+    --vc-page-pad-x: clamp(0.5rem, 3vw, 1.25rem);
+    --vc-modal-pad-x: clamp(0.65rem, 3vw, 1.15rem);
+    --vc-modal-radius: 0.85rem;
+}
+
+/* Overlay / shell layout : wwwroot/css/app-modal-system.css */
+
+.vc-modal__backdrop {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    background: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(2px);
+    cursor: pointer;
+}
+
+.app-modal-root.vc-modal__panel {
+    border-radius: var(--vc-modal-radius);
+}
+
+.vc-modal__body .form-control,
+.vc-modal__body .form-select,
+.vc-modal__body .form-control-lg {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+
+.vc-modal__head {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 1rem var(--vc-modal-pad-x);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    background: linear-gradient(180deg, #f8fafc 0%, #fff 100%);
+}
+
+.vc-modal__title {
+    font-size: 1.05rem;
+    font-weight: 650;
+    margin: 0;
+    color: #0f172a;
+}
+
+.vc-modal__sub {
+    margin: 0.15rem 0 0;
+    font-size: 0.82rem;
+    color: #64748b;
+}
+
+.vc-modal__close {
+    border: 0;
+    background: rgba(15, 23, 42, 0.06);
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.45rem;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.vc-modal__close:hover {
+    background: rgba(15, 23, 42, 0.1);
+}
+
+.app-modal-body.vc-modal__body {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+}
+
+.app-modal-footer.vc-modal__foot {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: flex-end;
+    padding: 0.85rem var(--vc-modal-pad-x);
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+    background: #fafafa;
+}
+
+@media print {
+    body * {
+        visibility: hidden;
+    }
+
+    .vc-print-area,
+    .vc-print-area * {
+        visibility: visible;
+    }
+
+    .vc-print-area {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        padding: 1rem;
+        background: #fff;
+    }
+
+    .no-print,
+    .vc-modal__backdrop {
+        display: none !important;
+    }
+
+    .app-modal-overlay {
+        position: static;
+        inset: auto;
+        padding: 0;
+        display: block;
+        overflow: visible;
+    }
+
+    .app-modal-root.vc-modal__panel {
+        max-height: none;
+        box-shadow: none;
+        width: 100%;
+        height: auto;
+        animation: none;
+    }
+
+    .app-modal-body.vc-modal__body {
+        overflow: visible;
+    }
+}
+
+/* Pages facturation / régie */
+.vc-fact-page,
+.vc-regie-page {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 var(--vc-page-pad-x) max(2rem, env(safe-area-inset-bottom, 0px));
+    width: 100%;
+    min-width: 0;
+}
+
+.vc-fact-hero,
+.vc-regie-hero {
+    margin-bottom: 1rem;
+}
+
+.vc-fact-hero__title,
+.vc-regie-hero__title {
+    font-size: clamp(1.1rem, 2.8vw, 1.35rem);
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0 0 0.25rem;
+    line-height: 1.25;
+    word-break: break-word;
+}
+
+.vc-fact-hero__lead,
+.vc-regie-hero__lead {
+    margin: 0;
+    color: #64748b;
+    font-size: 0.95rem;
+}
+
+.vc-sticky-actions {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(248, 250, 252, 0.92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+    padding: 0.65rem 0;
+    margin-bottom: 1rem;
+    margin-left: calc(-1 * var(--vc-page-pad-x));
+    margin-right: calc(-1 * var(--vc-page-pad-x));
+    padding-left: var(--vc-page-pad-x);
+    padding-right: var(--vc-page-pad-x);
+}
+
+.vc-sticky-actions .btn {
+    flex: 0 1 auto;
+    min-height: 2.25rem;
+}
+
+.vc-totals-row .vc-total-card {
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 0.65rem;
+    padding: clamp(0.55rem, 2vw, 0.75rem) clamp(0.65rem, 2.5vw, 1rem);
+    background: linear-gradient(145deg, #fff, #f8fafc);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    min-width: 0;
+}
+
+.vc-total-card__label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+    margin-bottom: 0.2rem;
+}
+
+.vc-total-card__value {
+    font-size: clamp(0.95rem, 2.4vw, 1.1rem);
+    font-weight: 700;
+    color: #0f172a;
+    word-break: break-word;
+}
+
+.vc-invoice-print {
+    font-size: 0.9rem;
+    color: #0f172a;
+}
+
+.vc-invoice-print__head {
+    border-bottom: 2px solid #2563eb;
+    padding-bottom: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.vc-invoice-print table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+}
+
+.vc-invoice-print th,
+.vc-invoice-print td {
+    border-bottom: 1px solid #e2e8f0;
+    padding: 0.45rem 0.35rem;
+    text-align: left;
+}
+
+.vc-invoice-print th {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #64748b;
+    background: #f8fafc;
+}
+
+.vc-regie-layout {
+    display: grid;
+    grid-template-columns: minmax(200px, 240px) 1fr;
+    gap: clamp(0.75rem, 2vw, 1.25rem);
+    align-items: start;
+    min-width: 0;
+}
+
+@media (max-width: 991.98px) {
+    .vc-regie-layout {
+        grid-template-columns: 1fr;
+    }
+
+    /* Menu régie : défilement horizontal sur tablette / mobile */
+    .vc-regie-nav {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+        scrollbar-width: thin;
+    }
+
+    .vc-regie-nav__item {
+        flex: 0 0 auto;
+        min-width: min(42vw, 12.5rem);
+        border-bottom: 0;
+        border-right: 1px solid rgba(15, 23, 42, 0.06);
+        white-space: normal;
+    }
+
+    .vc-regie-nav__item:last-child {
+        border-right: 0;
+    }
+}
+
+.vc-regie-nav {
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 0.75rem;
+    overflow: hidden;
+    background: #fff;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+
+.vc-regie-nav__item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 0.65rem 1rem;
+    border: 0;
+    background: transparent;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+    font-size: 0.88rem;
+    cursor: pointer;
+    color: #334155;
+}
+
+.vc-regie-nav__item:hover {
+    background: #f8fafc;
+}
+
+.vc-regie-nav__item--active {
+    background: linear-gradient(90deg, rgba(37, 99, 235, 0.1), transparent);
+    color: #1d4ed8;
+    font-weight: 600;
+}
+
+.vc-regie-nav__item--placeholder {
+    color: #94a3b8;
+    font-style: italic;
+    cursor: default;
+}
+
+.vc-regie-nav__item--placeholder:hover {
+    background: transparent;
+}
+
+.vc-table-card {
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 0.75rem;
+    background: #fff;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    overflow: hidden;
+}
+
+.vc-table-scroll {
+    overflow-x: auto;
+    overflow-y: auto;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-gutter: stable;
+}
+
+.vc-fact-page .vc-table-scroll,
+.vc-regie-page .vc-table-scroll {
+    max-height: min(55vh, 28rem);
+}
+
+@media (max-width: 767.98px) {
+    .vc-fact-page .vc-table-scroll,
+    .vc-regie-page .vc-table-scroll {
+        max-height: min(50dvh, 22rem);
+    }
+}
+
+.vc-table-scroll table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #f1f5f9;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #64748b;
+    white-space: nowrap;
+}
+
+.vc-pay-amount {
+    font-size: 2rem;
+    font-weight: 800;
+    color: #0f172a;
+    letter-spacing: -0.02em;
+}
+
+.vc-pay-remain {
+    font-size: clamp(1rem, 4vw, 1.35rem);
+    font-weight: 600;
+    color: #b45309;
+    line-height: 1.2;
+    word-break: break-word;
+}
+
+/* --- Petits écrans & tactiles --- */
+@media (max-width: 575.98px) {
+    .app-modal-root.vc-modal__panel,
+    .app-modal-root.vc-modal__panel--lg,
+    .app-modal-root.vc-modal__panel--pay {
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .vc-modal__head {
+        padding-top: 0.85rem;
+        padding-bottom: 0.75rem;
+    }
+
+    .vc-modal__title {
+        font-size: 1rem;
+    }
+
+    .app-modal-footer.vc-modal__foot {
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: stretch;
+        padding-bottom: max(0.85rem, env(safe-area-inset-bottom, 0px));
+    }
+
+    .app-modal-footer.vc-modal__foot .btn,
+    .app-modal-footer.vc-modal__foot a.btn {
+        width: 100%;
+        min-height: 44px;
+        justify-content: center;
+    }
+
+    .vc-sticky-actions {
+        flex-direction: column;
+        align-items: stretch !important;
+    }
+
+    .vc-sticky-actions .btn {
+        width: 100%;
+        min-height: 44px;
+    }
+
+    .vc-fact-page .row.g-3 > [class*="col-"],
+    .vc-regie-page .row.g-3 > [class*="col-"] {
+        flex: 0 0 100%;
+        max-width: 100%;
+    }
+
+    .vc-table-scroll table {
+        font-size: 0.8125rem;
+    }
+
+    .vc-table-scroll .btn-sm {
+        padding: 0.2rem 0.45rem;
+        font-size: 0.75rem;
+    }
+}
+
+@media (min-width: 576px) and (max-width: 991.98px) {
+    .vc-sticky-actions {
+        gap: 0.35rem;
+    }
+}
