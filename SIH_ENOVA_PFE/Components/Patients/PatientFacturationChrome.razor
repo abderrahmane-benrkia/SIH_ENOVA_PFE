@@ -1,0 +1,25 @@
+@using SIH_ENOVA_PFE.Components.Facturation
+
+@if (InFacturationModule)
+{
+    <p class="fact-dossier__crumb">
+        <a href="@FacturationNav.Base">Facturation</a>
+        <span> / </span>
+        <a href="/patients">GESTION DES PATIENTS</a>
+        @if (!string.IsNullOrWhiteSpace(LeafLabel))
+        {
+            <span> / </span>
+            <span>@LeafLabel</span>
+        }
+    </p>
+}
+
+@ChildContent
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public string? LeafLabel { get; set; }
+
+    [CascadingParameter(Name = "FacturationModuleShell")]
+    public bool InFacturationModule { get; set; }
+}

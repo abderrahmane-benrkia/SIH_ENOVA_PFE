@@ -1,0 +1,25 @@
+@page "/mod/hospitalisations/service/patients-sortis"
+@attribute [Authorize(Roles = Rbac.HospitalizationModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using SIH_ENOVA_PFE.Components.Hospitalisation
+
+<PageTitle>Patients sortis — Esanté Maroc</PageTitle>
+
+<HospitalisationPageChrome Title="Patients sortis"
+                           Breadcrumbs="_breadcrumbs">
+    <HospitalStayListPanel ResultsTitle="Patients sortis du service"
+                           DefaultStatusFilter="Discharged"
+                           ShowEtatFilter="false"
+                           DisplayMode="HospitalStayListPanel.ListDisplayMode.Table" />
+</HospitalisationPageChrome>
+
+@code {
+    private static readonly IReadOnlyList<HospitalisationPageChrome.Breadcrumb> _breadcrumbs =
+    [
+        new("Accueil", "/menu"),
+        new("Gérer le service", HospitalisationNav.ServicePatients),
+        new("Patients sortis", null),
+    ];
+}

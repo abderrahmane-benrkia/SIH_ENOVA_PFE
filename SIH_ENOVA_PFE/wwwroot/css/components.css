@@ -128,6 +128,30 @@
   color: #1e40af;
 }
 
+.ds-nav__link--sub {
+  margin-left: 0.65rem;
+  padding-left: 0.55rem;
+  padding-top: 0.38rem;
+  padding-bottom: 0.38rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  border-left: 2px solid rgba(148, 163, 184, 0.45);
+  border-radius: 0 10px 10px 0;
+}
+
+.ds-nav__link--sub.ds-nav__link--active {
+  border-left-color: #2563eb;
+  background: linear-gradient(90deg, rgba(37, 99, 235, 0.1), transparent);
+}
+
+.ds-nav__ico--sub {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.55;
+}
+
 .ds-nav__ico {
   width: 22px;
   height: 22px;
@@ -143,6 +167,13 @@
   display: flex;
   flex-direction: column;
   overflow-x: clip;
+}
+
+/* Hub /menu : pleine largeur, sans barre latérale globale */
+.ds-shell--menu-hub .ds-content {
+  max-width: min(1280px, 100%);
+  margin-inline: auto;
+  width: 100%;
 }
 
 .ds-topbar {

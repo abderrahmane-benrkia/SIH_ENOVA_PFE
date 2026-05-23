@@ -1,0 +1,27 @@
+@using SIH_ENOVA_PFE.Components.Branding
+
+<div class="@BrandCss">
+    <AppLogo Size="@LogoSize"
+             Format="AppLogoFormat.Sidebar"
+             Variant="@Variant"
+             CssClass="app-module-brand__logo" />
+    @if (ShowText)
+    {
+        <span class="app-module-brand__text">
+            <span class="app-module-brand__primary">@AppBranding.AppNamePrimary</span>
+            <span class="app-module-brand__secondary">@AppBranding.AppNameSecondary</span>
+        </span>
+    }
+</div>
+
+@code {
+    [Parameter] public string? CssClass { get; set; }
+    [Parameter] public AppLogoSize LogoSize { get; set; } = AppLogoSize.Sidebar;
+    [Parameter] public AppLogoVariant Variant { get; set; } = AppLogoVariant.Default;
+    [Parameter] public bool ShowText { get; set; }
+
+    private string BrandCss => string.Join(" ",
+        "app-module-brand",
+        Variant == AppLogoVariant.OnDark ? "app-module-brand--on-dark" : "app-module-brand--light",
+        CssClass).Trim();
+}

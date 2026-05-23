@@ -1,0 +1,141 @@
+@page "/mod/park-auto/fuel"
+@attribute [Authorize(Roles = Rbac.ParkAutoModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using SIH_ENOVA_PFE.Services.ParkAuto
+
+@inject FuelService FuelSvc
+@inject VehicleService VehicleSvc
+@inject AuthenticationStateProvider AuthState
+@inject IJSRuntime JS
+
+<PageTitle>Carburant — Parc Automobile</PageTitle>
+
+<section class="pa-page">
+    <header class="pa-banner">
+        <div><p class="pa-banner__kicker">Parc Automobile</p><h1 class="pa-banner__title">Suivi carburant</h1></div>
+        <button type="button" class="btn btn-primary" @onclick="OpenCreate">+ Saisie carburant</button>
+    </header>
+
+    <div class="pa-kpi-grid mb-3">
+        <article class="pa-kpi"><p class="pa-kpi__label">Total mois</p><p class="pa-kpi__value">@_monthlyTotal.ToString("N0") <small>MAD</small></p></article>
+        <article class="pa-kpi"><p class="pa-kpi__label">Moyenne / plein</p><p class="pa-kpi__value">@_avgFill.ToString("N0")</p></article>
+        <article class="pa-kpi"><p class="pa-kpi__label">Litres mois</p><p class="pa-kpi__value">@_totalQty.ToString("N0") L</p></article>
+    </div>
+
+    <div class="pa-filters pa-card">
+        <div><label class="form-label small">Recherche</label><input class="form-control form-control-sm" @bind="_search" @bind:event="oninput" @bind:after="ReloadAsync" /></div>
+        <div><label class="form-label small">Véhicule</label><select class="form-select form-select-sm" @bind="_vehicleFilter" @bind:after="ReloadAsync"><option value="0">Tous</option>@foreach (var v in _vehicleOptions) { <option value="@v.Id">@v.Label</option> }</select></div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_error)) { <div class="alert alert-danger">@_error</div> }
+
+    <div class="pa-card pa-table-wrap">
+        <table class="table pa-table table-hover mb-0">
+            <thead><tr><th>Date</th><th>Véhicule</th><th>Station</th><th>Chauffeur</th><th>Qté (L)</th><th>Montant</th><th>Km</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var r in _rows)
+                {
+                    <tr>
+                        <td>@r.Date.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>@r.VehicleMatricule</td>
+                        <td>@r.Station</td>
+                        <td>@r.DriverName</td>
+                        <td>@r.Quantity.ToString("N1")</td>
+                        <td>@r.Price.ToString("N2") MAD</td>
+                        <td>@r.Kilometrage.ToString("N0")</td>
+                        <td class="text-end"><button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => DeleteAsync(r.Id)">Suppr.</button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@if (_modalOpen)
+{
+    <div class="app-modal-overlay" role="dialog" aria-modal="true">
+        <button type="button" class="app-modal-backdrop" @onclick="CloseModal"></button>
+        <div class="app-modal-root" @onclick:stopPropagation="true">
+            <header class="app-modal-header"><h2 class="h5 mb-0">Saisie carburant</h2></header>
+            <div class="app-modal-body">
+                <EditForm Model="_form" OnValidSubmit="SaveAsync" id="pa-fuel-form">
+                    <div class="row g-2">
+                        <div class="col-md-6"><label class="form-label">Véhicule</label><InputSelect class="form-select" TValue="int" @bind-Value="_form.VehicleId">@foreach (var v in _vehicleOptions) { <option value="@v.Id">@v.Label</option> }</InputSelect></div>
+                        <div class="col-md-6"><label class="form-label">Date</label><InputDate class="form-control" @bind-Value="_formDate" /></div>
+                        <div class="col-md-4"><label class="form-label">Quantité (L)</label><InputNumber class="form-control" @bind-Value="_form.Quantity" /></div>
+                        <div class="col-md-4"><label class="form-label">Montant (MAD)</label><InputNumber class="form-control" @bind-Value="_form.Price" /></div>
+                        <div class="col-md-4"><label class="form-label">Km</label><InputNumber class="form-control" @bind-Value="_form.Kilometrage" /></div>
+                        <div class="col-md-6"><label class="form-label">Station</label><InputText class="form-control" @bind-Value="_form.Station" /></div>
+                        <div class="col-md-6"><label class="form-label">Chauffeur</label><InputText class="form-control" @bind-Value="_form.DriverName" /></div>
+                    </div>
+                </EditForm>
+            </div>
+            <footer class="app-modal-footer">
+                <button type="button" class="btn btn-outline-secondary" @onclick="CloseModal">Annuler</button>
+                <button type="submit" form="pa-fuel-form" class="btn btn-primary">Enregistrer</button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    private List<FuelLogListDto> _rows = new();
+    private List<(int Id, string Label)> _vehicleOptions = new();
+    private readonly FuelLogFormModel _form = new();
+    private bool _modalOpen;
+    private string _search = "";
+    private int _vehicleFilter;
+    private string? _error;
+    private decimal _monthlyTotal;
+    private decimal _avgFill;
+    private decimal _totalQty;
+    private DateTime? _formDate = DateTime.Now;
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        int? vid = _vehicleFilter > 0 ? _vehicleFilter : null;
+        _rows = (await FuelSvc.ListAsync(state.User, _search, vid, null, null)).ToList();
+        _vehicleOptions = (await VehicleSvc.GetVehicleOptionsAsync(state.User)).ToList();
+        (_monthlyTotal, _avgFill, _totalQty) = await FuelSvc.GetMonthlyStatsAsync(state.User);
+    }
+
+    private void OpenCreate()
+    {
+        _form.Id = 0;
+        _form.VehicleId = _vehicleOptions.FirstOrDefault().Id;
+        _form.Quantity = 0;
+        _form.Price = 0;
+        _form.Station = "";
+        _form.DriverName = "";
+        _form.Kilometrage = 0;
+        _formDate = DateTime.Now;
+        _modalOpen = true;
+    }
+
+    private void CloseModal() => _modalOpen = false;
+
+    private async Task SaveAsync()
+    {
+        _form.Date = _formDate ?? DateTime.Now;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var (ok, err, _) = await FuelSvc.SaveAsync(_form, state.User);
+        _error = ok ? null : err;
+        if (ok) { _modalOpen = false; await ReloadAsync(); }
+    }
+
+    private async Task DeleteAsync(int id)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", "Supprimer cette saisie ?")) return;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var (ok, err) = await FuelSvc.DeleteAsync(id, state.User);
+        _error = ok ? null : err;
+        await ReloadAsync();
+    }
+}

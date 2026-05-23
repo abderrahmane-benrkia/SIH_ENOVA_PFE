@@ -1,5 +1,5 @@
 /* ============================================================
-   VitaCore — Design System (tokens + base + Bootstrap bridge)
+   Esanté Maroc — Design System (tokens + base + Bootstrap bridge)
    ============================================================ */
 
 :root {
@@ -7,7 +7,7 @@
 
   --ds-primary: #2563eb;
   --ds-secondary: #0ea5e9;
-  --ds-accent: #4f46e5;
+  --ds-accent: #06b6d4;
   --ds-success: #16a34a;
   --ds-warning: #f59e0b;
   --ds-danger: #ef4444;

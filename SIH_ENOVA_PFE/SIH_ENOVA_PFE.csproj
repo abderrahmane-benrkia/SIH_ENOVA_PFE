@@ -6,6 +6,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <!-- Avoid sourcelink.json lock when another process holds obj\ (common on Windows dev). -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <EnableSourceLink>false</EnableSourceLink>
+    <GenerateSourceLinkFile>false</GenerateSourceLinkFile>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="QuestPDF" Version="2024.12.3" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="8.0.15" />

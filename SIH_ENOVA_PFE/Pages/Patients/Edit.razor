@@ -13,11 +13,12 @@
 @inject AuthenticationStateProvider AuthState
 @inject NavigationManager Nav
 
-<PageTitle>Modifier patient — VitaCore</PageTitle>
+<PageTitle>Modifier patient — Esanté Maroc</PageTitle>
 
-<div class="pat-page">
-    <header class="pat-hero ds-fade-in">
-        <p class="pat-hero__kicker">Édition</p>
+<PatientFacturationChrome LeafLabel="Modifier la fiche">
+<div class="pat-page pat-page--in-fact-module">
+    <header class="pat-hero pat-hero--compact ds-fade-in">
+        <p class="pat-hero__kicker">Gestion des patients</p>
         <h1 class="pat-hero__title">Modifier l’identité patient</h1>
         <p class="pat-hero__lead">Les modifications restent dans le dossier unique (même CIN par établissement).</p>
     </header>
@@ -46,6 +47,7 @@
                          PhotoChanged="OnPhoto" />
     }
 </div>
+</PatientFacturationChrome>
 
 @code {
     [Parameter] public int Id { get; set; }

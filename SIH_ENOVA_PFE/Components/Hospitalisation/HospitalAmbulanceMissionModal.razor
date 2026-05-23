@@ -1,0 +1,136 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Services.ParkAuto
+
+@inject VehicleMissionService MissionSvc
+@inject VehicleService VehicleSvc
+@inject AuthenticationStateProvider AuthState
+
+@if (IsOpen && Prefill is not null)
+{
+    <div class="app-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="hos-amb-title">
+        <button type="button" class="app-modal-backdrop" @onclick="Close" aria-label="Fermer"></button>
+        <div class="app-modal-root app-modal-root--lg" @onclick:stopPropagation="true">
+            <header class="app-modal-header">
+                <div>
+                    <h2 class="h5 mb-0" id="hos-amb-title">Créer mission ambulance</h2>
+                    <p class="small text-muted mb-0">@Prefill.PatientName · @Prefill.ServiceName / @Prefill.UnitName</p>
+                </div>
+                <button type="button" class="btn-close" @onclick="Close" aria-label="Fermer"></button>
+            </header>
+            <div class="app-modal-body">
+                @if (!string.IsNullOrEmpty(_error))
+                {
+                    <div class="alert alert-danger py-2">@_error</div>
+                }
+                <EditForm Model="_form" OnValidSubmit="SaveAsync" id="hos-amb-mission-form">
+                    <DataAnnotationsValidator />
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Véhicule *</label>
+                            <InputSelect class="form-select" TValue="int" @bind-Value="_form.VehicleId">
+                                @foreach (var v in _vehicles)
+                                {
+                                    <option value="@v.Id">@v.Label</option>
+                                }
+                            </InputSelect>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Chauffeur *</label>
+                            <InputText class="form-control" @bind-Value="_form.DriverName" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Patient</label>
+                            <InputText class="form-control" @bind-Value="_form.PatientName" readonly />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Priorité</label>
+                            <InputSelect class="form-select" @bind-Value="_form.Priority">
+                                @foreach (var p in VehicleMissionPriorities.All)
+                                {
+                                    <option value="@p">@p</option>
+                                }
+                            </InputSelect>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Destination *</label>
+                            <InputText class="form-control" placeholder="CHU, scanner, laboratoire…" @bind-Value="_form.Destination" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Date / heure départ *</label>
+                            <InputDate Type="InputDateType.DateTimeLocal" class="form-control" @bind-Value="_form.DepartureDate" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Notes</label>
+                            <InputTextArea class="form-control" rows="2" @bind-Value="_form.Notes" />
+                        </div>
+                    </div>
+                </EditForm>
+            </div>
+            <footer class="app-modal-footer">
+                <button type="button" class="btn btn-outline-secondary" disabled="@_saving" @onclick="Close">Annuler</button>
+                <button type="submit" form="hos-amb-mission-form" class="btn btn-primary" disabled="@_saving">
+                    @(_saving ? "Enregistrement…" : "Créer la mission")
+                </button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public HospitalAmbulanceMissionPrefill? Prefill { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private readonly VehicleMissionFormModel _form = new();
+    private List<(int Id, string Label)> _vehicles = new();
+    private string? _error;
+    private bool _saving;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!IsOpen || Prefill is null)
+        {
+            return;
+        }
+
+        _error = null;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _vehicles = (await VehicleSvc.GetVehicleOptionsAsync(state.User, availableOnly: true)).ToList();
+
+        _form.Id = 0;
+        _form.HospitalStayId = Prefill.HospitalStayId;
+        _form.PatientName = Prefill.PatientName;
+        _form.Priority = VehicleMissionPriorities.Urgente;
+        _form.Status = VehicleMissionStatuses.EnCours;
+        _form.DepartureDate = DateTime.Now;
+        _form.DriverName = string.Empty;
+        _form.Destination = string.Empty;
+        _form.Notes = $"Transfert depuis {Prefill.ServiceName} / {Prefill.UnitName}";
+        _form.VehicleId = _vehicles.FirstOrDefault().Id;
+    }
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        _error = null;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var (ok, err, _) = await MissionSvc.SaveAsync(_form, state.User);
+        _saving = false;
+        if (!ok)
+        {
+            _error = err;
+            return;
+        }
+
+        await OnSaved.InvokeAsync();
+        await Close();
+    }
+
+    private async Task Close()
+    {
+        await OnClose.InvokeAsync();
+    }
+}

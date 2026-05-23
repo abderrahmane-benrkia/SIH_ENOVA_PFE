@@ -1,19 +1,22 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.JSInterop
 @using System.Security.Claims
+@using SIH_ENOVA_PFE.Components.Facturation
+@using SIH_ENOVA_PFE.Security
 @using SIH_ENOVA_PFE.Services.Admissions
 @using SIH_ENOVA_PFE.Services.Hospitalisation
 
 @inject AdmissionService Admissions
 @inject HospitalisationService Hospitalisation
 @inject AuthenticationStateProvider AuthState
+@inject NavigationManager Nav
 @inject IJSRuntime JS
 
 <section class="pat-section pat-section--tab">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <h2 class="pat-section__title mb-0">Liste des admissions</h2>
         <button type="button" class="btn btn-primary btn-sm px-3 shadow-sm" @onclick="OpenCreate">
-            + Ajouter une admission
+            + Ajout d'une admission
         </button>
     </div>
 
@@ -66,6 +69,10 @@
                                 <td><span class="pat-adm-pill @StatusPillClass(r.AdmissionStatus)">@r.AdmissionStatus</span></td>
                                 <td class="text-end text-nowrap pat-adm-actions">
                                     <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" @onclick="() => OpenView(r.Id)">Voir</button>
+                                    @if (_canFacturation)
+                                    {
+                                        <a class="btn btn-outline-info btn-sm py-0 px-2" href="@FacturationNav.AdmissionDossier(r.Id)" title="Dossier facturation">Facturer</a>
+                                    }
                                     <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" disabled="@isCancelled" @onclick="() => OpenEdit(r.Id)">Modifier</button>
                                     @if (_canHospitalize && !isCancelled)
                                     {
@@ -91,6 +98,7 @@
                             IsOpen="_drawerOpen"
                             OnClose="CloseDrawer"
                             OnSaved="AfterSaveAsync"
+                            RedirectToFacturationDossierOnCreate="_canFacturation"
                             OnAdmissionCreated="AfterAdmissionCreatedAsync" />
 
 <PatientAdmissionDetailModal PatientId="PatientId"
@@ -116,12 +124,14 @@
     private string _sortKey = "date";
     private bool _sortAsc;
     private bool _canHospitalize;
+    private bool _canFacturation;
 
     protected override async Task OnParametersSetAsync()
     {
         var state = await AuthState.GetAuthenticationStateAsync();
         var role = state.User.FindFirstValue(ClaimTypes.Role);
         _canHospitalize = HospitalisationService.ResolvePermissions(role).CanCreateStay;
+        _canFacturation = Rbac.CanShowFacturationHub(role);
         await LoadAsync();
     }
 
@@ -135,8 +145,7 @@
 
     private void OpenCreate()
     {
-        _editingAdmissionId = null;
-        _drawerOpen = true;
+        Nav.NavigateTo($"/patients/{PatientId}/admissions/create");
     }
 
     private void OpenEdit(int id)
@@ -173,10 +182,19 @@
 
     private async Task AfterAdmissionCreatedAsync(int newAdmissionId)
     {
+        await LoadAsync();
+
+        if (_canFacturation)
+        {
+            _drawerOpen = false;
+            _editingAdmissionId = null;
+            Nav.NavigateTo($"{FacturationNav.AdmissionDossier(newAdmissionId)}?tab=prestations");
+            return;
+        }
+
         _editingAdmissionId = newAdmissionId;
         _drawerOpen = true;
-        await LoadAsync();
-        await OnBanner.InvokeAsync("Admission créée. Saisissez les prestations, puis validez à nouveau pour fermer ou continuez l’édition.");
+        await OnBanner.InvokeAsync("Admission créée. Saisissez les prestations, puis validez à nouveau pour fermer.");
     }
 
     private async Task ConfirmCancelAsync(PatientAdmissionListDto r)

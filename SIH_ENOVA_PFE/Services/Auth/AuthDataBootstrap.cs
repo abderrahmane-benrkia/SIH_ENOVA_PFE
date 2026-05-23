@@ -3,6 +3,8 @@ using Microsoft.Extensions.Logging;
 using SIH_ENOVA_PFE.Data;
 using SIH_ENOVA_PFE.Models;
 using SIH_ENOVA_PFE.Services.Admin;
+using SIH_ENOVA_PFE.Services.ParkAuto;
+using SIH_ENOVA_PFE.Services.Seed;
 
 namespace SIH_ENOVA_PFE.Services.Auth;
 
@@ -87,6 +89,17 @@ public static class AuthDataBootstrap
         }
 
         db.ChangeTracker.Clear();
+
+        await ParkAutoDataBootstrap.EnsureAsync(db, logger, ct);
+        db.ChangeTracker.Clear();
+
+        var nationalDemo = await NationalDemoDataBootstrap.EnsureAsync(db, logger, ct);
+        db.ChangeTracker.Clear();
+        logger.LogInformation(
+            "[AUTH_BOOTSTRAP] national_demo users={Users} patients={Patients} total={Total}",
+            nationalDemo.UsersCreated,
+            nationalDemo.PatientsCreated,
+            nationalDemo.TotalRecords);
 
         var roleModulesChanged = await EnsureRoleModulesAsync(db, ct);
         if (roleModulesChanged)
@@ -264,11 +277,11 @@ public static class AuthDataBootstrap
 
         changed |= await EnsureRoleModuleLinksAsync(db, AdminNationalRoleId, allOfficial, ct);
         changed |= await EnsureRoleModuleLinksAsync(db, AdminLocalRoleId, allOfficial, ct);
-        changed |= await EnsureRoleModuleLinksAsync(db, MedecinRoleId, new[] { 1, 6, 7, 9 }, ct);
-        changed |= await EnsureRoleModuleLinksAsync(db, InfirmierChefRoleId, new[] { 1, 5, 7, 9 }, ct);
-        changed |= await EnsureRoleModuleLinksAsync(db, InfirmierRoleId, new[] { 1, 7, 11 }, ct);
+        changed |= await EnsureRoleModuleLinksAsync(db, MedecinRoleId, new[] { 1, 6, 7, 9, ParkAutoDataBootstrap.ParkAutoModuleId }, ct);
+        changed |= await EnsureRoleModuleLinksAsync(db, InfirmierChefRoleId, new[] { 1, 5, 7, 9, ParkAutoDataBootstrap.ParkAutoModuleId }, ct);
+        changed |= await EnsureRoleModuleLinksAsync(db, InfirmierRoleId, new[] { 1, 7, 11, ParkAutoDataBootstrap.ParkAutoModuleId }, ct);
         changed |= await EnsureRoleModuleLinksAsync(db, PharmacienRoleId, new[] { 1, 5, 3, 2 }, ct);
-        changed |= await EnsureRoleModuleLinksAsync(db, AdministratifRoleId, new[] { 1, 4, 2, 3, 9 }, ct);
+        changed |= await EnsureRoleModuleLinksAsync(db, AdministratifRoleId, new[] { 1, 4, 2, 3, 9, ParkAutoDataBootstrap.ParkAutoModuleId }, ct);
 
         return changed;
     }

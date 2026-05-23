@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 52" fill="none" role="img" aria-label="eSant� Maroc">
+  <defs>
+    <linearGradient id="es-dk-g" x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#60a5fa"/>
+      <stop offset=".55" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(2 6)">
+    <rect x="11" y="0" width="8" height="22" rx="2.2" fill="url(#es-dk-g)"/>
+    <rect x="0" y="7" width="22" height="8" rx="2.2" fill="url(#es-dk-g)"/>
+    <circle cx="26" cy="4" r="1.6" fill="#67e8f9"/>
+    <circle cx="29" cy="7" r="1.2" fill="#7dd3fc"/>
+  </g>
+  <text x="48" y="28" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="22" font-weight="700" letter-spacing="-.4">
+    <tspan fill="#ffffff">e</tspan><tspan fill="#7dd3fc">Sant�</tspan>
+  </text>
+  <text x="48" y="42" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="9" font-weight="700" letter-spacing=".2em" fill="rgba(255,255,255,0.72)">MAROC</text>
+</svg>

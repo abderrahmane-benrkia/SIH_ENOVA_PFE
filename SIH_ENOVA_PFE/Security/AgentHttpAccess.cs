@@ -18,6 +18,7 @@ public static class AgentHttpAccess
 
     private static readonly string[] PrefixAllow =
     [
+        "/mod/facturation",
         "/mod/admissions",
         "/patients",
         "/auth",
@@ -25,10 +26,9 @@ public static class AgentHttpAccess
         "/_framework",
     ];
 
-    /// <summary>Préfixes métier interdits (hors exceptions explicites).</summary>
+    /// <summary>Préfixes métier interdits pour l’agent (parcours facturation via /mod/facturation autorisé).</summary>
     private static readonly string[] ForbiddenModPrefixes =
     [
-        "/mod/facturation",
         "/mod/recouvrement",
         "/mod/regie",
         "/mod/pharmacie",

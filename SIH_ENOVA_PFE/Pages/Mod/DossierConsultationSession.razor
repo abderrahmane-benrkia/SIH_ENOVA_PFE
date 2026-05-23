@@ -5,16 +5,21 @@
 
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Web
-@using Microsoft.JSInterop
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Services.Admin
 @using SIH_ENOVA_PFE.Services.Admissions
 @using SIH_ENOVA_PFE.Services.Consultations
+@using SIH_ENOVA_PFE.Services.Patients
+@using SIH_ENOVA_PFE.Services.Ui
 
 @inject DoctorConsultationService ConsultationService
 @inject AdmissionService AdmissionService
+@inject EtablissementService EtablissementService
+@inject PatientService PatientService
 @inject AuthenticationStateProvider AuthState
-@inject IJSRuntime Js
+@inject ConsultationPrintInterop ConsultationPrint
 
-<PageTitle>Workspace consultation — VitaCore</PageTitle>
+<PageTitle>Workspace consultation — Esanté Maroc</PageTitle>
 
 @if (_loadError is not null)
 {
@@ -212,19 +217,117 @@ else
                                 <div class="col-md-2 text-md-end"><button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => RemoveRxLine(idx)" disabled="@(_rxLines.Count <= 1)">Retirer</button></div>
                             </div>
                         }
-                        <div class="prescription-preview">
-                            <button type="button" class="btn btn-sm btn-outline-secondary float-end" @onclick="PrintAsync">Imprimer</button>
-                            <h3>Ordonnance</h3>
-                            <p>@_session.Patient.FullName — @_session.Patient.AgeYears ans</p>
-                            @foreach (var l in _rxLines.Where(l => !string.IsNullOrWhiteSpace(l.MedicineName)))
-                            {
-                                <div>@l.MedicineName — @l.Dosage — @l.Frequency — @l.Duration</div>
-                            }
+                        <div class="prescription-preview vc-print-area rx-print-area">
+                            <div class="no-print rx-print-actions">
+                                <button type="button" class="btn btn-sm btn-outline-primary" @onclick="PrintAsync">Imprimer l'ordonnance</button>
+                            </div>
+                            <article class="rx-sheet" aria-label="Ordonnance médicale">
+                                <header class="rx-sheet__header">
+                                    <div class="rx-sheet__brand">
+                                        <div class="rx-sheet__logo" aria-hidden="true">VC</div>
+                                        <div>
+                                            <h1 class="rx-sheet__clinic">@(_etablissement?.Name ?? "VitaCore")</h1>
+                                            <p class="rx-sheet__clinic-meta">@EtablissementHeaderLine()</p>
+                                        </div>
+                                    </div>
+                                    <div class="rx-sheet__doc">
+                                        <span class="rx-sheet__label">Prescripteur</span>
+                                        <strong>@DoctorDisplayName()</strong>
+                                        <span>@Display(_session.ServiceName)@if (!string.IsNullOrWhiteSpace(_session.UnitName)) { <text> — @Display(_session.UnitName)</text> }</span>
+                                    </div>
+                                </header>
+
+                                <div class="rx-sheet__title-bar">
+                                    <h2>Ordonnance médicale</h2>
+                                    <div class="rx-sheet__ref">
+                                        <span>Date : @_rxDate.ToString("dd/MM/yyyy")</span>
+                                        <span>Réf. @_session.AdmissionNumber</span>
+                                    </div>
+                                </div>
+
+                                <section class="rx-sheet__patient" aria-label="Patient">
+                                    <dl class="rx-sheet__patient-grid">
+                                        <div>
+                                            <dt>Patient</dt>
+                                            <dd>@_session.Patient.FullName</dd>
+                                        </div>
+                                        <div>
+                                            <dt>Âge</dt>
+                                            <dd>@_session.Patient.AgeYears ans</dd>
+                                        </div>
+                                        <div>
+                                            <dt>Sexe</dt>
+                                            <dd>@Display(_session.Patient.Gender)</dd>
+                                        </div>
+                                        <div>
+                                            <dt>CIN</dt>
+                                            <dd>@Display(_session.Patient.Cin)</dd>
+                                        </div>
+                                        <div>
+                                            <dt>IPP</dt>
+                                            <dd>@Display(_session.Patient.Ipp)</dd>
+                                        </div>
+                                        <div class="rx-sheet__wide">
+                                            <dt>Admission</dt>
+                                            <dd>@_session.AdmissionNumber — @Display(_session.ServiceName)</dd>
+                                        </div>
+                                    </dl>
+                                </section>
+
+                                <section class="rx-sheet__meds" aria-label="Prescription">
+                                    @{
+                                        var rxFilled = FilledRxLines().ToList();
+                                    }
+                                    @if (rxFilled.Count == 0)
+                                    {
+                                        <p class="rx-sheet__empty">Aucun médicament renseigné — complétez le formulaire ci-dessus avant l'impression.</p>
+                                    }
+                                    else
+                                    {
+                                        <table class="rx-sheet__table">
+                                            <thead>
+                                                <tr>
+                                                    <th class="rx-num">N°</th>
+                                                    <th>Médicament</th>
+                                                    <th>Posologie</th>
+                                                    <th>Fréquence</th>
+                                                    <th>Durée</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @for (var rxIdx = 0; rxIdx < rxFilled.Count; rxIdx++)
+                                                {
+                                                    var line = rxFilled[rxIdx];
+                                                    <tr>
+                                                        <td class="rx-num">@(rxIdx + 1)</td>
+                                                        <td class="rx-med">@line.MedicineName</td>
+                                                        <td>@Display(line.Dosage)</td>
+                                                        <td>@Display(line.Frequency)</td>
+                                                        <td>@Display(line.Duration)</td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    }
+                                </section>
+
+                                <footer class="rx-sheet__footer">
+                                    <p class="rx-sheet__legal">
+                                        Document médical confidentiel — Esanté Maroc SIH.
+                                        Respecter la posologie indiquée. En cas de doute, consulter votre médecin.
+                                    </p>
+                                    <div class="rx-sheet__sign">
+                                        <span>Signature et cachet</span>
+                                        <div class="rx-sheet__sign-line"></div>
+                                        <strong>@DoctorDisplayName()</strong>
+                                    </div>
+                                </footer>
+                            </article>
                         </div>
-                        <div class="subsection-title">Historique des ordonnances</div>
+                        <div class="subsection-title no-print">Historique des ordonnances</div>
                         @foreach (var o in _session.Ordonnances)
                         {
-                            <article class="result-card"><strong>@o.MedicineName</strong><p>@o.Dosage • @Display(o.Frequency) • @o.Duration</p><small>@o.ConsultedAtUtc.ToLocalTime().ToString("dd/MM/yyyy")</small></article>
+                            <article class="result-card no-print"><strong>@o.MedicineName</strong><p>@o.Dosage • @Display(o.Frequency) • @o.Duration</p><small>@o.ConsultedAtUtc.ToLocalTime().ToString("dd/MM/yyyy")</small></article>
                         }
                         break;
 
@@ -310,8 +413,56 @@ else
     .timeline-card p, .history-card p, .result-card p { margin: .45rem 0; color: #334155; }
     .history-grid { display: grid; gap: .8rem; }
     .subsection-title { margin: 1.2rem 0 .6rem; color: #0f766e; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; font-size: .74rem; }
-    .prescription-preview { margin-top: 1rem; border: 1px dashed #94a3b8; border-radius: 18px; padding: 1rem; background: #fff; }
-    .prescription-preview h3 { margin: 0 0 .35rem; font-family: Georgia, serif; }
+    @@media print {
+        body.vc-print-rx #sih-ds-shell,
+        body.vc-print-rx #sih-ds-shell .ds-shell__main,
+        body.vc-print-rx #sih-ds-shell .ds-content,
+        body.vc-print-rx .medical-workspace,
+        body.vc-print-rx .medical-workspace__main {
+            min-height: 0 !important;
+            height: auto !important;
+        }
+        body.vc-print-rx .workspace-panel > *:not(.prescription-preview) {
+            display: none !important;
+        }
+        body.vc-print-rx #sih-ds-shell .ds-sidebar,
+        body.vc-print-rx #sih-ds-shell .ds-topbar,
+        body.vc-print-rx #sih-ds-shell .ds-breadcrumb-bar,
+        body.vc-print-rx #sih-ds-shell .ds-footer,
+        body.vc-print-rx .medical-workspace__rail,
+        body.vc-print-rx .workspace-hero,
+        body.vc-print-rx .medical-tabs,
+        body.vc-print-rx .line-card,
+        body.vc-print-rx .section-head,
+        body.vc-print-rx .subsection-title,
+        body.vc-print-rx .result-card,
+        body.vc-print-rx .workspace-actions,
+        body.vc-print-rx .no-print,
+        body.vc-print-rx .alert {
+            display: none !important;
+        }
+        body.vc-print-rx .medical-workspace {
+            display: block !important;
+        }
+        body.vc-print-rx .medical-workspace__main,
+        body.vc-print-rx .workspace-panel {
+            padding: 0 !important;
+            border: none !important;
+            box-shadow: none !important;
+            min-height: auto !important;
+            background: #fff !important;
+        }
+        body.vc-print-rx .prescription-preview.vc-print-area {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            margin: 0;
+            padding: 1.25rem 1.5rem !important;
+            border: none !important;
+            box-shadow: none !important;
+        }
+    }
     .workspace-actions { position: sticky; bottom: .75rem; display: flex; justify-content: space-between; gap: .75rem; margin-top: 1rem; padding: .75rem; border-radius: 18px; background: rgba(255,255,255,.92); box-shadow: 0 16px 40px rgba(15,23,42,.12); backdrop-filter: blur(8px); }
     .status-pill { display: inline-flex; border-radius: 999px; padding: .36rem .72rem; font-size: .78rem; font-weight: 900; }
     .status-wait { background: #fef3c7; color: #92400e; }
@@ -328,6 +479,8 @@ else
     [Parameter] public int AdmissionId { get; set; }
 
     private ConsultationSessionDto? _session;
+    private Etablissement? _etablissement;
+    private DateTime _rxDate = DateTime.Now;
     private string? _loadError;
     private string? _saveError;
     private string? _saveMessage;
@@ -400,6 +553,13 @@ else
             {
                 _loadError = "Impossible de charger cette admission (accès refusé ou dossier introuvable).";
                 return;
+            }
+
+            _rxDate = DateTime.Now;
+            var etabId = await PatientService.ResolveEffectiveEstablishmentIdAsync(state.User);
+            if (etabId.HasValue)
+            {
+                _etablissement = await EtablissementService.GetByIdAsync(etabId.Value);
             }
 
             LoadAntecedents();
@@ -525,7 +685,7 @@ else
     private void RemoveExamLine(int idx) { if (_examLines.Count > 1) { _examLines.RemoveAt(idx); } }
     private void AddAvisLine() => _avisLines.Add(new AvisLine());
     private void RemoveAvisLine(int idx) { if (_avisLines.Count > 1) { _avisLines.RemoveAt(idx); } }
-    private async Task PrintAsync() => await Js.InvokeVoidAsync("print");
+    private async Task PrintAsync() => await ConsultationPrint.PrintPrescriptionAsync();
 
     private async Task OnAvisServiceChanged(int idx, ChangeEventArgs e)
     {
@@ -543,6 +703,51 @@ else
         string.IsNullOrWhiteSpace(severity)
             ? new MarkupString(string.Empty)
             : new MarkupString($"<span class=\"badge text-bg-warning ms-1\">{severity}</span>");
+
+    private IEnumerable<RxLine> FilledRxLines() =>
+        _rxLines.Where(l => !string.IsNullOrWhiteSpace(l.MedicineName));
+
+    private string DoctorDisplayName()
+    {
+        var name = _session?.DoctorName?.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return "—";
+        }
+
+        return name.StartsWith("Dr", StringComparison.OrdinalIgnoreCase) ? name : $"Dr. {name}";
+    }
+
+    private string EtablissementHeaderLine()
+    {
+        if (_etablissement is null)
+        {
+            return "Plateforme hospitalière Esanté Maroc";
+        }
+
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(_etablissement.Type))
+        {
+            parts.Add(_etablissement.Type.Trim());
+        }
+
+        if (!string.IsNullOrWhiteSpace(_etablissement.Address))
+        {
+            parts.Add(_etablissement.Address.Trim());
+        }
+
+        if (!string.IsNullOrWhiteSpace(_etablissement.City))
+        {
+            parts.Add(_etablissement.City.Trim());
+        }
+
+        if (!string.IsNullOrWhiteSpace(_etablissement.Phone))
+        {
+            parts.Add($"Tél. {_etablissement.Phone.Trim()}");
+        }
+
+        return parts.Count > 0 ? string.Join(" · ", parts) : $"Établissement {_etablissement.Code}";
+    }
 
     private static string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value.Trim();
 

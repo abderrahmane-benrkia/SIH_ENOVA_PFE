@@ -1,0 +1,164 @@
+@if (Visible)
+{
+    <div class="app-modal-overlay hos-care-rx-modal-root" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="hos-care-rx-title">
+        <button type="button" class="app-modal-backdrop" @onclick="Close" aria-label="Fermer"></button>
+        <div class="app-modal-root hos-care-rx-modal" @onclick:stopPropagation="true">
+            <header class="app-modal-header">
+                <h2 id="hos-care-rx-title" class="h5 mb-0">Nouvelle prescription de soins</h2>
+                <button type="button" class="btn-close" @onclick="Close" aria-label="Fermer"></button>
+            </header>
+
+            <div class="app-modal-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Type de soins <span class="text-danger">*</span></label>
+                        <select class="form-select form-select-sm" @bind="_model.CareType" @bind:after="OnCareTypeChanged">
+                            <option value="Soins propre">Soins propre</option>
+                            <option value="Soins de support">Soins de support</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Action <span class="text-danger">*</span></label>
+                        <select class="form-select form-select-sm" @bind="_model.Action">
+                            @foreach (var action in ActionsForType)
+                            {
+                                <option value="@action">@action</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Fréquence administration <span class="text-danger">*</span></label>
+                        <select class="form-select form-select-sm" @bind="_model.FrequencyMode">
+                            <option value="Ponctuelle">Ponctuelle</option>
+                            <option value="Recurrente">Récurrente</option>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Autres observations</label>
+                        <textarea class="form-control form-control-sm" rows="2" placeholder="Observation" @bind="_model.Observations"></textarea>
+                    </div>
+
+                    <div class="col-12">
+                        <h3 class="h6 text-muted mb-2">Planification de l'administration</h3>
+                        <div class="row g-2">
+                            <div class="col-md-4">
+                                <label class="form-label small">Date et heure début</label>
+                                <input type="datetime-local" class="form-control form-control-sm" value="@_startLocal" @onchange="OnStartLocalChange" />
+                            </div>
+                            @if (_model.FrequencyMode != "Ponctuelle")
+                            {
+                                <div class="col-md-2">
+                                    <label class="form-label small">Nb de prises</label>
+                                    <input type="number" min="1" class="form-control form-control-sm" @bind="_model.TakeCount" />
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label small">Chaque</label>
+                                    <input type="number" min="1" class="form-control form-control-sm" @bind="_model.EachDays" />
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label small">Pendant</label>
+                                    <input type="number" min="1" class="form-control form-control-sm" @bind="_model.DuringDays" />
+                                </div>
+                                <div class="col-md-2 d-flex align-items-end">
+                                    <span class="small text-muted">Jour(s)</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="app-modal-footer d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-success btn-sm" @onclick="Save">Enregistrer</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="Reset">Réinitialiser</button>
+                <button type="button" class="btn btn-outline-danger btn-sm" @onclick="Close">Quitter</button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public string InitialCareType { get; set; } = "Soins propre";
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<CarePrescriptionModel> OnSave { get; set; }
+
+    private readonly CarePrescriptionModel _model = new();
+    private string _startLocal = DateTime.Now.ToString("yyyy-MM-ddTHH:mm");
+
+    private IEnumerable<string> ActionsForType => _model.CareType switch
+    {
+        "Soins de support" => SupportActions,
+        _ => PropreActions,
+    };
+
+    private static readonly string[] PropreActions =
+    [
+        "Prise d'une voie veineuse périphérique",
+        "Pansement",
+        "Toilette au lit",
+    ];
+
+    private static readonly string[] SupportActions =
+    [
+        "Aide et soutien psychologique",
+        "Accompagnement familial",
+        "Éducation thérapeutique",
+    ];
+
+    protected override void OnParametersSet()
+    {
+        if (Visible)
+        {
+            _model.CareType = InitialCareType;
+            OnCareTypeChanged();
+            _startLocal = DateTime.Now.ToString("yyyy-MM-ddTHH:mm");
+        }
+    }
+
+    private void OnCareTypeChanged()
+    {
+        _model.Action = ActionsForType.First();
+    }
+
+    private void OnStartLocalChange(ChangeEventArgs e) =>
+        _startLocal = e.Value?.ToString() ?? _startLocal;
+
+    private void Reset()
+    {
+        _model.CareType = InitialCareType;
+        OnCareTypeChanged();
+        _model.FrequencyMode = "Ponctuelle";
+        _model.Observations = string.Empty;
+        _model.TakeCount = 1;
+        _model.EachDays = 1;
+        _model.DuringDays = 10;
+        _startLocal = DateTime.Now.ToString("yyyy-MM-ddTHH:mm");
+    }
+
+    private async Task Save()
+    {
+        if (DateTime.TryParse(_startLocal, out var local))
+        {
+            _model.StartUtc = local.ToUniversalTime();
+        }
+
+        _model.IsPunctual = _model.FrequencyMode == "Ponctuelle";
+        await OnSave.InvokeAsync(_model);
+    }
+
+    private async Task Close() => await OnClose.InvokeAsync();
+
+    public sealed class CarePrescriptionModel
+    {
+        public string CareType { get; set; } = "Soins propre";
+        public string Action { get; set; } = string.Empty;
+        public string FrequencyMode { get; set; } = "Ponctuelle";
+        public string? Observations { get; set; }
+        public DateTime StartUtc { get; set; } = DateTime.UtcNow;
+        public bool IsPunctual { get; set; } = true;
+        public int TakeCount { get; set; } = 1;
+        public int EachDays { get; set; } = 1;
+        public int DuringDays { get; set; } = 10;
+    }
+}

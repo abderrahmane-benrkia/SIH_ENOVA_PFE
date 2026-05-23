@@ -1,5 +1,13 @@
 namespace SIH_ENOVA_PFE.Services.Billing;
 
+/// <summary>Type de document facturation généré depuis le dossier admission.</summary>
+public enum FactureGenerationKind
+{
+    Final,
+    Brouillon,
+    Devis,
+}
+
 public sealed class AdmissionBillingCandidateDto
 {
     public int AdmissionId { get; init; }
@@ -86,8 +94,6 @@ public sealed class RegieFactureRowDto
     public DateTime DateCreation { get; init; }
 }
 
-public sealed record RegiePayResult(int FactureId, decimal Amount, string PaymentMethod, string? Reference);
-
 public sealed record EncaissementReceiptVm(
     int EncaissementId,
     string FactureNumber,
@@ -109,4 +115,6 @@ public sealed class EncaissementListItemDto
     public DateTime Date { get; init; }
     public string? Reference { get; init; }
     public string Status { get; init; } = string.Empty;
+    public string CollectionType { get; init; } = string.Empty;
+    public string? ReceiptNumber { get; init; }
 }

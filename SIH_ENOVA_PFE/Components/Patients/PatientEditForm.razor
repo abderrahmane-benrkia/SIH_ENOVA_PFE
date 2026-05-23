@@ -1,6 +1,11 @@
+﻿@using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Forms
 @using SIH_ENOVA_PFE.Services.Admissions
 @using SIH_ENOVA_PFE.Services.Patients
+
+@inject PatientService Patients
+@inject AuthenticationStateProvider AuthState
+@implements IAsyncDisposable
 
 <EditForm EditContext="_editContext" OnValidSubmit="HandleValidSubmit">
     <DataAnnotationsValidator />
@@ -21,8 +26,16 @@
             </div>
             <div class="col-md-4">
                 <label class="form-label">CIN <span class="text-danger">*</span></label>
-                <InputText class="form-control" @bind-Value="Model.Cin" />
+                <InputText class="@CinFieldClass"
+                           @bind-Value="Model.Cin"
+                           @bind-Value:after="ScheduleCinCheckAsync" />
                 <ValidationMessage For="() => Model.Cin" />
+                @if (_cinDuplicate && !string.IsNullOrEmpty(_cinWarning))
+                {
+                    <div class="alert alert-warning py-2 small mb-0 mt-1 pat-alert-inline" role="alert">
+                        @_cinWarning
+                    </div>
+                }
             </div>
             <div class="col-md-4">
                 <label class="form-label">Sexe <span class="text-danger">*</span></label>
@@ -121,6 +134,12 @@
 @code {
     private EditContext? _editContext;
     private string? _debtorFormError;
+    private readonly object _cinCheckLock = new();
+    private CancellationTokenSource? _cinCheckCts;
+    private bool _cinDuplicate;
+    private string? _cinWarning;
+
+    private string CinFieldClass => _cinDuplicate ? "form-control is-invalid" : "form-control";
 
     [Parameter, EditorRequired]
     public PatientFormModel Model { get; set; } = new();
@@ -140,17 +159,113 @@
     [Parameter]
     public EventCallback<InputFileChangeEventArgs> PhotoChanged { get; set; }
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
         if (_editContext is null || !ReferenceEquals(_editContext.Model, Model))
         {
             _editContext = new EditContext(Model);
+            ResetCinWarning();
+            if (!string.IsNullOrWhiteSpace(Model.Cin))
+            {
+                await RunCinCheckAsync();
+            }
         }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        lock (_cinCheckLock)
+        {
+            try
+            {
+                _cinCheckCts?.Cancel();
+            }
+            catch
+            {
+            }
+
+            _cinCheckCts?.Dispose();
+            _cinCheckCts = null;
+        }
+
+        await ValueTask.CompletedTask;
     }
 
     private Task OnPhotoChange(InputFileChangeEventArgs e) => PhotoChanged.InvokeAsync(e);
 
     private void OnDebtorTouched() => _debtorFormError = null;
+
+    private void ResetCinWarning()
+    {
+        _cinDuplicate = false;
+        _cinWarning = null;
+    }
+
+    private Task ScheduleCinCheckAsync()
+    {
+        CancellationTokenSource cts;
+        lock (_cinCheckLock)
+        {
+            try
+            {
+                _cinCheckCts?.Cancel();
+            }
+            catch
+            {
+            }
+
+            _cinCheckCts?.Dispose();
+            _cinCheckCts = new CancellationTokenSource();
+            cts = _cinCheckCts;
+        }
+
+        _ = RunCinCheckDebouncedAsync(cts.Token);
+        return Task.CompletedTask;
+    }
+
+    private async Task RunCinCheckDebouncedAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(400, ct);
+            await RunCinCheckAsync(ct);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task RunCinCheckAsync(CancellationToken ct = default)
+    {
+        var cin = Model.Cin?.Trim() ?? string.Empty;
+        if (cin.Length < 2)
+        {
+            ResetCinWarning();
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
+
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var result = await Patients.CheckCinAsync(cin, Model.Id, state.User, ct);
+        if (ct.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (result.Exists)
+        {
+            _cinDuplicate = true;
+            var ipp = string.IsNullOrWhiteSpace(result.Ipp) ? string.Empty : $" (IPP {result.Ipp})";
+            _cinWarning =
+                $"Cette CIN est déjà enregistrée pour {result.PatientFullName}{ipp} dans cet établissement.";
+        }
+        else
+        {
+            ResetCinWarning();
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
 
     private async Task HandleValidSubmit()
     {

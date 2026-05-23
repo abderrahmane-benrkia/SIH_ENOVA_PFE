@@ -1,4 +1,3 @@
-@using Microsoft.AspNetCore.Components.Forms
 @using SIH_ENOVA_PFE.Services.Admissions
 @using SIH_ENOVA_PFE.Services.Patients
 
@@ -6,77 +5,10 @@
     <h2 class="pat-section__title">C. Débiteur par défaut</h2>
     <p class="text-muted small mb-3 mb-md-4">Ces valeurs préremplissent les prochaines admissions pour ce patient.</p>
 
-    <fieldset class="pat-debtor">
-        <legend class="form-label fw-bold mb-2">Catégorie <span class="text-danger">*</span></legend>
-        <InputRadioGroup TValue="string" @bind-Value="Model.DefaultDebtorType" @bind-Value:after="OnDebtorCategoryChangedAsync">
-            <div class="row g-2">
-                @foreach (var cat in AdmissionDebtorCategories.All)
-                {
-                    <div class="col-12 col-sm-6">
-                        <label class="pat-debtor__radio">
-                            <InputRadio class="form-check-input flex-shrink-0" Value="@cat" />
-                            <span>@AdmissionDebtorCategories.DisplayLabel(cat)</span>
-                        </label>
-                    </div>
-                }
-            </div>
-        </InputRadioGroup>
-
-        <div class="pat-debtor__panel mt-3">
-            @if (!string.IsNullOrWhiteSpace(Model.DefaultConvention))
-            {
-                <div class="mb-3">
-                    <span class="pat-debtor__mini">Convention</span>
-                    <div class="pat-debtor__convention">@Model.DefaultConvention</div>
-                </div>
-            }
-
-            @if (AdmissionDebtorRules.UsesOrganismeDropdown(Model.DefaultDebtorType))
-            {
-                <div class="mb-3">
-                    <label class="form-label">
-                        Organisme
-                        @if (Model.DefaultDebtorType == AdmissionDebtorCategories.Mutuelles)
-                        {
-                            <span class="text-danger">*</span>
-                        }
-                    </label>
-                    <InputSelect class="form-select" @bind-Value="Model.DefaultOrganisme">
-                        @foreach (var o in AdmissionDebtorRules.OrganismeOptions(Model.DefaultDebtorType))
-                        {
-                            <option value="@o">@o</option>
-                        }
-                    </InputSelect>
-                </div>
-            }
-            else if (AdmissionDebtorRules.FixedOrganisme(Model.DefaultDebtorType) is not null)
-            {
-                <div class="mb-3">
-                    <label class="form-label">Organisme</label>
-                    <InputText class="form-control pat-debtor__readonly" @bind-Value="Model.DefaultOrganisme" readonly />
-                </div>
-            }
-
-            @if (AdmissionDebtorRules.RequiresMutuelleFields(Model.DefaultDebtorType))
-            {
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <label class="form-label">Numéro d’immatriculation <span class="text-danger">*</span></label>
-                        <InputText class="form-control" @bind-Value="Model.DefaultNumeroImmatriculation" autocomplete="off" />
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">Assuré(e) <span class="text-danger">*</span></label>
-                        <InputText class="form-control" @bind-Value="Model.DefaultAssureNom" autocomplete="name" />
-                    </div>
-                </div>
-            }
-        </div>
-    </fieldset>
+    <DebtorCategoryFields PatientForm="Model" LegendLabel="Catégorie" OnChanged="OnDebtorTouched" />
 </section>
 
 @code {
-    private PatientFormModel? _boundModel;
-
     [Parameter, EditorRequired]
     public PatientFormModel Model { get; set; } = null!;
 
@@ -85,16 +17,6 @@
 
     protected override void OnParametersSet()
     {
-        if (!ReferenceEquals(Model, _boundModel))
-        {
-            _boundModel = Model;
-            AdmissionDebtorRules.ApplyCategoryDefaults(Model);
-        }
-    }
-
-    private async Task OnDebtorCategoryChangedAsync()
-    {
         AdmissionDebtorRules.ApplyCategoryDefaults(Model);
-        await OnDebtorTouched.InvokeAsync();
     }
 }

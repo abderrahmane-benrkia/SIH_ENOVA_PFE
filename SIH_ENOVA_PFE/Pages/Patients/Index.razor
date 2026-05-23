@@ -11,14 +11,15 @@
 @inject PatientService PatientService
 @inject AuthenticationStateProvider AuthState
 
-<PageTitle>Patients — VitaCore</PageTitle>
+<PageTitle>Patients — Esanté Maroc</PageTitle>
 
-<div class="pat-page">
-    <header class="pat-hero ds-fade-in">
-        <p class="pat-hero__kicker">Parcours clinique</p>
-        <h1 class="pat-hero__title">Identités patients</h1>
+<PatientFacturationChrome LeafLabel="Liste des patients">
+<div class="pat-page pat-page--in-fact-module">
+    <header class="pat-hero pat-hero--compact ds-fade-in">
+        <p class="pat-hero__kicker">Facturation / Gestion des patients</p>
+        <h1 class="pat-hero__title">Liste des patients</h1>
         <p class="pat-hero__lead">
-            Recherche multi-critères, périmètre intra ou inter-établissements, import de dossier sans duplication.
+            Recherche par IPP, nom, CIN, téléphone ou ville. Périmètre intra / inter-établissements.
         </p>
     </header>
 
@@ -178,6 +179,7 @@
         }
     </div>
 </div>
+</PatientFacturationChrome>
 
 @code {
     private const int PageSize = 12;

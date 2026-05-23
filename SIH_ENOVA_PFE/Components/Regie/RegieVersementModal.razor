@@ -1,0 +1,121 @@
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Services.Billing
+
+@if (IsOpen)
+{
+    <div class="app-modal-overlay" tabindex="-1" role="dialog" aria-modal="true">
+        <button type="button" class="app-modal-backdrop" @onclick="Close"></button>
+        <div class="app-modal-root reg-enc-modal" @onclick:stopPropagation="true">
+            <header class="app-modal-header">
+                <h2 class="h5 mb-0">Versement</h2>
+                <button type="button" class="btn-close" @onclick="Close"></button>
+            </header>
+            <div class="app-modal-body">
+                @if (!string.IsNullOrEmpty(ServerError))
+                {
+                    <div class="alert alert-danger py-2 small">@ServerError</div>
+                }
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small">Date de versement <span class="text-danger">*</span></label>
+                        <input type="date" class="form-control form-control-sm" value="@_dateLocal" @onchange="OnDateChange" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Numéro de reçu <span class="text-danger">*</span></label>
+                        <input class="form-control form-control-sm" @bind="_receiptNumber" placeholder="xxxxxxxxxxxx" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Banque</label>
+                        <input class="form-control form-control-sm" readonly value="@_bankName" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Compte bancaire <span class="text-danger">*</span></label>
+                        <select class="form-select form-select-sm" @bind="_bankAccount">
+                            @foreach (var b in RegieBankAccounts.All)
+                            {
+                                <option value="@b">@b</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small">Fichier <span class="text-danger">*</span></label>
+                        <InputFile class="form-control form-control-sm" OnChange="OnFileChange" />
+                        @if (!string.IsNullOrEmpty(_attachmentName))
+                        {
+                            <span class="small text-muted">@_attachmentName</span>
+                        }
+                    </div>
+                </div>
+            </div>
+            <footer class="app-modal-footer reg-enc-modal__foot">
+                <button type="button" class="btn btn-link btn-sm" @onclick="Close">← Quitter</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="Reset">Réinitialiser</button>
+                <button type="button" class="btn btn-primary btn-sm reg-enc-btn-save" disabled="@_busy" @onclick="SubmitAsync">Enregistrer</button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public string? ServerError { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<RegieVersementCreateCommand> OnSave { get; set; }
+
+    private string _dateLocal = DateTime.Today.ToString("yyyy-MM-dd");
+    private DateTime _dateUtc = DateTime.UtcNow;
+    private string _receiptNumber = string.Empty;
+    private string _bankName = RegieBankAccounts.AttijariWafa;
+    private string _bankAccount = RegieBankAccounts.AttijariWafa;
+    private string? _attachmentName;
+    private bool _busy;
+
+    private void OnDateChange(ChangeEventArgs e)
+    {
+        _dateLocal = e.Value?.ToString() ?? _dateLocal;
+        if (DateTime.TryParse(_dateLocal, out var local))
+        {
+            _dateUtc = local.ToUniversalTime();
+        }
+    }
+
+    private void OnFileChange(InputFileChangeEventArgs e)
+    {
+        _attachmentName = e.File.Name;
+    }
+
+    private void Reset()
+    {
+        _dateLocal = DateTime.Today.ToString("yyyy-MM-dd");
+        _dateUtc = DateTime.UtcNow;
+        _receiptNumber = string.Empty;
+        _attachmentName = null;
+    }
+
+    private Task Close() => OnClose.InvokeAsync();
+
+    private async Task SubmitAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_receiptNumber))
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            await OnSave.InvokeAsync(new RegieVersementCreateCommand
+            {
+                PaymentDateUtc = _dateUtc,
+                ReceiptNumber = _receiptNumber.Trim(),
+                BankName = _bankName,
+                BankAccount = _bankAccount,
+                AttachmentFileName = _attachmentName,
+            });
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

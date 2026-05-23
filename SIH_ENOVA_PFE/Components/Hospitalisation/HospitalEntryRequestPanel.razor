@@ -1,0 +1,172 @@
+@using SIH_ENOVA_PFE.Services.Admissions
+@inject HospitalisationService Hospitalisation
+@inject AdmissionService Admissions
+
+<section class="hos-enova-filter">
+    <h2 class="hos-enova-filter__title">Filtrer les résultats</h2>
+    <div class="hos-enova-filter__grid">
+        <div class="hos-enova-field">
+            <label class="hos-enova-field__label" for="hos-filter-ipp">IPP</label>
+            <input id="hos-filter-ipp" class="form-control form-control-sm" placeholder="ipp" @bind="_ipp" />
+        </div>
+        <div class="hos-enova-field">
+            <label class="hos-enova-field__label" for="hos-filter-name">Nom &amp; Prénom</label>
+            <input id="hos-filter-name" class="form-control form-control-sm" placeholder="Nom &amp; Prénom" @bind="_patientName" />
+        </div>
+        <div class="hos-enova-field">
+            <label class="hos-enova-field__label" for="hos-filter-service">Service d'origine</label>
+            <select id="hos-filter-service" class="form-select form-select-sm" @bind="_originServiceId">
+                <option value="">@NonDefiniLabel</option>
+                @foreach (var s in _services)
+                {
+                    <option value="@s.Id">@s.Name</option>
+                }
+            </select>
+        </div>
+        <div class="hos-enova-field">
+            <label class="hos-enova-field__label" for="hos-filter-from">Date demande entrée</label>
+            <InputDate id="hos-filter-from" class="form-control form-control-sm" @bind-Value="_dateFrom" />
+        </div>
+        <div class="hos-enova-field hos-enova-field--and">
+            <span class="hos-enova-field__and">Et</span>
+            <InputDate id="hos-filter-to" class="form-control form-control-sm" @bind-Value="_dateTo" />
+        </div>
+    </div>
+    <div class="hos-enova-filter__actions">
+        <button type="button" class="btn btn-sm btn-outline-secondary hos-enova-btn-reset" @onclick="ResetAsync">
+            <span aria-hidden="true">↺</span> Réinitialiser
+        </button>
+        <button type="button" class="btn btn-sm btn-primary hos-enova-btn-search" @onclick="SearchAsync">
+            <span aria-hidden="true">🔍</span> Rechercher
+        </button>
+    </div>
+</section>
+
+<div class="alert alert-info hos-enova-hint" role="status">
+    Veuillez choisir une admission ou une demande de transfert pour créer une entrée
+</div>
+
+@if (!string.IsNullOrEmpty(_error))
+{
+    <div class="alert alert-danger mt-2" role="alert">@_error</div>
+}
+
+<section class="hos-enova-results">
+    <h2 class="hos-enova-results__title">Liste des demandes</h2>
+
+    @if (_loading)
+    {
+        <p class="text-muted py-3">Chargement…</p>
+    }
+    else if (_rows.Count == 0)
+    {
+        <p class="text-muted py-3">Aucune demande d'entrée ne correspond aux critères.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle hos-enova-table">
+                <thead>
+                    <tr>
+                        <th>Date demande</th>
+                        <th>Nom &amp; Prénom</th>
+                        <th>IPP</th>
+                        <th>Motif admission / transfert</th>
+                        <th>Service d'origine</th>
+                        <th class="text-center">Ajouter</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in _rows)
+                    {
+                        <tr>
+                            <td>@r.RequestDateUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            <td><strong>@r.PatientName</strong></td>
+                            <td>@(r.Ipp ?? "—")</td>
+                            <td>@r.MotifAdmission</td>
+                            <td>@r.OriginServiceName</td>
+                            <td class="text-center">
+                                <a class="hos-enova-add"
+                                   href="@($"{HospitalisationNav.PatientsEntrantsAjouter}?admissionId={r.AdmissionId}")"
+                                   title="Créer l'entrée patient"
+                                   aria-label="Ajouter @r.PatientName">
+                                    <span aria-hidden="true">➜</span>
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="hos-enova-pager">
+            <span>@_rows.Count demande(s)</span>
+            <span class="hos-enova-pager__nav" aria-hidden="true">‹ 1 ›</span>
+            <span class="hos-enova-pager__size">10 / page</span>
+        </div>
+    }
+</section>
+
+@code {
+    private const string NonDefiniLabel = "<< Non défini >>";
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private bool _loading = true;
+    private string? _error;
+    private string _ipp = string.Empty;
+    private string _patientName = string.Empty;
+    private string _originServiceId = string.Empty;
+    private DateOnly? _dateFrom;
+    private DateOnly? _dateTo;
+    private List<HospitalEntryRequestDto> _rows = new();
+    private List<ServiceHospitalOptionDto> _services = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _services = (await Admissions.GetServicesAsync()).ToList();
+        await SearchAsync();
+    }
+
+    private async Task SearchAsync()
+    {
+        if (AuthState is null)
+        {
+            return;
+        }
+
+        _loading = true;
+        _error = null;
+        try
+        {
+            var auth = await AuthState;
+            int? serviceId = int.TryParse(_originServiceId, out var sid) ? sid : null;
+            _rows = (await Hospitalisation.ListEntryRequestsAsync(
+                auth.User,
+                string.IsNullOrWhiteSpace(_ipp) ? null : _ipp.Trim(),
+                string.IsNullOrWhiteSpace(_patientName) ? null : _patientName.Trim(),
+                serviceId,
+                _dateFrom,
+                _dateTo)).ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            _rows = new();
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task ResetAsync()
+    {
+        _ipp = string.Empty;
+        _patientName = string.Empty;
+        _originServiceId = string.Empty;
+        _dateFrom = null;
+        _dateTo = null;
+        await SearchAsync();
+    }
+}

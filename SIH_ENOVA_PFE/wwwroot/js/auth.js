@@ -196,3 +196,18 @@ window.enovaStorage = {
     }
   }
 };
+
+/** Fallback global si erp.js n'est pas chargé (ordonnance consultation). */
+window.vcPrintPrescription =
+  window.vcPrintPrescription ||
+  function () {
+    document.body.classList.add("vc-print-rx");
+    function cleanup() {
+      document.body.classList.remove("vc-print-rx");
+      window.removeEventListener("afterprint", cleanup);
+    }
+    window.addEventListener("afterprint", cleanup);
+    window.setTimeout(function () {
+      window.print();
+    }, 100);
+  };

@@ -161,6 +161,66 @@ body:has(.app-modal-overlay) {
     width: min(28rem, calc(100vw - 2 * var(--app-modal-pad)));
 }
 
+.app-modal-root--user-form {
+    width: min(52rem, calc(100vw - 2 * var(--app-modal-pad)));
+    max-width: 52rem;
+}
+
+/* User form modal: never vertically auto-center (tall form would clip above viewport). */
+.um-user-drawer-scope.app-modal-overlay {
+    align-items: flex-start;
+    justify-content: center;
+}
+
+.um-user-drawer-scope .app-modal-root--user-form {
+    margin: 0 !important;
+    align-self: flex-start;
+}
+
+/* Téléporté hors du main scrollable — toujours ancré au viewport */
+body > .um-user-drawer-scope.app-modal-overlay {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: var(--app-modal-z);
+    margin: 0;
+    width: auto;
+    height: auto;
+    max-width: none;
+    max-height: none;
+}
+
+html.um-user-modal-open main.ds-page-enter {
+    transform: none !important;
+    animation: none !important;
+}
+
+/* Draggable modal handle (native JS: wwwroot/js/app-modal-drag.js) */
+[data-app-modal-drag-handle] {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+[data-app-modal-drag-handle].app-modal-drag-handle--grabbing {
+    cursor: grabbing;
+}
+
+.app-modal-root--dragged {
+    z-index: 2;
+}
+
+.app-modal-root--dragging {
+    will-change: left, top;
+}
+
+body.app-modal-drag-active {
+    user-select: none;
+}
+
+body.app-modal-drag-active .app-modal-body {
+    pointer-events: auto;
+}
+
 .app-modal-header {
     flex: 0 0 auto;
     flex-shrink: 0;

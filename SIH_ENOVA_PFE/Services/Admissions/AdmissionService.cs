@@ -4,6 +4,7 @@ using SIH_ENOVA_PFE.Data;
 using SIH_ENOVA_PFE.Models;
 using SIH_ENOVA_PFE.Services.Admin;
 using SIH_ENOVA_PFE.Services.Patients;
+using SIH_ENOVA_PFE.Services.Billing;
 using SIH_ENOVA_PFE.Services.Prestations;
 
 namespace SIH_ENOVA_PFE.Services.Admissions;
@@ -12,11 +13,16 @@ public sealed class AdmissionService
 {
     private readonly IDbContextFactory<ApplicationDbContext> _dbFactory;
     private readonly PatientService _patientService;
+    private readonly FacturationService _facturation;
 
-    public AdmissionService(IDbContextFactory<ApplicationDbContext> dbFactory, PatientService patientService)
+    public AdmissionService(
+        IDbContextFactory<ApplicationDbContext> dbFactory,
+        PatientService patientService,
+        FacturationService facturation)
     {
         _dbFactory = dbFactory;
         _patientService = patientService;
+        _facturation = facturation;
     }
 
     public async Task<IReadOnlyList<ServiceHospitalOptionDto>> GetServicesAsync(CancellationToken ct = default)
@@ -206,6 +212,8 @@ public sealed class AdmissionService
         }
 
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        await AdmissionFinancialTotalsSync.SyncTotalsAsync(db, admissionId, ct);
+
         var r = await db.PatientAdmissions.AsNoTracking()
             .Where(a => a.Id == admissionId && a.PatientId == patientId && a.EtablissementId == etabId.Value)
             .Select(a => new
@@ -228,7 +236,13 @@ public sealed class AdmissionService
                 a.TotalOrganisme,
                 a.TotalGlobal,
                 a.PaymentStatus,
+                a.ForfaitApplied,
+                a.ForfaitAppliedAt,
                 a.CreatedAt,
+                OperatorDisplay = a.CreatedByUser == null ? null :
+                    (!string.IsNullOrWhiteSpace(a.CreatedByUser.FullName)
+                        ? a.CreatedByUser.FullName.Trim()
+                        : (a.CreatedByUser.FirstName + " " + a.CreatedByUser.LastName).Trim()),
                 TreatingDisplay = a.TreatingDoctor == null ? null :
                     (a.TreatingDoctor.User == null ? null :
                         (a.TreatingDoctor.User.FullName != null && a.TreatingDoctor.User.FullName != ""
@@ -284,6 +298,9 @@ public sealed class AdmissionService
             TotalOrganisme = r.TotalOrganisme,
             TotalGlobal = r.TotalGlobal,
             PaymentStatus = r.PaymentStatus,
+            OperatorName = r.OperatorDisplay,
+            ForfaitApplied = r.ForfaitApplied,
+            ForfaitAppliedAt = r.ForfaitAppliedAt,
             CreatedAt = r.CreatedAt,
             Prestations = lines,
         };
@@ -471,6 +488,46 @@ public sealed class AdmissionService
         return (true, null);
     }
 
+    public async Task<(bool Ok, string? Error)> CloseAsync(
+        int admissionId,
+        int patientId,
+        ClaimsPrincipal user,
+        CancellationToken ct = default)
+    {
+        if (!await _patientService.CanAccessPatientIdAsync(patientId, user, ct))
+        {
+            return (false, "Patient introuvable ou accès refusé.");
+        }
+
+        var etabId = await _patientService.ResolveEffectiveEstablishmentIdAsync(user, ct);
+        if (etabId is null)
+        {
+            return (false, "Établissement non défini pour cet utilisateur.");
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var admission = await db.PatientAdmissions
+            .FirstOrDefaultAsync(a => a.Id == admissionId && a.PatientId == patientId && a.EtablissementId == etabId.Value, ct);
+        if (admission is null)
+        {
+            return (false, "Admission introuvable.");
+        }
+
+        if (string.Equals(admission.AdmissionStatus, AdmissionWorkflowStatuses.Annulee, StringComparison.Ordinal))
+        {
+            return (false, "Une admission annulée ne peut pas être clôturée.");
+        }
+
+        if (string.Equals(admission.AdmissionStatus, AdmissionWorkflowStatuses.Cloturee, StringComparison.Ordinal))
+        {
+            return (true, null);
+        }
+
+        admission.AdmissionStatus = AdmissionWorkflowStatuses.Cloturee;
+        await db.SaveChangesAsync(ct);
+        return (true, null);
+    }
+
     public async Task<(bool Ok, string? Error)> CancelAsync(
         int admissionId,
         int patientId,
@@ -605,10 +662,17 @@ public sealed class AdmissionService
             PaymentStatus = "Non facturé",
             AdmissionStatus = AdmissionWorkflowStatuses.Ouverte,
             CreatedAt = DateTime.UtcNow,
+            CreatedByUserId = PatientService.GetUserId(user),
         };
 
         db.PatientAdmissions.Add(admission);
         await db.SaveChangesAsync(ct);
+
+        if (string.Equals(admission.DebtorType, AdmissionDebtorCategories.PayantDirect, StringComparison.Ordinal))
+        {
+            await _facturation.PreparePayantDirectAdmissionForRegieAsync(admission.Id, patientId, user, ct);
+        }
+
         return (true, null, admission.Id);
     }
 
@@ -644,5 +708,21 @@ public sealed class AdmissionService
         }
 
         return t ?? p ?? "—";
+    }
+
+    internal static string? FormatUserDisplayName(User? user)
+    {
+        if (user is null)
+        {
+            return null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(user.FullName))
+        {
+            return user.FullName.Trim();
+        }
+
+        var composed = $"{user.FirstName} {user.LastName}".Trim();
+        return string.IsNullOrEmpty(composed) ? user.Username : composed;
     }
 }

@@ -1,0 +1,155 @@
+@inject HospitalisationService Hospitalisation
+
+<div class="hos-tx-enova">
+    <div class="hos-tx-enova__head">
+        <h2 class="hos-panel__title mb-0">Liste des Transmissions</h2>
+        @if (CanAdd)
+        {
+            <button type="button" class="btn btn-sm btn-primary" @onclick="AddTransmissionAsync">+ Transmissions</button>
+        }
+    </div>
+
+    @if (CanAdd)
+    {
+        <div class="row g-2 mb-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small">Catégorie</label>
+                <select class="form-select form-select-sm" @bind="_category" @bind:after="OnCategoryChanged">
+                    @foreach (var c in Categories)
+                    {
+                        <option value="@c">@c</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small">Cible</label>
+                <select class="form-select form-select-sm" @bind="_cible">
+                    @foreach (var t in TargetsForCategory)
+                    {
+                        <option value="@t">@t</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-5">
+                <label class="form-label small">Donnée / observation</label>
+                <input class="form-control form-control-sm" placeholder="Saisir la donnée…" @bind="_donnee" />
+            </div>
+        </div>
+    }
+
+    <div class="table-responsive">
+        <table class="hos-table hos-tx-enova-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Donnée</th>
+                    <th>Action</th>
+                    <th>Résultat</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Rows)
+                {
+                    <tr>
+                        <td>@row.DateLocal</td>
+                        <td>@row.Donnee</td>
+                        <td>@row.Action</td>
+                        <td>@row.Resultat</td>
+                        <td class="text-muted small">@row.Author</td>
+                    </tr>
+                }
+                @if (Rows.Count == 0)
+                {
+                    <tr><td colspan="5" class="text-center text-muted py-3">Aucun enregistrement trouvé</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <p class="hos-tx-enova__hint">
+        Cet onglet permet d'ajouter et de visualiser les transmissions ciblées de façon structurée (catégorie, cible, donnée).
+    </p>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public int StayId { get; set; }
+    [Parameter, EditorRequired] public HospitalStayDossierDto Dossier { get; set; } = null!;
+    [Parameter] public EventCallback OnReload { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private static readonly string[] Categories = ["Température", "Douleur", "Glycémie", "Autre"];
+    private static readonly Dictionary<string, string[]> TargetsByCategory = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Température"] = ["Hyperthermie / Hypothermie", "Frissons", "Autre"],
+        ["Douleur"] = ["Douleur thoracique", "Douleur abdominale", "Autre"],
+        ["Glycémie"] = ["Hypoglycémie", "Hyperglycémie", "Autre"],
+        ["Autre"] = ["Autre"],
+    };
+
+    private string _category = "Température";
+    private string _cible = "Hyperthermie / Hypothermie";
+    private string _donnee = string.Empty;
+
+    private bool CanAdd => Dossier.UiPermissions.CanAddObservation;
+
+    private IEnumerable<string> TargetsForCategory =>
+        TargetsByCategory.TryGetValue(_category, out var t) ? t : ["Autre"];
+
+    private IReadOnlyList<TransmissionRow> Rows => ParseRows();
+
+    protected override void OnParametersSet()
+    {
+        if (!TargetsForCategory.Contains(_cible))
+        {
+            _cible = TargetsForCategory.First();
+        }
+    }
+
+    private void OnCategoryChanged()
+    {
+        _cible = TargetsForCategory.First();
+    }
+
+    private async Task AddTransmissionAsync()
+    {
+        if (AuthState is null || string.IsNullOrWhiteSpace(_donnee))
+        {
+            return;
+        }
+
+        var auth = await AuthState;
+        var text = $"TRANSMISSION|{_category}|{_cible}|{_donnee.Trim()}|À traiter|";
+        var (ok, _) = await Hospitalisation.AddObservationAsync(StayId, "Transmission", text, auth.User);
+        if (ok)
+        {
+            _donnee = string.Empty;
+            await OnReload.InvokeAsync();
+        }
+    }
+
+    private IReadOnlyList<TransmissionRow> ParseRows()
+    {
+        var list = new List<TransmissionRow>();
+        foreach (var o in Dossier.Observations.Where(x => x.Category == "Transmission"))
+        {
+            var parts = o.Text.Split('|');
+            if (parts.Length < 4 || !parts[0].Equals("TRANSMISSION", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            list.Add(new TransmissionRow(
+                o.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),
+                parts.Length > 3 ? parts[3] : o.Text,
+                parts.Length > 4 ? parts[4] : "—",
+                parts.Length > 5 ? parts[5] : "—",
+                o.AuthorName));
+        }
+
+        return list.OrderByDescending(r => r.DateLocal).ToList();
+    }
+
+    private sealed record TransmissionRow(string DateLocal, string Donnee, string Action, string Resultat, string Author);
+}

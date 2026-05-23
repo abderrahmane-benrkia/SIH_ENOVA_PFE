@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" role="img" aria-label="eSanté Maroc">
+  <defs>
+    <linearGradient id="es-ico-mark" x1="8" y1="6" x2="40" y2="42" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2563eb"/>
+      <stop offset=".5" stop-color="#0ea5e9"/>
+      <stop offset="1" stop-color="#06b6d4"/>
+    </linearGradient>
+  </defs>
+  <rect x="18" y="4" width="12" height="32" rx="3" fill="url(#es-ico-mark)"/>
+  <rect x="4" y="18" width="40" height="12" rx="3" fill="url(#es-ico-mark)"/>
+  <circle cx="38" cy="10" r="2.5" fill="#06b6d4"/>
+  <circle cx="42" cy="16" r="2" fill="#0ea5e9" opacity=".9"/>
+  <circle cx="40" cy="22" r="1.5" fill="#2563eb" opacity=".75"/>
+</svg>

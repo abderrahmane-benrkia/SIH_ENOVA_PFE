@@ -3,7 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using SIH_ENOVA_PFE.Data;
 using SIH_ENOVA_PFE.Models;
 using SIH_ENOVA_PFE.Security;
+using SIH_ENOVA_PFE.Services.Admissions;
 using SIH_ENOVA_PFE.Services.Patients;
+using SIH_ENOVA_PFE.Services.ParkAuto;
 
 namespace SIH_ENOVA_PFE.Services.Hospitalisation;
 
@@ -26,10 +28,11 @@ public sealed class HospitalisationService
         var isInf = string.Equals(roleName, Rbac.Infirmier, StringComparison.OrdinalIgnoreCase);
 
         return new HospitalStayUiPermissions(
-            CanCreateStay: isAdmin || isChef,
+            CanCreateStay: isAdmin || isChef || isInf,
             CanTransferOrDischarge: isAdmin || isChef,
-            ShowClinicalTabs: isAdmin || isMed,
+            ShowClinicalTabs: isAdmin || isMed || isChef || isInf,
             CanWriteClinical: isAdmin || isMed,
+            CanPrescribeCare: isAdmin || isMed || isChef || isInf,
             CanAddObservation: isAdmin || isMed || isChef || isInf);
     }
 
@@ -37,6 +40,8 @@ public sealed class HospitalisationService
         ClaimsPrincipal user,
         string? statusFilter,
         string? search,
+        string? hospitalizationTypeFilter = null,
+        string? organismeFilter = null,
         CancellationToken ct = default)
     {
         var (userId, etabId, roleName) = await ResolveHospitalisationScopeAsync(user, ct);
@@ -62,8 +67,23 @@ public sealed class HospitalisationService
                 (s.Patient!.LastName + " " + s.Patient.FirstName).Contains(t)
                 || (s.Patient.FirstName + " " + s.Patient.LastName).Contains(t)
                 || (s.Patient.Ipp != null && s.Patient.Ipp.Contains(t))
+                || (s.PatientAdmission != null && s.PatientAdmission.AdmissionNumber.Contains(t))
                 || s.RoomCode.Contains(t)
                 || s.BedCode.Contains(t));
+        }
+
+        if (!string.IsNullOrWhiteSpace(hospitalizationTypeFilter)
+            && !string.Equals(hospitalizationTypeFilter, "Tous", StringComparison.OrdinalIgnoreCase))
+        {
+            var ht = hospitalizationTypeFilter.Trim();
+            q = q.Where(s => s.HospitalizationType == ht);
+        }
+
+        if (!string.IsNullOrWhiteSpace(organismeFilter)
+            && !string.Equals(organismeFilter, "Tous", StringComparison.OrdinalIgnoreCase))
+        {
+            var org = organismeFilter.Trim();
+            q = q.Where(s => s.Patient != null && s.Patient.Organisme != null && s.Patient.Organisme.Contains(org));
         }
 
         var rows = await q
@@ -76,6 +96,10 @@ public sealed class HospitalisationService
                 PatientFirst = s.Patient!.FirstName,
                 PatientLast = s.Patient.LastName,
                 s.Patient.Ipp,
+                s.Patient.Gender,
+                s.Patient.BirthDate,
+                s.Patient.Organisme,
+                s.Patient.Phone,
                 s.RoomCode,
                 s.BedCode,
                 ServiceName = s.ServiceHospital!.Name,
@@ -87,6 +111,9 @@ public sealed class HospitalisationService
                 TreatingFirst = s.TreatingDoctor != null && s.TreatingDoctor.User != null ? s.TreatingDoctor.User.FirstName : null,
                 TreatingLast = s.TreatingDoctor != null && s.TreatingDoctor.User != null ? s.TreatingDoctor.User.LastName : null,
                 AdmissionNumber = s.PatientAdmission!.AdmissionNumber,
+                s.PatientAdmissionId,
+                AdmissionStatus = s.PatientAdmission!.AdmissionStatus,
+                AdmissionCommentaire = s.PatientAdmission.Commentaire,
             })
             .ToListAsync(ct);
 
@@ -95,6 +122,7 @@ public sealed class HospitalisationService
         {
             var end = r.Status == "Active" ? nowDate : (r.ActualDischargeDateUtc ?? r.EntryDateUtc).Date;
             var los = Math.Max(0, (end - r.EntryDateUtc.Date).Days);
+            var age = Math.Max(0, (int)((nowDate - r.BirthDate.ToDateTime(TimeOnly.MinValue)).TotalDays / 365.25));
             return new HospitalStayListItemDto
             {
                 StayId = r.Id,
@@ -111,6 +139,19 @@ public sealed class HospitalisationService
                 LengthOfStayDays = los,
                 TreatingDoctorName = r.TreatingFirst is null ? null : $"Dr. {r.TreatingFirst} {r.TreatingLast}".Trim(),
                 AdmissionNumber = r.AdmissionNumber,
+                PatientAdmissionId = r.PatientAdmissionId,
+                Gender = r.Gender,
+                AgeYears = age,
+                Organisme = r.Organisme,
+                Phone = r.Phone,
+                MedicalDischargeDateUtc = r.ActualDischargeDateUtc,
+                AdmissionStatus = r.AdmissionStatus,
+                PrestationReleveStatus = r.AdmissionCommentaire?.Contains("[PRESTA_RELEVE_VALIDATED]", StringComparison.Ordinal) == true
+                    ? "Validé"
+                    : "à valider",
+                CanConfirmPatientExit = r.AdmissionCommentaire?.Contains("[PRESTA_RELEVE_VALIDATED]", StringComparison.Ordinal) == true
+                    && (r.AdmissionStatus == AdmissionWorkflowStatuses.Ouverte
+                        || r.AdmissionStatus == AdmissionWorkflowStatuses.EnCours),
             };
         }).ToList();
     }
@@ -154,18 +195,162 @@ public sealed class HospitalisationService
             return null;
         }
 
+        var serviceName = a.ServiceHospital?.Name ?? string.Empty;
         return new HospitalStayCreatePrefillDto
         {
             PatientAdmissionId = a.Id,
             PatientId = a.PatientId,
             PatientName = $"{a.Patient.FirstName} {a.Patient.LastName}".Trim(),
+            Ipp = a.Patient.Ipp,
             AdmissionNumber = a.AdmissionNumber,
+            MotifAdmission = a.MotifAdmission,
             ServiceHospitalId = a.ServiceHospitalId,
-            ServiceName = a.ServiceHospital?.Name ?? string.Empty,
+            ServiceName = serviceName,
+            OriginServiceName = serviceName,
             HospitalUnitId = a.HospitalUnitId,
             UnitName = a.HospitalUnit?.Name ?? string.Empty,
             TreatingDoctorId = a.TreatingDoctorId,
         };
+    }
+
+    public async Task<IReadOnlySet<string>> GetOccupiedBedKeysAsync(ClaimsPrincipal user, CancellationToken ct = default)
+    {
+        var (_, etabId, roleName) = await ResolveHospitalisationScopeAsync(user, ct);
+        if (etabId is null || !Rbac.IsIn(roleName, Rbac.HospitalizationModule))
+        {
+            return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var rows = await db.HospitalStays.AsNoTracking()
+            .Where(s => s.EtablissementId == etabId.Value && s.Status == "Active")
+            .Select(s => new { s.RoomCode, s.BedCode })
+            .ToListAsync(ct);
+
+        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var r in rows)
+        {
+            var roomKey = ResolveRoomCatalogCode(r.RoomCode);
+            if (roomKey is not null && !string.IsNullOrWhiteSpace(r.BedCode))
+            {
+                keys.Add($"{roomKey}|{r.BedCode.Trim()}");
+            }
+        }
+
+        return keys;
+    }
+
+    private static string? ResolveRoomCatalogCode(string roomCode)
+    {
+        if (string.IsNullOrWhiteSpace(roomCode))
+        {
+            return null;
+        }
+
+        var t = roomCode.Trim();
+        if (t.Contains("hospitalisation 1", StringComparison.OrdinalIgnoreCase))
+        {
+            return "CH1";
+        }
+
+        if (t.Contains("hospitalisation 2", StringComparison.OrdinalIgnoreCase))
+        {
+            return "CH2";
+        }
+
+        if (t.Contains("hospitalisation 3", StringComparison.OrdinalIgnoreCase))
+        {
+            return "CH3";
+        }
+
+        if (t.Contains("greffe", StringComparison.OrdinalIgnoreCase))
+        {
+            return "GREFFE";
+        }
+
+        return t.Length <= 8 ? t : null;
+    }
+
+    public async Task<IReadOnlyList<HospitalEntryRequestDto>> ListEntryRequestsAsync(
+        ClaimsPrincipal user,
+        string? ipp,
+        string? patientName,
+        int? originServiceId,
+        DateOnly? dateFrom,
+        DateOnly? dateTo,
+        CancellationToken ct = default)
+    {
+        var (userId, etabId, roleName) = await ResolveHospitalisationScopeAsync(user, ct);
+        if (userId is null || etabId is null || !Rbac.IsIn(roleName, Rbac.HospitalizationModule))
+        {
+            return Array.Empty<HospitalEntryRequestDto>();
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var activeAdmissionIds = db.HospitalStays.AsNoTracking()
+            .Where(s => s.EtablissementId == etabId.Value && s.Status == "Active")
+            .Select(s => s.PatientAdmissionId);
+
+        var q = db.PatientAdmissions.AsNoTracking()
+            .Where(a => a.EtablissementId == etabId.Value)
+            .Where(a => a.AdmissionStatus != "Annulée")
+            .Where(a => !activeAdmissionIds.Contains(a.Id));
+
+        if (!string.IsNullOrWhiteSpace(ipp))
+        {
+            var t = ipp.Trim();
+            q = q.Where(a => a.Patient != null && a.Patient.Ipp != null && a.Patient.Ipp.Contains(t));
+        }
+
+        if (!string.IsNullOrWhiteSpace(patientName))
+        {
+            var t = patientName.Trim();
+            q = q.Where(a => a.Patient != null && (
+                (a.Patient.LastName + " " + a.Patient.FirstName).Contains(t)
+                || (a.Patient.FirstName + " " + a.Patient.LastName).Contains(t)));
+        }
+
+        if (originServiceId is int sid)
+        {
+            q = q.Where(a => a.ServiceHospitalId == sid);
+        }
+
+        if (dateFrom is not null)
+        {
+            var fromUtc = DateTime.SpecifyKind(dateFrom.Value.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
+            q = q.Where(a => a.CreatedAt >= fromUtc);
+        }
+
+        if (dateTo is not null)
+        {
+            var toUtc = DateTime.SpecifyKind(dateTo.Value.ToDateTime(TimeOnly.MaxValue), DateTimeKind.Utc);
+            q = q.Where(a => a.CreatedAt <= toUtc);
+        }
+
+        var rows = await q
+            .OrderByDescending(a => a.CreatedAt)
+            .Take(200)
+            .Select(a => new
+            {
+                a.Id,
+                a.CreatedAt,
+                PatientFirst = a.Patient!.FirstName,
+                PatientLast = a.Patient.LastName,
+                a.Patient.Ipp,
+                a.MotifAdmission,
+                OriginService = a.ServiceHospital!.Name,
+            })
+            .ToListAsync(ct);
+
+        return rows.Select(r => new HospitalEntryRequestDto
+        {
+            AdmissionId = r.Id,
+            RequestDateUtc = r.CreatedAt,
+            PatientName = $"{r.PatientFirst} {r.PatientLast}".Trim(),
+            Ipp = r.Ipp,
+            MotifAdmission = r.MotifAdmission,
+            OriginServiceName = r.OriginService,
+        }).ToList();
     }
 
     public async Task<(bool Ok, string? Error, int? StayId)> CreateStayAsync(CreateHospitalStayCommand cmd, ClaimsPrincipal user, CancellationToken ct = default)
@@ -378,6 +563,25 @@ public sealed class HospitalisationService
                     $"{l.DrugName} — {l.Dosage} {l.Frequency}".Trim()).ToList(),
             }).ToList();
 
+        var rxLines = s.Prescriptions
+            .OrderByDescending(p => p.CreatedAtUtc)
+            .SelectMany(p => p.Lines.Select(l => new HospitalPrescriptionLineViewDto
+            {
+                PrescriptionId = p.Id,
+                Section = p.Section,
+                Status = p.Status,
+                CreatedAtUtc = p.CreatedAtUtc,
+                AuthorName = p.AuthorDoctor?.User is null
+                    ? string.Empty
+                    : $"Dr. {p.AuthorDoctor.User.FirstName} {p.AuthorDoctor.User.LastName}".Trim(),
+                DrugName = l.DrugName,
+                Dosage = l.Dosage,
+                Route = l.Route,
+                Frequency = l.Frequency,
+                Duration = l.Duration,
+            }))
+            .ToList();
+
         var bio = s.BiologyOrders
             .OrderByDescending(b => b.OrderedAtUtc)
             .Select(b => new HospitalBiologyOrderDto
@@ -430,14 +634,33 @@ public sealed class HospitalisationService
             };
         }
 
-        var admissionNumber = await db.PatientAdmissions.AsNoTracking()
+        var admissionMeta = await db.PatientAdmissions.AsNoTracking()
             .Where(a => a.Id == s.PatientAdmissionId)
-            .Select(a => a.AdmissionNumber)
-            .FirstOrDefaultAsync(ct) ?? string.Empty;
+            .Select(a => new { a.AdmissionNumber, a.Commentaire })
+            .FirstOrDefaultAsync(ct);
+        var admissionNumber = admissionMeta?.AdmissionNumber ?? string.Empty;
+        var prestationReleveValidated = admissionMeta?.Commentaire?.Contains("[PRESTA_RELEVE_VALIDATED]", StringComparison.Ordinal) == true;
+
+        var ambulanceMissions = await db.VehicleMissions.AsNoTracking()
+            .Include(m => m.Vehicle)
+            .Where(m => m.HospitalStayId == stayId)
+            .OrderByDescending(m => m.DepartureDate)
+            .Select(m => new HospitalAmbulanceMissionDto(
+                m.Id,
+                m.Vehicle!.Matricule,
+                m.DriverName,
+                m.Destination,
+                m.DepartureDate,
+                m.ReturnDate,
+                m.ReturnKm != null ? Math.Max(0, m.ReturnKm.Value - m.DepartureKm) : (int?)null,
+                m.Priority,
+                m.Status))
+            .ToListAsync(ct);
 
         return new HospitalStayDossierDto
         {
             StayId = s.Id,
+            PatientId = s.PatientId,
             Status = s.Status,
             RoomCode = s.RoomCode,
             BedCode = s.BedCode,
@@ -467,14 +690,53 @@ public sealed class HospitalisationService
             TreatingDoctorName = s.TreatingDoctor?.User is null
                 ? null
                 : $"Dr. {s.TreatingDoctor.User.FirstName} {s.TreatingDoctor.User.LastName}".Trim(),
+            Phone = s.Patient.Phone,
             Movements = movements,
             Observations = obs,
             Prescriptions = rx,
+            PrescriptionLines = rxLines,
             BiologyOrders = bio,
             Transfusions = txf,
             Crh = crhDto,
             UiPermissions = perms,
+            PrestationReleveValidated = prestationReleveValidated,
+            AmbulanceMissions = ambulanceMissions,
         };
+    }
+
+    public async Task<(bool Ok, string? Error)> UpdateStaySummaryAsync(
+        int stayId,
+        string hospitalizationType,
+        string motif,
+        ClaimsPrincipal user,
+        CancellationToken ct = default)
+    {
+        var perms = ResolvePermissions(user.FindFirstValue(ClaimTypes.Role));
+        if (!perms.CanWriteClinical && !perms.CanAddObservation)
+        {
+            return (false, "Accès refusé.");
+        }
+
+        var (userId, etabId, _) = await ResolveHospitalisationScopeAsync(user, ct);
+        if (userId is null || etabId is null)
+        {
+            return (false, "Accès refusé.");
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var stay = await db.HospitalStays.FirstOrDefaultAsync(
+            s => s.Id == stayId && s.EtablissementId == etabId.Value && s.Status == "Active",
+            ct);
+        if (stay is null)
+        {
+            return (false, "Séjour introuvable ou clôturé.");
+        }
+
+        stay.HospitalizationType = string.IsNullOrWhiteSpace(hospitalizationType) ? stay.HospitalizationType : hospitalizationType.Trim();
+        stay.Motif = string.IsNullOrWhiteSpace(motif) ? stay.Motif : motif.Trim();
+        stay.UpdatedAtUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return (true, null);
     }
 
     public async Task<(bool Ok, string? Error)> AddObservationAsync(
@@ -645,6 +907,276 @@ public sealed class HospitalisationService
         return (true, null);
     }
 
+    public async Task<(bool Ok, string? Error)> ProvisionalTransferStayAsync(
+        ProvisionalTransferStayCommand cmd,
+        ClaimsPrincipal user,
+        CancellationToken ct = default)
+    {
+        var perms = ResolvePermissions(user.FindFirstValue(ClaimTypes.Role));
+        if (!perms.CanTransferOrDischarge)
+        {
+            return (false, "Accès refusé.");
+        }
+
+        if (string.IsNullOrWhiteSpace(cmd.Motif))
+        {
+            return (false, "Motif de transfert obligatoire.");
+        }
+
+        var (userId, etabId, _) = await ResolveHospitalisationScopeAsync(user, ct);
+        if (userId is null || etabId is null)
+        {
+            return (false, "Accès refusé.");
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var stay = await db.HospitalStays.FirstOrDefaultAsync(
+            s => s.Id == cmd.StayId && s.EtablissementId == etabId.Value && s.Status == "Active",
+            ct);
+        if (stay is null)
+        {
+            return (false, "Séjour introuvable.");
+        }
+
+        var unitOk = await db.HospitalUnits.AnyAsync(
+            u => u.Id == cmd.ToHospitalUnitId && u.ServiceHospitalId == cmd.ToServiceHospitalId,
+            ct);
+        if (!unitOk)
+        {
+            return (false, "Unité incohérente.");
+        }
+
+        var now = cmd.RequestedAtUtc == default ? DateTime.UtcNow : cmd.RequestedAtUtc;
+        var notes = HospitalProvisionalTransferNotes.FormatStart(
+            stay.HospitalUnitId,
+            cmd.ToHospitalUnitId,
+            cmd.Motif.Trim(),
+            cmd.ClinicalSummary);
+
+        db.HospitalStayMovements.Add(new HospitalStayMovement
+        {
+            HospitalStayId = stay.Id,
+            MovementType = "ProvisionalTransfer",
+            FromRoomCode = stay.RoomCode,
+            FromBedCode = stay.BedCode,
+            ToRoomCode = "TP",
+            ToBedCode = "1",
+            FromServiceHospitalId = stay.ServiceHospitalId,
+            ToServiceHospitalId = cmd.ToServiceHospitalId,
+            OccurredAtUtc = now,
+            PerformedByUserId = userId.Value,
+            Notes = notes,
+        });
+
+        stay.ServiceHospitalId = cmd.ToServiceHospitalId;
+        stay.HospitalUnitId = cmd.ToHospitalUnitId;
+        stay.RoomCode = "TP";
+        stay.BedCode = "1";
+        stay.Motif = cmd.Motif.Trim();
+        stay.UpdatedAtUtc = now;
+
+        await db.SaveChangesAsync(ct);
+        return (true, null);
+    }
+
+    public async Task<(bool Ok, string? Error)> EndProvisionalTransferAsync(
+        EndProvisionalTransferCommand cmd,
+        ClaimsPrincipal user,
+        CancellationToken ct = default)
+    {
+        var perms = ResolvePermissions(user.FindFirstValue(ClaimTypes.Role));
+        if (!perms.CanTransferOrDischarge)
+        {
+            return (false, "Accès refusé.");
+        }
+
+        if (string.IsNullOrWhiteSpace(cmd.Motif))
+        {
+            return (false, "Motif obligatoire.");
+        }
+
+        var (userId, etabId, _) = await ResolveHospitalisationScopeAsync(user, ct);
+        if (userId is null || etabId is null)
+        {
+            return (false, "Accès refusé.");
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var stay = await db.HospitalStays
+            .Include(s => s.Movements)
+            .FirstOrDefaultAsync(
+                s => s.Id == cmd.StayId && s.EtablissementId == etabId.Value && s.Status == "Active",
+                ct);
+        if (stay is null)
+        {
+            return (false, "Séjour introuvable.");
+        }
+
+        var lastProv = stay.Movements
+            .Where(m => m.MovementType == "ProvisionalTransfer")
+            .OrderByDescending(m => m.OccurredAtUtc)
+            .FirstOrDefault();
+        if (lastProv is null)
+        {
+            return (false, "Aucun transfert provisoire en cours.");
+        }
+
+        var hasEnd = stay.Movements.Any(m =>
+            m.MovementType == "ProvisionalTransferEnd" && m.OccurredAtUtc >= lastProv.OccurredAtUtc);
+        if (hasEnd)
+        {
+            return (false, "Le transfert provisoire est déjà clos.");
+        }
+
+        var parsed = HospitalProvisionalTransferNotes.TryParseStart(lastProv.Notes);
+        var fromUnitId = parsed?.FromUnitId ?? stay.HospitalUnitId;
+        var fromServiceId = lastProv.FromServiceHospitalId ?? stay.ServiceHospitalId;
+        var toRoom = lastProv.FromRoomCode ?? stay.RoomCode;
+        var toBed = lastProv.FromBedCode ?? stay.BedCode;
+
+        var now = cmd.RequestedAtUtc == default ? DateTime.UtcNow : cmd.RequestedAtUtc;
+        db.HospitalStayMovements.Add(new HospitalStayMovement
+        {
+            HospitalStayId = stay.Id,
+            MovementType = "ProvisionalTransferEnd",
+            FromRoomCode = stay.RoomCode,
+            FromBedCode = stay.BedCode,
+            ToRoomCode = toRoom,
+            ToBedCode = toBed,
+            FromServiceHospitalId = stay.ServiceHospitalId,
+            ToServiceHospitalId = fromServiceId,
+            OccurredAtUtc = now,
+            PerformedByUserId = userId.Value,
+            Notes = HospitalProvisionalTransferNotes.FormatEnd(cmd.Motif.Trim(), cmd.ClinicalSummary),
+        });
+
+        stay.ServiceHospitalId = fromServiceId;
+        stay.HospitalUnitId = fromUnitId;
+        stay.RoomCode = toRoom;
+        stay.BedCode = toBed;
+        stay.Motif = cmd.Motif.Trim();
+        stay.UpdatedAtUtc = now;
+
+        if (cmd.PatientDeceased)
+        {
+            stay.Status = "Discharged";
+            stay.ActualDischargeDateUtc = now;
+        }
+
+        await db.SaveChangesAsync(ct);
+        return (true, null);
+    }
+
+    public async Task<(bool Ok, string? Error)> ValidatePrestationReleveAsync(
+        int patientAdmissionId,
+        ClaimsPrincipal user,
+        CancellationToken ct = default)
+    {
+        var (_, etabId, _) = await ResolveHospitalisationScopeAsync(user, ct);
+        if (etabId is null)
+        {
+            return (false, "Accès refusé.");
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var admission = await db.PatientAdmissions.FirstOrDefaultAsync(
+            a => a.Id == patientAdmissionId && a.EtablissementId == etabId.Value,
+            ct);
+        if (admission is null)
+        {
+            return (false, "Admission introuvable.");
+        }
+
+        const string marker = "[PRESTA_RELEVE_VALIDATED]";
+        if (admission.Commentaire?.Contains(marker, StringComparison.Ordinal) != true)
+        {
+            admission.Commentaire = string.IsNullOrWhiteSpace(admission.Commentaire)
+                ? marker
+                : $"{admission.Commentaire.Trim()} {marker}";
+        }
+
+        await db.SaveChangesAsync(ct);
+        return (true, null);
+    }
+
+    public async Task<(bool Ok, string? Error)> ConfirmPatientExitAsync(
+        ConfirmPatientExitCommand cmd,
+        ClaimsPrincipal user,
+        CancellationToken ct = default)
+    {
+        var perms = ResolvePermissions(user.FindFirstValue(ClaimTypes.Role));
+        if (!perms.CanTransferOrDischarge)
+        {
+            return (false, "Accès refusé.");
+        }
+
+        var (userId, etabId, _) = await ResolveHospitalisationScopeAsync(user, ct);
+        if (userId is null || etabId is null)
+        {
+            return (false, "Accès refusé.");
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var stay = await db.HospitalStays
+            .Include(s => s.PatientAdmission)
+            .FirstOrDefaultAsync(s => s.Id == cmd.StayId && s.EtablissementId == etabId.Value, ct);
+        if (stay is null)
+        {
+            return (false, "Séjour introuvable.");
+        }
+
+        if (stay.Status != "Discharged")
+        {
+            return (false, "La sortie médicale doit être enregistrée avant la sortie administrative.");
+        }
+
+        var admission = stay.PatientAdmission;
+        if (admission is null)
+        {
+            return (false, "Admission introuvable.");
+        }
+
+        if (admission.Commentaire?.Contains("[PRESTA_RELEVE_VALIDATED]", StringComparison.Ordinal) != true)
+        {
+            return (false, "Validez d'abord le relevé de prestation.");
+        }
+
+        if (admission.AdmissionStatus == AdmissionWorkflowStatuses.Cloturee)
+        {
+            return (false, "L'admission est déjà clôturée.");
+        }
+
+        if (admission.AdmissionStatus == AdmissionWorkflowStatuses.Annulee)
+        {
+            return (false, "Admission annulée.");
+        }
+
+        var when = cmd.DischargeDateUtc == default ? DateTime.UtcNow : cmd.DischargeDateUtc;
+        admission.AdmissionStatus = AdmissionWorkflowStatuses.Cloturee;
+        if (!string.IsNullOrWhiteSpace(cmd.Observations))
+        {
+            admission.Commentaire = $"{admission.Commentaire?.Trim()} [SORTIE:{cmd.DischargeType.Trim()}] {cmd.Observations.Trim()}".Trim();
+        }
+        else
+        {
+            admission.Commentaire = $"{admission.Commentaire?.Trim()} [SORTIE:{cmd.DischargeType.Trim()}]".Trim();
+        }
+
+        db.HospitalStayMovements.Add(new HospitalStayMovement
+        {
+            HospitalStayId = stay.Id,
+            MovementType = "AdministrativeDischarge",
+            FromRoomCode = stay.RoomCode,
+            FromBedCode = stay.BedCode,
+            OccurredAtUtc = when,
+            PerformedByUserId = userId.Value,
+            Notes = cmd.DischargeType.Trim(),
+        });
+
+        await db.SaveChangesAsync(ct);
+        return (true, null);
+    }
+
     public async Task<(bool Ok, string? Error)> DischargeStayAsync(int stayId, ClaimsPrincipal user, CancellationToken ct = default)
     {
         var perms = ResolvePermissions(user.FindFirstValue(ClaimTypes.Role));
@@ -696,7 +1228,10 @@ public sealed class HospitalisationService
         CancellationToken ct = default)
     {
         var perms = ResolvePermissions(user.FindFirstValue(ClaimTypes.Role));
-        if (!perms.CanWriteClinical)
+        var secCheck = string.IsNullOrWhiteSpace(section) ? "Medication" : section.Trim();
+        var isCareLike = string.Equals(secCheck, "Care", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(secCheck, "Surveillance", StringComparison.OrdinalIgnoreCase);
+        if (!perms.CanWriteClinical && !(perms.CanPrescribeCare && isCareLike))
         {
             return (false, "Accès refusé.");
         }
@@ -709,7 +1244,7 @@ public sealed class HospitalisationService
 
         if (lines.Count == 0 || lines.All(l => string.IsNullOrWhiteSpace(l.Drug)))
         {
-            return (false, "Au moins une ligne médicamenteuse.");
+            return (false, "Au moins une ligne est requise.");
         }
 
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
@@ -1006,7 +1541,9 @@ public sealed class HospitalisationService
     private static async Task<int?> ResolveWriterDoctorIdAsync(int stayId, ClaimsPrincipal user, ApplicationDbContext db, CancellationToken ct)
     {
         var role = user.FindFirstValue(ClaimTypes.Role);
-        if (Rbac.IsIn(role, Rbac.Admins))
+        if (Rbac.IsIn(role, Rbac.Admins)
+            || string.Equals(role, Rbac.Infirmier, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(role, Rbac.InfirmierChef, StringComparison.OrdinalIgnoreCase))
         {
             return await db.HospitalStays.AsNoTracking()
                 .Where(s => s.Id == stayId)
@@ -1028,19 +1565,44 @@ public sealed class HospitalisationService
 
     private static string NormalizeObservationCategory(string category, HospitalStayUiPermissions perms)
     {
-        var c = (category ?? "Nursing").Trim();
+        var c = (category ?? "Consignes").Trim();
+        if (string.Equals(c, "Observation", StringComparison.OrdinalIgnoreCase))
+        {
+            return perms.CanWriteClinical ? "Observation" : "Consignes";
+        }
+
+        if (string.Equals(c, "Consignes", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Consignes";
+        }
+
+        if (string.Equals(c, "Pancarte", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Pancarte";
+        }
+
+        if (string.Equals(c, "Transmission", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Transmission";
+        }
+
+        if (string.Equals(c, "Acte", StringComparison.OrdinalIgnoreCase))
+        {
+            return perms.CanWriteClinical ? "Acte" : "Consignes";
+        }
+
         if (!perms.CanWriteClinical && string.Equals(c, "Medical", StringComparison.OrdinalIgnoreCase))
         {
-            return "Nursing";
+            return "Consignes";
         }
 
         if (string.Equals(c, "Medical", StringComparison.OrdinalIgnoreCase)
             || string.Equals(c, "Administrative", StringComparison.OrdinalIgnoreCase))
         {
-            return c.Length == 0 ? "Nursing" : char.ToUpperInvariant(c[0]) + c[1..].ToLowerInvariant();
+            return c.Length == 0 ? "Consignes" : char.ToUpperInvariant(c[0]) + c[1..].ToLowerInvariant();
         }
 
-        return "Nursing";
+        return "Consignes";
     }
 
     private static bool IsMedecinRole(string? roleName) =>

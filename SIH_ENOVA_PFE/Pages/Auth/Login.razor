@@ -9,6 +9,7 @@
 @using Microsoft.AspNetCore.Components
 @using Microsoft.JSInterop
 @using SIH_ENOVA_PFE.Services.Auth
+@using SIH_ENOVA_PFE.Components.Branding
 
 @inject AuthService AuthService
 @inject NavigationManager Nav
@@ -16,7 +17,7 @@
 
 @implements IAsyncDisposable
 
-<PageTitle>Connexion — VitaCore Health Systems</PageTitle>
+<PageTitle>Connexion — @AppBranding.AppName</PageTitle>
 
 <div class="login-root">
     <div class="login-split">
@@ -25,40 +26,16 @@
             <div class="hero-blob hero-blob--2" aria-hidden="true"></div>
             <div class="login-hero-inner">
                 <div class="hero-logo" aria-hidden="true">
-                    <svg class="vc-logo-svg" viewBox="0 0 88 88" fill="none" xmlns="http://www.w3.org/2000/svg" role="img">
-                        <title>VitaCore Health Systems</title>
-                        <defs>
-                            <linearGradient id="vc-grad-hero" x1="12" y1="4" x2="76" y2="84" gradientUnits="userSpaceOnUse">
-                                <stop stop-color="#2563EB" />
-                                <stop offset="0.5" stop-color="#3B82F6" />
-                                <stop offset="1" stop-color="#14B8A6" />
-                            </linearGradient>
-                            <linearGradient id="vc-shine-hero" x1="44" y1="8" x2="44" y2="52" gradientUnits="userSpaceOnUse">
-                                <stop stop-color="#FFFFFF" stop-opacity="0.4" />
-                                <stop offset="1" stop-color="#FFFFFF" stop-opacity="0" />
-                            </linearGradient>
-                        </defs>
-                        <path d="M44 4 L76 17.2 V46.5 C76 61.2 62.8 74.5 44 84 C25.2 74.5 12 61.2 12 46.5 V17.2 L44 4Z"
-                              fill="url(#vc-grad-hero)" />
-                        <path d="M44 11 L70 22.2 V45.6 C70 57.4 59.8 68.2 44 76.4 C28.2 68.2 18 57.4 18 45.6 V22.2 L44 11Z"
-                              fill="url(#vc-shine-hero)" />
-                        <path d="M39 30 H49 V39 H58 V49 H49 V58 H39 V49 H30 V39 H39 V30Z" fill="#ffffff" fill-opacity="0.97" />
-                        <path d="M12 32 H20 M68 32 H76 M44 4 V14" stroke="#ffffff" stroke-opacity="0.5" stroke-width="1.8" stroke-linecap="round" />
-                        <circle cx="24" cy="32" r="2.5" fill="#ffffff" fill-opacity="0.9" />
-                        <circle cx="64" cy="32" r="2.5" fill="#ffffff" fill-opacity="0.9" />
-                        <path d="M18 58 L28 54 L38 58 L48 52 L58 56 L70 50" stroke="#0F172A" stroke-opacity="0.2" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round" />
-                        <circle cx="30" cy="56" r="2" fill="#14B8A6" />
-                        <circle cx="52" cy="54" r="2" fill="#2563EB" />
-                    </svg>
+                    <AppLogo Size="AppLogoSize.Hero" Format="AppLogoFormat.Login" />
                 </div>
-                <h1 id="hero-brand-title" class="hero-title">VitaCore Health Systems</h1>
-                <p class="hero-tagline">Enterprise Hospital Intelligence Platform</p>
+                <h1 id="hero-brand-title" class="visually-hidden">@AppBranding.AppName</h1>
+                <p class="hero-tagline">@AppBranding.TaglineFr</p>
                 <div class="hero-divider" aria-hidden="true"></div>
                 <ul class="hero-bullets">
-                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Secure Access Control</span></li>
-                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Smart Patient Workflow</span></li>
-                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Real-Time Clinical Operations</span></li>
-                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Trusted by Modern Hospitals</span></li>
+                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Accès sécurisé multi-établissements</span></li>
+                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Parcours patient intégré</span></li>
+                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Hospitalisation &amp; facturation</span></li>
+                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Conçu pour les établissements marocains</span></li>
                 </ul>
             </div>
         </section>
@@ -67,30 +44,7 @@
             <div class="login-card">
                 <div class="login-header">
                     <div class="login-header-mark" aria-hidden="true">
-                        <svg class="vc-logo-svg" viewBox="0 0 88 88" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <defs>
-                                <linearGradient id="vc-grad-card" x1="12" y1="4" x2="76" y2="84" gradientUnits="userSpaceOnUse">
-                                    <stop stop-color="#2563EB" />
-                                    <stop offset="0.5" stop-color="#3B82F6" />
-                                    <stop offset="1" stop-color="#14B8A6" />
-                                </linearGradient>
-                                <linearGradient id="vc-shine-card" x1="44" y1="8" x2="44" y2="52" gradientUnits="userSpaceOnUse">
-                                    <stop stop-color="#FFFFFF" stop-opacity="0.4" />
-                                    <stop offset="1" stop-color="#FFFFFF" stop-opacity="0" />
-                                </linearGradient>
-                            </defs>
-                            <path d="M44 4 L76 17.2 V46.5 C76 61.2 62.8 74.5 44 84 C25.2 74.5 12 61.2 12 46.5 V17.2 L44 4Z"
-                                  fill="url(#vc-grad-card)" />
-                            <path d="M44 11 L70 22.2 V45.6 C70 57.4 59.8 68.2 44 76.4 C28.2 68.2 18 57.4 18 45.6 V22.2 L44 11Z"
-                                  fill="url(#vc-shine-card)" />
-                            <path d="M39 30 H49 V39 H58 V49 H49 V58 H39 V49 H30 V39 H39 V30Z" fill="#ffffff" fill-opacity="0.97" />
-                            <path d="M12 32 H20 M68 32 H76 M44 4 V14" stroke="#ffffff" stroke-opacity="0.5" stroke-width="1.8" stroke-linecap="round" />
-                            <circle cx="24" cy="32" r="2.5" fill="#ffffff" fill-opacity="0.9" />
-                            <circle cx="64" cy="32" r="2.5" fill="#ffffff" fill-opacity="0.9" />
-                            <path d="M18 58 L28 54 L38 58 L48 52 L58 56 L70 50" stroke="#0F172A" stroke-opacity="0.2" stroke-width="1.4" fill="none" stroke-linecap="round" />
-                            <circle cx="30" cy="56" r="2" fill="#14B8A6" />
-                            <circle cx="52" cy="54" r="2" fill="#2563EB" />
-                        </svg>
+                        <AppLogo Size="AppLogoSize.Icon" Format="AppLogoFormat.Icon" />
                     </div>
                     <div class="login-brand">Connexion Sécurisée</div>
                     <div class="login-subtitle">Accédez à votre espace professionnel</div>
@@ -234,7 +188,7 @@
         </EditForm>
 
                 <div class="login-footer">
-                    <div class="copyright">2026 © VitaCore Health Systems</div>
+                    <div class="copyright">2026 © Esanté Maroc</div>
                 </div>
             </div>
         </section>

@@ -1,0 +1,134 @@
+@page "/mod/park-auto/maintenance"
+@attribute [Authorize(Roles = Rbac.ParkAutoModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Services.ParkAuto
+
+@inject MaintenanceService MaintenanceSvc
+@inject VehicleService VehicleSvc
+@inject AuthenticationStateProvider AuthState
+@inject IJSRuntime JS
+
+<PageTitle>Maintenance — Parc Automobile</PageTitle>
+
+<section class="pa-page">
+    <header class="pa-banner">
+        <div><p class="pa-banner__kicker">Parc Automobile</p><h1 class="pa-banner__title">Suivi maintenance</h1></div>
+        <button type="button" class="btn btn-primary" @onclick="OpenCreate">+ Ajouter entretien</button>
+    </header>
+
+    <div class="pa-filters pa-card">
+        <div><label class="form-label small">Recherche</label><input class="form-control form-control-sm" @bind="_search" @bind:event="oninput" @bind:after="ReloadAsync" /></div>
+        <div><label class="form-label small">Statut</label><select class="form-select form-select-sm" @bind="_statusFilter" @bind:after="ReloadAsync"><option>Tous</option>@foreach (var s in VehicleMaintenanceStatuses.All) { <option>@s</option> }</select></div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_error)) { <div class="alert alert-danger">@_error</div> }
+
+    <div class="pa-card pa-table-wrap">
+        <table class="table pa-table table-hover mb-0">
+            <thead><tr><th>Véhicule</th><th>Type</th><th>Date</th><th>Coût</th><th>Prestataire</th><th>Prochaine</th><th>Statut</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var r in _rows)
+                {
+                    <tr>
+                        <td>@r.VehicleMatricule</td>
+                        <td>@r.MaintenanceType</td>
+                        <td>@r.MaintenanceDate.ToString("dd/MM/yyyy")</td>
+                        <td>@r.Cost.ToString("N2") MAD</td>
+                        <td>@(r.ProviderName ?? "—")</td>
+                        <td>@(r.NextMaintenanceDate?.ToString("dd/MM/yyyy") ?? "—")</td>
+                        <td><span class="pa-badge @(r.Status == VehicleMaintenanceStatuses.Planifiee ? "pa-badge--maint" : "pa-badge--done")">@r.Status</span></td>
+                        <td class="text-end"><button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => DeleteAsync(r.Id)">Suppr.</button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@if (_modalOpen)
+{
+    <div class="app-modal-overlay" role="dialog" aria-modal="true">
+        <button type="button" class="app-modal-backdrop" @onclick="CloseModal"></button>
+        <div class="app-modal-root" @onclick:stopPropagation="true">
+            <header class="app-modal-header"><h2 class="h5 mb-0">Nouvel entretien</h2></header>
+            <div class="app-modal-body">
+                <EditForm Model="_form" OnValidSubmit="SaveAsync" id="pa-maint-form">
+                    <div class="row g-2">
+                        <div class="col-md-6"><label class="form-label">Véhicule</label><InputSelect class="form-select" TValue="int" @bind-Value="_form.VehicleId">@foreach (var v in _vehicleOptions) { <option value="@v.Id">@v.Label</option> }</InputSelect></div>
+                        <div class="col-md-6"><label class="form-label">Type</label><InputText class="form-control" @bind-Value="_form.MaintenanceType" /></div>
+                        <div class="col-12"><label class="form-label">Description</label><InputTextArea class="form-control" rows="2" @bind-Value="_form.Description" /></div>
+                        <div class="col-md-4"><label class="form-label">Coût (MAD)</label><InputNumber class="form-control" @bind-Value="_form.Cost" /></div>
+                        <div class="col-md-4"><label class="form-label">Date</label><InputDate class="form-control" @bind-Value="_maintDate" /></div>
+                        <div class="col-md-4"><label class="form-label">Statut</label><InputSelect class="form-select" @bind-Value="_form.Status">@foreach (var s in VehicleMaintenanceStatuses.All) { <option value="@s">@s</option> }</InputSelect></div>
+                        <div class="col-md-6"><label class="form-label">Prestataire</label><InputText class="form-control" @bind-Value="_form.ProviderName" /></div>
+                        <div class="col-md-6"><label class="form-label">Prochain entretien</label><InputDate class="form-control" @bind-Value="_nextDate" /></div>
+                    </div>
+                </EditForm>
+            </div>
+            <footer class="app-modal-footer">
+                <button type="button" class="btn btn-outline-secondary" @onclick="CloseModal">Annuler</button>
+                <button type="submit" form="pa-maint-form" class="btn btn-primary">Enregistrer</button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    private List<VehicleMaintenanceListDto> _rows = new();
+    private List<(int Id, string Label)> _vehicleOptions = new();
+    private readonly VehicleMaintenanceFormModel _form = new();
+    private bool _modalOpen;
+    private string _search = "";
+    private string _statusFilter = "Tous";
+    private string? _error;
+    private DateTime? _maintDate = DateTime.Today;
+    private DateTime? _nextDate;
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _rows = (await MaintenanceSvc.ListAsync(state.User, _search, _statusFilter)).ToList();
+        _vehicleOptions = (await VehicleSvc.GetVehicleOptionsAsync(state.User)).ToList();
+    }
+
+    private void OpenCreate()
+    {
+        _form.Id = 0;
+        _form.VehicleId = _vehicleOptions.FirstOrDefault().Id;
+        _form.MaintenanceType = "";
+        _form.Description = "";
+        _form.Cost = 0;
+        _form.Status = VehicleMaintenanceStatuses.Planifiee;
+        _maintDate = DateTime.Today;
+        _nextDate = null;
+        _modalOpen = true;
+    }
+
+    private void CloseModal() => _modalOpen = false;
+
+    private async Task SaveAsync()
+    {
+        _form.MaintenanceDate = _maintDate is null ? DateOnly.FromDateTime(DateTime.Today) : DateOnly.FromDateTime(_maintDate.Value);
+        _form.NextMaintenanceDate = _nextDate is null ? null : DateOnly.FromDateTime(_nextDate.Value);
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var (ok, err, _) = await MaintenanceSvc.SaveAsync(_form, state.User);
+        _error = ok ? null : err;
+        if (ok) { _modalOpen = false; await ReloadAsync(); }
+    }
+
+    private async Task DeleteAsync(int id)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", "Supprimer cet enregistrement ?")) return;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var (ok, err) = await MaintenanceSvc.DeleteAsync(id, state.User);
+        _error = ok ? null : err;
+        await ReloadAsync();
+    }
+}

@@ -1,0 +1,93 @@
+@page "/mod/hospitalisations/prestations"
+@attribute [Authorize(Roles = Rbac.HospitalizationModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authorization
+
+@inject HospitalisationService Hospitalisation
+
+<PageTitle>Relevé des prestations — Hospitalisation</PageTitle>
+
+<section class="hos-page">
+    <header class="hos-banner">
+        <div>
+            <p class="hos-banner__kicker">Hospitalisation</p>
+            <h1 class="hos-banner__title">Relevé des prestations</h1>
+            <p class="hos-banner__sub mb-0">Synthèse des séjours pour validation avant facturation.</p>
+        </div>
+        <a class="btn btn-light" href="/mod/hospitalisations">← Recherche patients</a>
+    </header>
+
+    @if (_loading)
+    {
+        <p class="text-muted">Chargement…</p>
+    }
+    else
+    {
+        <div class="hos-panel">
+            <table class="hos-table">
+                <thead>
+                    <tr>
+                        <th>Patient</th>
+                        <th>Admission</th>
+                        <th>Service</th>
+                        <th>Durée</th>
+                        <th>Statut</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in _rows)
+                    {
+                        <tr>
+                            <td><strong>@r.PatientName</strong></td>
+                            <td><code>@r.AdmissionNumber</code></td>
+                            <td>@r.ServiceName</td>
+                            <td>@r.LengthOfStayDays j</td>
+                            <td><span class="hos-badge hos-badge--@StatusCss(r.Status)">@StatusLabel(r.Status)</span></td>
+                            <td class="text-end">
+                                <a class="btn btn-sm btn-outline-primary" href="@($"/mod/hospitalisations/{r.StayId}/prestations")">Prestations</a>
+                                <a class="btn btn-sm btn-outline-secondary" href="@($"/mod/hospitalisations/{r.StayId}?tab=actes")">Actes</a>
+                                <a class="btn btn-sm btn-outline-secondary" href="@($"/mod/hospitalisations/{r.StayId}?tab=crh")">CRH</a>
+                            </td>
+                        </tr>
+                    }
+                    @if (_rows.Count == 0)
+                    {
+                        <tr><td colspan="6" class="text-muted">Aucun séjour.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+    private bool _loading = true;
+    private List<HospitalStayListItemDto> _rows = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthState is null) return;
+        var auth = await AuthState;
+        _rows = (await Hospitalisation.ListStaysAsync(auth.User, "Tous", null, "Tous", "Tous")).ToList();
+        _loading = false;
+    }
+
+    private static string StatusCss(string s) => s.ToLowerInvariant() switch
+    {
+        "active" => "ok",
+        "discharged" => "muted",
+        _ => "warn",
+    };
+
+    private static string StatusLabel(string s) => s switch
+    {
+        "Active" => "En cours",
+        "Discharged" => "Sorti",
+        _ => s,
+    };
+}

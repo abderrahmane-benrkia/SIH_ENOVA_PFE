@@ -4,52 +4,15 @@
 @rendermode InteractiveServer
 
 @using SIH_ENOVA_PFE.Security
+@inject NavigationManager Nav
 
-<PageTitle>Facturation — Patients</PageTitle>
+<PageTitle>Patients — Esanté Maroc</PageTitle>
 
-<div class="fact-mod">
-    <p class="fact-mod__crumb">
-        <a href="/menu">Accueil</a>
-        <span class="fact-mod__crumb-sep">/</span>
-        <a href="/mod/facturation">Facturation</a>
-        <span class="fact-mod__crumb-sep">/</span>
-        <span>Patients</span>
-    </p>
+<p class="menu-page__loading" role="status">Redirection vers la liste des patients…</p>
 
-    <div class="fact-mod-layout">
-        <FacturationModuleNav />
-
-        <div class="fact-mod-main">
-            <header class="fact-mod__hero">
-                <p class="fact-mod__kicker">Gestion des patients</p>
-                <h1 class="fact-mod__title">Patients — facturation</h1>
-                <p class="fact-mod__lead">
-                    Recherche et gestion des identités patients pour le parcours de facturation.
-                </p>
-            </header>
-
-            <div class="fact-mod-panel">
-                <div class="fact-mod-menu-grid">
-                    <a class="fact-mod-menu-card" href="/patients">
-                        <h2 class="fact-mod-menu-card__title">Liste des patients</h2>
-                        <p class="fact-mod-menu-card__desc">
-                            Recherche multi-critères, création de fiche et accès au dossier patient.
-                        </p>
-                    </a>
-                    <div class="fact-mod-menu-card fact-mod-menu-card--soon">
-                        <h2 class="fact-mod-menu-card__title">Liste des patients annulés</h2>
-                        <p class="fact-mod-menu-card__desc">Historique des fiches annulées.</p>
-                    </div>
-                    <div class="fact-mod-menu-card fact-mod-menu-card--soon">
-                        <h2 class="fact-mod-menu-card__title">Recherche des identités à fusionner</h2>
-                        <p class="fact-mod-menu-card__desc">Dédoublonnage des identités patients.</p>
-                    </div>
-                </div>
-            </div>
-
-            <p class="fact-mod__hint mt-3 mb-0">
-                Étape 1 : cliquez sur « Liste des patients » pour ouvrir la recherche, puis le dossier et l’onglet Admissions si besoin.
-            </p>
-        </div>
-    </div>
-</div>
+@code {
+    protected override void OnInitialized()
+    {
+        Nav.NavigateTo("/patients", replace: true);
+    }
+}

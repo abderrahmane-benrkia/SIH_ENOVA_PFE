@@ -1,0 +1,366 @@
+@inject HospitalisationService Hospitalisation
+
+<div class="hos-pancarte-enova">
+    <p class="hos-pancarte-enova__lead">
+        La pancarte est un tableau de bord du patient : paramètres de surveillance, médicaments, soins et bilans par créneaux horaires.
+    </p>
+
+    <div class="hos-pancarte-grid-wrap">
+        <table class="hos-pancarte-grid">
+            <thead>
+                <tr>
+                    <th class="hos-pancarte-grid__cat"></th>
+                    @foreach (var hour in Hours)
+                    {
+                        <th>@($"{hour}h")</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Rows)
+                {
+                    <tr>
+                        <th class="hos-pancarte-grid__row-label">@row.Label</th>
+                        @foreach (var hour in Hours)
+                        {
+                            var cell = GetVitalCell(row.Key, hour);
+                            var action = GetActionState(row.Key, hour);
+                            <td>
+                                @if (row.Kind == PancarteRowKind.Vital)
+                                {
+                                    <button type="button"
+                                            class="hos-pancarte-cell @(cell.HasValue ? "hos-pancarte-cell--filled" : null)"
+                                            @onclick="() => OpenVitalEditor(row, hour)">
+                                        @(cell.Display ?? "·")
+                                    </button>
+                                }
+                                else if (row.HasScheduleAt(hour))
+                                {
+                                    <button type="button"
+                                            class="hos-pancarte-cell hos-pancarte-cell--icon @ActionCss(action)"
+                                            title="@row.Label"
+                                            @onclick="() => OpenActionEditor(row, hour)">
+                                        @row.Icon
+                                    </button>
+                                }
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (_editorOpen)
+{
+    <div class="app-modal-overlay" tabindex="-1" role="dialog" aria-modal="true">
+        <button type="button" class="app-modal-backdrop" @onclick="CloseEditor"></button>
+        <div class="app-modal-root hos-pancarte-editor" @onclick:stopPropagation="true">
+            <header class="app-modal-header py-2">
+                <h3 class="h6 mb-0">@_editorParam</h3>
+            </header>
+            <div class="app-modal-body">
+                <label class="form-label small">Heure</label>
+                <input type="time" class="form-control form-control-sm mb-2" value="@_editorTime" @onchange="OnEditorTimeChange" />
+                <label class="form-label small">@_editorUnit</label>
+                <input type="text" class="form-control form-control-sm" @bind="_editorValue" />
+            </div>
+            <footer class="app-modal-footer d-flex gap-2 justify-content-end">
+                <button type="button" class="btn btn-primary btn-sm" @onclick="ValidateVital">VALIDER</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="CloseEditor">FERMER</button>
+            </footer>
+        </div>
+    </div>
+}
+
+@if (_actionOpen)
+{
+    <div class="app-modal-overlay" tabindex="-1" role="dialog" aria-modal="true">
+        <button type="button" class="app-modal-backdrop" @onclick="CloseAction"></button>
+        <div class="app-modal-root hos-pancarte-action-modal" @onclick:stopPropagation="true">
+            <header class="app-modal-header py-2">
+                <h3 class="h6 mb-0">@_actionTitle</h3>
+            </header>
+            <div class="app-modal-body">
+                <p class="small text-muted mb-2">@_actionPlanned</p>
+                <label class="form-label small">Réalisée le :</label>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <input type="date" class="form-control form-control-sm" value="@_actionDate" @onchange="OnActionDateChange" />
+                    </div>
+                    <div class="col-3">
+                        <input type="number" min="0" max="23" class="form-control form-control-sm" value="@_actionHourPart" @onchange="OnActionHourChange" />
+                    </div>
+                    <div class="col-3">
+                        <input type="number" min="0" max="59" class="form-control form-control-sm" value="@_actionMinutePart" @onchange="OnActionMinuteChange" />
+                    </div>
+                </div>
+            </div>
+            <footer class="app-modal-footer hos-pancarte-action-modal__footer flex-column align-items-stretch">
+                @if (_actionKind == PancarteRowKind.Medication)
+                {
+                    <button type="button" class="btn btn-link btn-sm text-danger" @onclick='() => SaveActionAsync("cancelled")'>ANNULER LA PRISE</button>
+                }
+                <button type="button" class="btn btn-link btn-sm text-dark" @onclick='() => SaveActionAsync("not_done")'>MARQUER NON RÉALISÉ</button>
+                <button type="button" class="btn btn-link btn-sm text-primary" @onclick='() => SaveActionAsync("done")'>MARQUER RÉALISÉ</button>
+                @if (_actionKind == PancarteRowKind.Bilan)
+                {
+                    <button type="button" class="btn btn-outline-secondary btn-sm" disabled>RÉSULTATS</button>
+                }
+                <button type="button" class="btn btn-link btn-sm align-self-end" @onclick="CloseAction">FERMER</button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public int StayId { get; set; }
+    [Parameter, EditorRequired] public HospitalStayDossierDto Dossier { get; set; } = null!;
+    [Parameter] public EventCallback OnReload { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private static readonly int[] Hours = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23];
+
+    private bool _editorOpen;
+    private bool _actionOpen;
+    private string _editorParam = string.Empty;
+    private string _editorUnit = string.Empty;
+    private string _editorValue = string.Empty;
+    private string _editorTime = "11:00";
+    private string _editorRowKey = string.Empty;
+    private int _editorHour;
+
+    private string _actionTitle = string.Empty;
+    private string _actionPlanned = string.Empty;
+    private string _actionRowKey = string.Empty;
+    private int _actionSlotHour;
+    private PancarteRowKind _actionKind;
+    private string _actionDate = DateTime.Today.ToString("yyyy-MM-dd");
+    private int _actionHourPart = 12;
+    private int _actionMinutePart = 0;
+
+    private Dictionary<string, string> VitalValues { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string> ActionStates { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    private IReadOnlyList<PancarteRow> Rows => BuildRows();
+
+    protected override void OnParametersSet()
+    {
+        VitalValues = ParseVitalObservations();
+        ActionStates = ParseActionObservations();
+    }
+
+    private IReadOnlyList<PancarteRow> BuildRows()
+    {
+        var list = new List<PancarteRow>
+        {
+            new("poids", "Poids (Kg)", "kg", PancarteRowKind.Vital, "·", [], DateTime.UtcNow),
+            new("pa", "PA (mmHg)", "mmHg", PancarteRowKind.Vital, "·", [], DateTime.UtcNow),
+            new("diurese", "Diurèse (ml)", "ml", PancarteRowKind.Vital, "·", [], DateTime.UtcNow),
+            new("fc", "FC (Batt/min)", "bpm", PancarteRowKind.Vital, "·", [], DateTime.UtcNow),
+            new("temp", "Température (°C)", "°C", PancarteRowKind.Vital, "·", [], DateTime.UtcNow),
+            new("sat", "Sat (%)", "%", PancarteRowKind.Vital, "·", [], DateTime.UtcNow),
+            new("fr", "FR (Cycles/min)", "cycles/min", PancarteRowKind.Vital, "·", [], DateTime.UtcNow),
+        };
+
+        foreach (var med in Dossier.PrescriptionLines.Where(l => l.Section == "Medication").Take(4))
+        {
+            var label = string.IsNullOrWhiteSpace(med.Dosage)
+                ? med.DrugName
+                : $"{med.Dosage} de {med.DrugName}";
+            var hour = med.CreatedAtUtc.ToLocalTime().Hour;
+            if (hour < 7)
+            {
+                hour = 14;
+            }
+
+            list.Add(new($"med-{med.PrescriptionId}", label, "", PancarteRowKind.Medication, "💊",
+                [hour], med.CreatedAtUtc));
+        }
+
+        foreach (var care in Dossier.PrescriptionLines.Where(l => l.Section == "Care").Take(3))
+        {
+            list.Add(new($"care-{care.PrescriptionId}", care.DrugName, "", PancarteRowKind.Care, "✚",
+                [11, 12], care.CreatedAtUtc));
+        }
+
+        list.Add(new("bilan-ecg", "ECG", "", PancarteRowKind.Bilan, "🧪", [12], DateTime.UtcNow));
+        list.Add(new("bilan-uric", "Urée, Acide urique (Uricémie), Créatine urinaire", "", PancarteRowKind.Bilan, "🧪", [14], DateTime.UtcNow));
+        return list;
+    }
+
+    private (bool HasValue, string? Display) GetVitalCell(string rowKey, int hour)
+    {
+        var key = $"{rowKey}@{hour}";
+        if (VitalValues.TryGetValue(key, out var v))
+        {
+            return (true, v);
+        }
+
+        return (false, null);
+    }
+
+    private string? GetActionState(string rowKey, int hour) =>
+        ActionStates.TryGetValue($"{rowKey}@{hour}", out var s) ? s : null;
+
+    private static string? ActionCss(string? status) => status switch
+    {
+        "done" => "hos-pancarte-cell--done",
+        "not_done" => "hos-pancarte-cell--missed",
+        "cancelled" => "hos-pancarte-cell--cancelled",
+        _ => null,
+    };
+
+    private void OpenVitalEditor(PancarteRow row, int hour)
+    {
+        if (!Dossier.UiPermissions.CanAddObservation)
+        {
+            return;
+        }
+
+        _editorRowKey = row.Key;
+        _editorParam = row.Label.Split('(')[0].Trim();
+        _editorUnit = row.Unit;
+        _editorHour = hour;
+        _editorTime = $"{hour:D2}:00";
+        var key = $"{row.Key}@{hour}";
+        _editorValue = VitalValues.TryGetValue(key, out var v) ? v : string.Empty;
+        _editorOpen = true;
+    }
+
+    private void OpenActionEditor(PancarteRow row, int hour)
+    {
+        if (!Dossier.UiPermissions.CanAddObservation)
+        {
+            return;
+        }
+
+        _actionRowKey = row.Key;
+        _actionSlotHour = hour;
+        _actionKind = row.Kind;
+        _actionTitle = row.Label;
+        _actionPlanned = $"Planifiée pour le {row.PlannedAtUtc.ToLocalTime():dd/MM/yyyy HH:mm}";
+        _actionDate = DateTime.Today.ToString("yyyy-MM-dd");
+        _actionHourPart = hour;
+        _actionMinutePart = 0;
+        _actionOpen = true;
+    }
+
+    private void CloseEditor() => _editorOpen = false;
+    private void CloseAction() => _actionOpen = false;
+
+    private void OnEditorTimeChange(ChangeEventArgs e) =>
+        _editorTime = e.Value?.ToString() ?? _editorTime;
+
+    private void OnActionDateChange(ChangeEventArgs e) =>
+        _actionDate = e.Value?.ToString() ?? _actionDate;
+
+    private void OnActionHourChange(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var h))
+        {
+            _actionHourPart = Math.Clamp(h, 0, 23);
+        }
+    }
+
+    private void OnActionMinuteChange(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var m))
+        {
+            _actionMinutePart = Math.Clamp(m, 0, 59);
+        }
+    }
+
+    private async Task ValidateVital()
+    {
+        if (AuthState is null || string.IsNullOrWhiteSpace(_editorValue))
+        {
+            return;
+        }
+
+        var auth = await AuthState;
+        var text = $"PANCARTE|{_editorRowKey}|{_editorHour}|{_editorValue.Trim()}";
+        var (ok, _) = await Hospitalisation.AddObservationAsync(StayId, "Pancarte", text, auth.User);
+        if (ok)
+        {
+            VitalValues[$"{_editorRowKey}@{_editorHour}"] = _editorValue.Trim();
+            _editorOpen = false;
+            await OnReload.InvokeAsync();
+        }
+    }
+
+    private async Task SaveActionAsync(string status)
+    {
+        if (AuthState is null)
+        {
+            return;
+        }
+
+        var performed = DateTime.Parse($"{_actionDate} {_actionHourPart:D2}:{_actionMinutePart:D2}");
+        var auth = await AuthState;
+        var text = $"PANCARTE|ACT|{_actionRowKey}|{_actionSlotHour}|{status}|{performed:O}";
+        var (ok, _) = await Hospitalisation.AddObservationAsync(StayId, "Pancarte", text, auth.User);
+        if (ok)
+        {
+            ActionStates[$"{_actionRowKey}@{_actionSlotHour}"] = status;
+            _actionOpen = false;
+            await OnReload.InvokeAsync();
+        }
+    }
+
+    private Dictionary<string, string> ParseVitalObservations()
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var o in Dossier.Observations.Where(x => x.Category == "Pancarte"))
+        {
+            var parts = o.Text.Split('|');
+            if (parts.Length >= 4 && parts[0].Equals("PANCARTE", StringComparison.OrdinalIgnoreCase)
+                && !parts[1].Equals("ACT", StringComparison.OrdinalIgnoreCase))
+            {
+                map[$"{parts[1]}@{parts[2]}"] = parts[3];
+            }
+        }
+
+        return map;
+    }
+
+    private Dictionary<string, string> ParseActionObservations()
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var o in Dossier.Observations.Where(x => x.Category == "Pancarte"))
+        {
+            var parts = o.Text.Split('|');
+            if (parts.Length >= 5 && parts[0].Equals("PANCARTE", StringComparison.OrdinalIgnoreCase)
+                && parts[1].Equals("ACT", StringComparison.OrdinalIgnoreCase))
+            {
+                map[$"{parts[2]}@{parts[3]}"] = parts[4];
+            }
+        }
+
+        return map;
+    }
+
+    private enum PancarteRowKind { Vital, Medication, Care, Bilan }
+
+    private sealed class PancarteRow(
+        string key,
+        string label,
+        string unit,
+        PancarteRowKind kind,
+        string icon,
+        int[] scheduleHours,
+        DateTime plannedAtUtc)
+    {
+        public string Key { get; } = key;
+        public string Label { get; } = label;
+        public string Unit { get; } = unit;
+        public PancarteRowKind Kind { get; } = kind;
+        public string Icon { get; } = icon;
+        public DateTime PlannedAtUtc { get; } = plannedAtUtc;
+        private readonly int[] _hours = scheduleHours;
+
+        public bool HasScheduleAt(int hour) => _hours.Contains(hour);
+    }
+}

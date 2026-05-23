@@ -92,17 +92,27 @@
     }
 
     .vc-print-area,
-    .vc-print-area * {
+    .vc-print-area *,
+    .rx-print-area,
+    .rx-print-area * {
         visibility: visible;
     }
 
-    .vc-print-area {
+    .vc-print-area,
+    .rx-print-area {
         position: absolute;
         left: 0;
         top: 0;
         width: 100%;
         padding: 1rem;
         background: #fff;
+    }
+
+    body.vc-print-rx #sih-ds-shell,
+    body.vc-print-rx #sih-ds-shell .ds-shell__main,
+    body.vc-print-rx #sih-ds-shell .ds-content {
+        min-height: 0 !important;
+        height: auto !important;
     }
 
     .no-print,

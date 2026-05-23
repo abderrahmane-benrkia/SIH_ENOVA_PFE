@@ -46,6 +46,9 @@ public sealed class PatientAdmissionDetailDto
     public decimal TotalOrganisme { get; init; }
     public decimal TotalGlobal { get; init; }
     public string PaymentStatus { get; init; } = string.Empty;
+    public string? OperatorName { get; init; }
+    public bool ForfaitApplied { get; init; }
+    public DateTime? ForfaitAppliedAt { get; init; }
     public DateTime CreatedAt { get; init; }
     public IReadOnlyList<AdmissionPrestationLineDto> Prestations { get; init; } = Array.Empty<AdmissionPrestationLineDto>();
 }

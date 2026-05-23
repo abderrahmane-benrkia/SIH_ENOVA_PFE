@@ -70,4 +70,6 @@ public class HospitalStay
     public ICollection<HospitalTransfusion> Transfusions { get; set; } = new List<HospitalTransfusion>();
 
     public HospitalDischargeSummary? DischargeSummary { get; set; }
+
+    public ICollection<VehicleMission> AmbulanceMissions { get; set; } = new List<VehicleMission>();
 }

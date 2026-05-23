@@ -1,0 +1,86 @@
+<div class="fact-footer-enova" role="toolbar" aria-label="Actions dossier admission">
+    @if (ShowBillingActions)
+    {
+        <div class="btn-group">
+            <button type="button" class="btn fact-footer-btn fact-footer-btn--blue dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                Forfait
+            </button>
+            <ul class="dropdown-menu">
+                <li><button type="button" class="dropdown-item" disabled="@(Busy || ForfaitApplied)" @onclick="OnApplyForfait">Appliquer le forfait (facturer le séjour uniquement)</button></li>
+                @if (ForfaitApplied)
+                {
+                    <li><button type="button" class="dropdown-item" disabled="@Busy" @onclick="OnRevokeForfait">Annuler le forfait</button></li>
+                }
+                <li><hr class="dropdown-divider" /></li>
+                <li><button type="button" class="dropdown-item" @onclick="OnOpenSejour">Ouvrir l’onglet Séjour</button></li>
+                <li><button type="button" class="dropdown-item" disabled="@Busy" @onclick="OnGenerateStay">Générer forfait séjour (mouvements)</button></li>
+            </ul>
+        </div>
+
+        <div class="btn-group">
+            <button type="button" class="btn fact-footer-btn fact-footer-btn--blue dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" disabled="@(!CanGenerate || Busy)">
+                Générer facture
+            </button>
+            <ul class="dropdown-menu">
+                <li><button type="button" class="dropdown-item" disabled="@(!CanGenerate || Busy || HasActiveFacture)" @onclick="OnGenerateFacture">Facture définitive</button></li>
+                <li><button type="button" class="dropdown-item" disabled="@(!CanGenerate || Busy)" @onclick="OnGenerateBrouillon">Facture brouillon</button></li>
+                <li><button type="button" class="dropdown-item" disabled="@(!CanGenerate || Busy)" @onclick="OnGenerateDevis">Devis</button></li>
+            </ul>
+        </div>
+
+        <button type="button" class="btn fact-footer-btn fact-footer-btn--teal" disabled="@(!CanGenerate || Busy)" @onclick="OnGenerateDevis">
+            Générer un devis
+        </button>
+        <button type="button" class="btn fact-footer-btn fact-footer-btn--teal" disabled="@(!CanGenerate || Busy)" @onclick="OnGenerateBrouillon">
+            Générer une facture brouillon
+        </button>
+    }
+
+    <button type="button" class="btn fact-footer-btn fact-footer-btn--green" disabled="@Busy" @onclick="OnDownload">
+        Téléchargement
+    </button>
+
+    @if (HospitalStayId is int stayId)
+    {
+        <a class="btn fact-footer-btn fact-footer-btn--green" href="@($"/mod/hospitalisations/{stayId}")">
+            Télécharger documents d’hospitalisation
+        </a>
+    }
+    else
+    {
+        <button type="button" class="btn fact-footer-btn fact-footer-btn--green" disabled title="Aucun séjour d’hospitalisation lié">
+            Télécharger documents d’hospitalisation
+        </button>
+    }
+
+    <button type="button" class="btn fact-footer-btn fact-footer-btn--danger" disabled="@(!CanEditAdmission || Busy)" @onclick="OnCancelAdmission">
+        Annuler
+    </button>
+    <button type="button" class="btn fact-footer-btn fact-footer-btn--close" disabled="@(!CanEditAdmission || Busy)" @onclick="OnCloseAdmission">
+        Clôturer
+    </button>
+
+    <a class="btn fact-footer-btn fact-footer-btn--quit" href="@QuitHref">Quitter</a>
+</div>
+
+@code {
+    [Parameter] public bool ShowBillingActions { get; set; } = true;
+    [Parameter] public bool CanGenerate { get; set; }
+    [Parameter] public bool CanEditAdmission { get; set; }
+    [Parameter] public bool HasActiveFacture { get; set; }
+    [Parameter] public bool ForfaitApplied { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public int? HospitalStayId { get; set; }
+    [Parameter] public string QuitHref { get; set; } = FacturationNav.AdmissionsList;
+
+    [Parameter] public EventCallback OnApplyForfait { get; set; }
+    [Parameter] public EventCallback OnRevokeForfait { get; set; }
+    [Parameter] public EventCallback OnOpenSejour { get; set; }
+    [Parameter] public EventCallback OnGenerateStay { get; set; }
+    [Parameter] public EventCallback OnGenerateFacture { get; set; }
+    [Parameter] public EventCallback OnGenerateBrouillon { get; set; }
+    [Parameter] public EventCallback OnGenerateDevis { get; set; }
+    [Parameter] public EventCallback OnDownload { get; set; }
+    [Parameter] public EventCallback OnCancelAdmission { get; set; }
+    [Parameter] public EventCallback OnCloseAdmission { get; set; }
+}

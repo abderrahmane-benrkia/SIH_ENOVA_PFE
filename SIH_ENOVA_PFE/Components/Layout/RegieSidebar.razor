@@ -1,0 +1,49 @@
+@implements IDisposable
+@inject NavigationManager Nav
+@using SIH_ENOVA_PFE.Components.Regie
+
+<aside class="ds-sidebar reg-module-sidebar" aria-label="Navigation régie">
+    <ModuleSidebarBrand CssClass="reg-module-sidebar__brand" Variant="AppLogoVariant.OnDark" />
+
+    <div class="reg-module-sidebar__scroll">
+        <div class="reg-module-sidebar__module-head">
+            <span class="reg-module-sidebar__module-title">GESTION DE LA RÉGIE</span>
+        </div>
+        <hr class="reg-module-sidebar__rule" />
+
+        <nav class="reg-module-nav">
+            <a class="@TopLinkClass(RegieNav.Encaissements)" href="@RegieNav.Encaissements">Gestion des encaissements</a>
+            <a class="@TopLinkClass(RegieNav.Transferts)" href="@RegieNav.Transferts">Transfert des encaissements</a>
+            <a class="@TopLinkClass(RegieNav.Receptions)" href="@RegieNav.Receptions">Réception des transferts</a>
+            <a class="@TopLinkClass(RegieNav.Remboursements)" href="@RegieNav.Remboursements">Gestion des remboursements</a>
+            <a class="@TopLinkClass(RegieNav.Versements)" href="@RegieNav.Versements">Gestion des versements</a>
+        </nav>
+    </div>
+</aside>
+
+@code {
+    private string _path = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        _path = Nav.ToBaseRelativePath(Nav.Uri);
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        _path = Nav.ToBaseRelativePath(e.Location);
+        InvokeAsync(StateHasChanged);
+    }
+
+    private string TopLinkClass(string route)
+    {
+        var p = "/" + _path.TrimEnd('/');
+        var r = route.TrimEnd('/');
+        return string.Equals(p, r, StringComparison.OrdinalIgnoreCase)
+            ? "reg-module-nav__link reg-module-nav__link--active"
+            : "reg-module-nav__link";
+    }
+
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+}

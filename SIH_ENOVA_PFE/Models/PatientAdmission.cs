@@ -57,6 +57,14 @@ public class PatientAdmission
     [MaxLength(200)]
     public string? AssureNom { get; set; }
 
+    public decimal MontantPecDemande { get; set; }
+    public decimal MontantPecAccorde { get; set; }
+    public decimal TauxPecComplementaire { get; set; }
+    public DateOnly? DatePriseEnCharge { get; set; }
+
+    [MaxLength(80)]
+    public string? ReferencePecExterne { get; set; }
+
     [MaxLength(2000)]
     public string? Commentaire { get; set; }
 
@@ -75,11 +83,20 @@ public class PatientAdmission
     [MaxLength(40)]
     public string AdmissionStatus { get; set; } = "Ouverte";
 
+    /// <summary>Forfait hospitalisation appliqué : la facturation ne retient que le séjour (les actes/soins saisis sont ignorés).</summary>
+    public bool ForfaitApplied { get; set; }
+
+    public DateTime? ForfaitAppliedAt { get; set; }
+
     [Required]
     [MaxLength(40)]
     public string ConsultationStatus { get; set; } = "En attente";
 
     public DateTime CreatedAt { get; set; }
+
+    /// <summary>Utilisateur ayant enregistré l’admission (opérateur de saisie).</summary>
+    public int? CreatedByUserId { get; set; }
+    public User? CreatedByUser { get; set; }
 
     public ICollection<Consultation> Consultations { get; set; } = new List<Consultation>();
 
@@ -88,4 +105,13 @@ public class PatientAdmission
     public ICollection<Facture> Factures { get; set; } = new List<Facture>();
 
     public ICollection<HospitalStay> HospitalStays { get; set; } = new List<HospitalStay>();
+
+    public ICollection<AdmissionMovement> AdmissionMovements { get; set; } = new List<AdmissionMovement>();
+    public ICollection<AdmissionStayLine> AdmissionStayLines { get; set; } = new List<AdmissionStayLine>();
+    public ICollection<AdmissionPharmacyLine> AdmissionPharmacyLines { get; set; } = new List<AdmissionPharmacyLine>();
+    public ICollection<AdmissionAdvance> AdmissionAdvances { get; set; } = new List<AdmissionAdvance>();
+    public ICollection<AdmissionCompanion> AdmissionCompanions { get; set; } = new List<AdmissionCompanion>();
+    public ICollection<AdmissionDiagnostic> AdmissionDiagnostics { get; set; } = new List<AdmissionDiagnostic>();
+    public ICollection<AdmissionDocument> AdmissionDocuments { get; set; } = new List<AdmissionDocument>();
+    public ICollection<AdmissionRefund> AdmissionRefunds { get; set; } = new List<AdmissionRefund>();
 }

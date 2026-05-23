@@ -65,6 +65,9 @@ public static class Rbac
     public const string BlocOperatoireModule =
         $"{AdminNational},{AdminLocal},{Medecin},{InfirmierChef},{Infirmier}";
 
+    public const string ParkAutoModule =
+        $"{AdminNational},{AdminLocal},{Administratif},{Medecin},{InfirmierChef},{Infirmier}";
+
     // ═══════════════════════════════════════════════════════════════
     // HIGH-LEVEL ROLE CLASSIFICATION
     // ═══════════════════════════════════════════════════════════════
@@ -136,11 +139,14 @@ public static class Rbac
 
     public static bool CanShowRecouvrement(string? role) => IsIn(role, RecouvrementModule);
 
-    public static bool CanShowFacturationGestion(string? role) => false;
+    public static bool CanShowFacturationGestion(string? role) =>
+        IsIn(role, FacturationGestionBillingRoles);
 
     public static bool CanShowUrgence(string? role) => IsIn(role, UrgenceModule);
 
     public static bool CanShowBlocOperatoire(string? role) => IsIn(role, BlocOperatoireModule);
+
+    public static bool CanShowParkAuto(string? role) => IsIn(role, ParkAutoModule);
 
     public static bool IsNationalAdmin(string? role) =>
         string.Equals(role, AdminNational, StringComparison.OrdinalIgnoreCase);

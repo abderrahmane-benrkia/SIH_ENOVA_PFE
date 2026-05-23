@@ -17,6 +17,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<User> Users => Set<User>();
     public DbSet<Patient> Patients => Set<Patient>();
     public DbSet<PatientEstablishmentShare> PatientEstablishmentShares => Set<PatientEstablishmentShare>();
+    public DbSet<PatientInterEtabTransfer> PatientInterEtabTransfers => Set<PatientInterEtabTransfer>();
     public DbSet<ServiceHospital> ServiceHospitals => Set<ServiceHospital>();
     public DbSet<HospitalUnit> HospitalUnits => Set<HospitalUnit>();
     public DbSet<Doctor> Doctors => Set<Doctor>();
@@ -31,6 +32,16 @@ public class ApplicationDbContext : DbContext
     public DbSet<Facture> Factures => Set<Facture>();
     public DbSet<FactureLine> FactureLines => Set<FactureLine>();
     public DbSet<Encaissement> Encaissements => Set<Encaissement>();
+    public DbSet<EncaissementTransfer> EncaissementTransfers => Set<EncaissementTransfer>();
+    public DbSet<RegieVersement> RegieVersements => Set<RegieVersement>();
+    public DbSet<AdmissionMovement> AdmissionMovements => Set<AdmissionMovement>();
+    public DbSet<AdmissionStayLine> AdmissionStayLines => Set<AdmissionStayLine>();
+    public DbSet<AdmissionPharmacyLine> AdmissionPharmacyLines => Set<AdmissionPharmacyLine>();
+    public DbSet<AdmissionAdvance> AdmissionAdvances => Set<AdmissionAdvance>();
+    public DbSet<AdmissionCompanion> AdmissionCompanions => Set<AdmissionCompanion>();
+    public DbSet<AdmissionDiagnostic> AdmissionDiagnostics => Set<AdmissionDiagnostic>();
+    public DbSet<AdmissionDocument> AdmissionDocuments => Set<AdmissionDocument>();
+    public DbSet<AdmissionRefund> AdmissionRefunds => Set<AdmissionRefund>();
     public DbSet<Consultation> Consultations => Set<Consultation>();
     public DbSet<Prescription> Prescriptions => Set<Prescription>();
     public DbSet<PrescriptionItem> PrescriptionItems => Set<PrescriptionItem>();
@@ -44,6 +55,10 @@ public class ApplicationDbContext : DbContext
     public DbSet<HospitalBiologyOrder> HospitalBiologyOrders => Set<HospitalBiologyOrder>();
     public DbSet<HospitalTransfusion> HospitalTransfusions => Set<HospitalTransfusion>();
     public DbSet<HospitalDischargeSummary> HospitalDischargeSummaries => Set<HospitalDischargeSummary>();
+    public DbSet<Vehicle> Vehicles => Set<Vehicle>();
+    public DbSet<VehicleMission> VehicleMissions => Set<VehicleMission>();
+    public DbSet<VehicleMaintenance> VehicleMaintenances => Set<VehicleMaintenance>();
+    public DbSet<FuelLog> FuelLogs => Set<FuelLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -138,6 +153,59 @@ public class ApplicationDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<PatientInterEtabTransfer>(entity =>
+        {
+            entity.HasIndex(x => x.PatientId);
+            entity.HasIndex(x => x.SimulationMarker)
+                .IsUnique()
+                .HasFilter("[SimulationMarker] IS NOT NULL");
+
+            entity.HasOne(x => x.Patient)
+                .WithMany()
+                .HasForeignKey(x => x.PatientId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.OriginEtablissement)
+                .WithMany()
+                .HasForeignKey(x => x.OriginEtablissementId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.DestinationEtablissement)
+                .WithMany()
+                .HasForeignKey(x => x.DestinationEtablissementId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.OriginAdmission)
+                .WithMany()
+                .HasForeignKey(x => x.OriginAdmissionId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasOne(x => x.OriginHospitalStay)
+                .WithMany()
+                .HasForeignKey(x => x.OriginHospitalStayId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasOne(x => x.DestinationAdmission)
+                .WithMany()
+                .HasForeignKey(x => x.DestinationAdmissionId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasOne(x => x.VehicleMission)
+                .WithMany()
+                .HasForeignKey(x => x.VehicleMissionId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasOne(x => x.InitiatedByUser)
+                .WithMany()
+                .HasForeignKey(x => x.InitiatedByUserId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasOne(x => x.ReceivedByUser)
+                .WithMany()
+                .HasForeignKey(x => x.ReceivedByUserId)
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
         modelBuilder.Entity<PatientEstablishmentShare>(entity =>
         {
             entity.HasIndex(x => new { x.PatientId, x.EtablissementId }).IsUnique();
@@ -158,6 +226,9 @@ public class ApplicationDbContext : DbContext
             entity.Property(x => x.TotalPatient).HasPrecision(18, 2);
             entity.Property(x => x.TotalOrganisme).HasPrecision(18, 2);
             entity.Property(x => x.TotalGlobal).HasPrecision(18, 2);
+            entity.Property(x => x.MontantPecDemande).HasPrecision(18, 2);
+            entity.Property(x => x.MontantPecAccorde).HasPrecision(18, 2);
+            entity.Property(x => x.TauxPecComplementaire).HasPrecision(18, 2);
 
             entity.HasIndex(x => new { x.EtablissementId, x.AdmissionNumber }).IsUnique();
             entity.HasIndex(x => new { x.PatientId, x.EtablissementId });
@@ -190,6 +261,11 @@ public class ApplicationDbContext : DbContext
             entity.HasOne(x => x.PrescriberDoctor)
                 .WithMany()
                 .HasForeignKey(x => x.PrescriberDoctorId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.CreatedByUser)
+                .WithMany()
+                .HasForeignKey(x => x.CreatedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -273,7 +349,8 @@ public class ApplicationDbContext : DbContext
             entity.HasOne(x => x.Facture)
                 .WithMany(x => x.Encaissements)
                 .HasForeignKey(x => x.FactureId)
-                .OnDelete(DeleteBehavior.Restrict);
+                .OnDelete(DeleteBehavior.Restrict)
+                .IsRequired(false);
 
             entity.HasOne(x => x.PatientAdmission)
                 .WithMany()
@@ -284,6 +361,173 @@ public class ApplicationDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(x => x.PatientId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.CreatedByUser)
+                .WithMany()
+                .HasForeignKey(x => x.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.Transfer)
+                .WithMany(x => x.Encaissements)
+                .HasForeignKey(x => x.TransferId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(x => x.Versement)
+                .WithMany(x => x.Encaissements)
+                .HasForeignKey(x => x.VersementId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<RegieVersement>(entity =>
+        {
+            entity.Property(x => x.AmountCash).HasPrecision(18, 2);
+            entity.Property(x => x.AmountCheque).HasPrecision(18, 2);
+            entity.Property(x => x.AmountTpe).HasPrecision(18, 2);
+            entity.Property(x => x.AmountVirement).HasPrecision(18, 2);
+
+            entity.HasOne(x => x.Etablissement)
+                .WithMany()
+                .HasForeignKey(x => x.EtablissementId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.CreatedByUser)
+                .WithMany()
+                .HasForeignKey(x => x.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<EncaissementTransfer>(entity =>
+        {
+            entity.Property(x => x.AmountCash).HasPrecision(18, 2);
+            entity.Property(x => x.AmountCheque).HasPrecision(18, 2);
+            entity.Property(x => x.AmountTpe).HasPrecision(18, 2);
+            entity.Property(x => x.AmountVirement).HasPrecision(18, 2);
+
+            entity.HasOne(x => x.Etablissement)
+                .WithMany()
+                .HasForeignKey(x => x.EtablissementId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.CreatedByUser)
+                .WithMany()
+                .HasForeignKey(x => x.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.ReceivedByUser)
+                .WithMany()
+                .HasForeignKey(x => x.ReceivedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<AdmissionMovement>(entity =>
+        {
+            entity.HasOne(x => x.PatientAdmission)
+                .WithMany(x => x.AdmissionMovements)
+                .HasForeignKey(x => x.PatientAdmissionId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AdmissionStayLine>(entity =>
+        {
+            entity.Property(x => x.Tariff).HasPrecision(18, 2);
+            entity.Property(x => x.Total).HasPrecision(18, 2);
+            entity.Property(x => x.PecPercent).HasPrecision(5, 2);
+            entity.Property(x => x.PecComplementPercent).HasPrecision(5, 2);
+            entity.Property(x => x.PartPatient).HasPrecision(18, 2);
+            entity.Property(x => x.PartOrganisme).HasPrecision(18, 2);
+            entity.Property(x => x.PartOrganismeComplementaire).HasPrecision(18, 2);
+
+            entity.HasOne(x => x.PatientAdmission)
+                .WithMany(x => x.AdmissionStayLines)
+                .HasForeignKey(x => x.PatientAdmissionId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.AdmissionMovement)
+                .WithMany()
+                .HasForeignKey(x => x.AdmissionMovementId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .IsRequired(false);
+        });
+
+        modelBuilder.Entity<AdmissionPharmacyLine>(entity =>
+        {
+            entity.Property(x => x.UnitPrice).HasPrecision(18, 2);
+            entity.Property(x => x.Total).HasPrecision(18, 2);
+            entity.Property(x => x.PecPercent).HasPrecision(5, 2);
+            entity.Property(x => x.PartPatient).HasPrecision(18, 2);
+            entity.Property(x => x.PartOrganisme).HasPrecision(18, 2);
+
+            entity.HasOne(x => x.PatientAdmission)
+                .WithMany(x => x.AdmissionPharmacyLines)
+                .HasForeignKey(x => x.PatientAdmissionId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AdmissionAdvance>(entity =>
+        {
+            entity.Property(x => x.Amount).HasPrecision(18, 2);
+            entity.HasIndex(x => new { x.EtablissementId, x.AdvanceNumber }).IsUnique();
+
+            entity.HasOne(x => x.PatientAdmission)
+                .WithMany(x => x.AdmissionAdvances)
+                .HasForeignKey(x => x.PatientAdmissionId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(x => x.Patient)
+                .WithMany()
+                .HasForeignKey(x => x.PatientId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.Facture)
+                .WithMany()
+                .HasForeignKey(x => x.FactureId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .IsRequired(false);
+
+            entity.HasOne(x => x.Encaissement)
+                .WithMany()
+                .HasForeignKey(x => x.EncaissementId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .IsRequired(false);
+
+            entity.HasOne(x => x.CreatedByUser)
+                .WithMany()
+                .HasForeignKey(x => x.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<AdmissionCompanion>(entity =>
+        {
+            entity.HasOne(x => x.PatientAdmission)
+                .WithMany(x => x.AdmissionCompanions)
+                .HasForeignKey(x => x.PatientAdmissionId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AdmissionDiagnostic>(entity =>
+        {
+            entity.HasOne(x => x.PatientAdmission)
+                .WithMany(x => x.AdmissionDiagnostics)
+                .HasForeignKey(x => x.PatientAdmissionId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AdmissionDocument>(entity =>
+        {
+            entity.HasOne(x => x.PatientAdmission)
+                .WithMany(x => x.AdmissionDocuments)
+                .HasForeignKey(x => x.PatientAdmissionId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AdmissionRefund>(entity =>
+        {
+            entity.Property(x => x.Amount).HasPrecision(18, 2);
+
+            entity.HasOne(x => x.PatientAdmission)
+                .WithMany(x => x.AdmissionRefunds)
+                .HasForeignKey(x => x.PatientAdmissionId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasOne(x => x.CreatedByUser)
                 .WithMany()
@@ -535,6 +779,68 @@ public class ApplicationDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<Vehicle>(entity =>
+        {
+            entity.HasIndex(x => new { x.EtablissementId, x.Matricule }).IsUnique();
+            entity.Property(x => x.Year).HasDefaultValue(2020);
+            entity.Property(x => x.Kilometrage).HasDefaultValue(0);
+            entity.HasOne(x => x.Etablissement)
+                .WithMany()
+                .HasForeignKey(x => x.EtablissementId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<VehicleMission>(entity =>
+        {
+            entity.HasIndex(x => x.HospitalStayId);
+            entity.HasIndex(x => x.PatientId);
+            entity.HasIndex(x => x.DestinationEtablissementId);
+
+            entity.HasOne(x => x.Vehicle)
+                .WithMany(x => x.Missions)
+                .HasForeignKey(x => x.VehicleId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(x => x.HospitalStay)
+                .WithMany(x => x.AmbulanceMissions)
+                .HasForeignKey(x => x.HospitalStayId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(x => x.Patient)
+                .WithMany()
+                .HasForeignKey(x => x.PatientId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasOne(x => x.OriginEtablissement)
+                .WithMany()
+                .HasForeignKey(x => x.OriginEtablissementId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasOne(x => x.DestinationEtablissement)
+                .WithMany()
+                .HasForeignKey(x => x.DestinationEtablissementId)
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<VehicleMaintenance>(entity =>
+        {
+            entity.Property(x => x.Cost).HasPrecision(18, 2);
+            entity.HasOne(x => x.Vehicle)
+                .WithMany(x => x.Maintenances)
+                .HasForeignKey(x => x.VehicleId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<FuelLog>(entity =>
+        {
+            entity.Property(x => x.Quantity).HasPrecision(18, 2);
+            entity.Property(x => x.Price).HasPrecision(18, 2);
+            entity.HasOne(x => x.Vehicle)
+                .WithMany(x => x.FuelLogs)
+                .HasForeignKey(x => x.VehicleId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         Seed(modelBuilder);
     }
 
@@ -688,8 +994,173 @@ public class ApplicationDbContext : DbContext
         var m8 = new Module { Id = 8, Name = "Bloc Op\u00e9ratoire", Route = "/mod/bloc-operatoire" };
         var m9 = new Module { Id = 9, Name = "Planification Hospitali\u00e8re (Gestion RDV)", Route = "/mod/rdv" };
         var m11 = new Module { Id = 11, Name = "Urgence", Route = "/mod/urgence" };
+        var m12 = new Module { Id = 12, Name = "Parc Automobile", Route = "/mod/park-auto" };
 
-        modelBuilder.Entity<Module>().HasData(m1, m2, m3, m4, m5, m6, m7, m8, m9, m11);
+        modelBuilder.Entity<Module>().HasData(m1, m2, m3, m4, m5, m6, m7, m8, m9, m11, m12);
+
+        var seedCreated = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var today = DateOnly.FromDateTime(new DateTime(2026, 5, 19));
+
+        modelBuilder.Entity<Vehicle>().HasData(
+            new Vehicle
+            {
+                Id = 1,
+                EtablissementId = 1,
+                Matricule = "A-102",
+                Type = VehicleTypes.Ambulance,
+                Brand = "Mercedes",
+                Model = "Sprinter Ambulance",
+                Year = 2022,
+                Kilometrage = 45200,
+                Status = VehicleStatuses.Disponible,
+                FuelType = VehicleFuelTypes.Diesel,
+                LastMaintenanceDate = today.AddMonths(-2),
+                InsuranceExpiration = today.AddMonths(4),
+                TechnicalVisitExpiration = today.AddMonths(2),
+                Notes = "Ambulance SMUR — équipement complet",
+                CreatedAt = seedCreated,
+            },
+            new Vehicle
+            {
+                Id = 2,
+                EtablissementId = 1,
+                Matricule = "ADM-4587",
+                Type = VehicleTypes.Administratif,
+                Brand = "Renault",
+                Model = "Master",
+                Year = 2021,
+                Kilometrage = 78500,
+                Status = VehicleStatuses.Disponible,
+                FuelType = VehicleFuelTypes.Diesel,
+                LastMaintenanceDate = today.AddMonths(-4),
+                InsuranceExpiration = today.AddDays(20),
+                TechnicalVisitExpiration = today.AddMonths(6),
+                CreatedAt = seedCreated,
+            },
+            new Vehicle
+            {
+                Id = 3,
+                EtablissementId = 1,
+                Matricule = "UT-3310",
+                Type = VehicleTypes.Utilitaire,
+                Brand = "Ford",
+                Model = "Transit",
+                Year = 2020,
+                Kilometrage = 112300,
+                Status = VehicleStatuses.Maintenance,
+                FuelType = VehicleFuelTypes.Diesel,
+                LastMaintenanceDate = today.AddDays(-5),
+                InsuranceExpiration = today.AddMonths(8),
+                TechnicalVisitExpiration = today.AddMonths(3),
+                CreatedAt = seedCreated,
+            },
+            new Vehicle
+            {
+                Id = 4,
+                EtablissementId = 1,
+                Matricule = "ADM-9021",
+                Type = VehicleTypes.Administratif,
+                Brand = "Dacia",
+                Model = "Duster",
+                Year = 2023,
+                Kilometrage = 22100,
+                Status = VehicleStatuses.EnMission,
+                FuelType = VehicleFuelTypes.Essence,
+                LastMaintenanceDate = today.AddMonths(-1),
+                InsuranceExpiration = today.AddMonths(10),
+                TechnicalVisitExpiration = today.AddDays(15),
+                CreatedAt = seedCreated,
+            });
+
+        var dep1 = new DateTime(2026, 5, 18, 8, 30, 0, DateTimeKind.Utc);
+        modelBuilder.Entity<VehicleMission>().HasData(
+            new VehicleMission
+            {
+                Id = 1,
+                VehicleId = 4,
+                DriverName = "BENRKIA ABDERRAHMANE",
+                PatientName = "ALAMI Fatima",
+                Destination = "CHU Tanger — transfert",
+                DepartureDate = dep1,
+                DepartureKm = 22000,
+                Priority = VehicleMissionPriorities.Urgente,
+                Status = VehicleMissionStatuses.EnCours,
+                Notes = "Transfert inter-établissement",
+            },
+            new VehicleMission
+            {
+                Id = 2,
+                VehicleId = 1,
+                DriverName = "EL IDRISSI Youssef",
+                PatientName = "BENALI Ahmed",
+                Destination = "Laboratoire ville — prélèvement",
+                DepartureDate = new DateTime(2026, 5, 17, 14, 0, 0, DateTimeKind.Utc),
+                ReturnDate = new DateTime(2026, 5, 17, 16, 20, 0, DateTimeKind.Utc),
+                DepartureKm = 44800,
+                ReturnKm = 45120,
+                Priority = VehicleMissionPriorities.Normale,
+                Status = VehicleMissionStatuses.Terminee,
+            });
+
+        modelBuilder.Entity<VehicleMaintenance>().HasData(
+            new VehicleMaintenance
+            {
+                Id = 1,
+                VehicleId = 3,
+                MaintenanceType = "Révision générale",
+                Description = "Vidange, filtres, freins",
+                Cost = 4200m,
+                MaintenanceDate = today.AddDays(-5),
+                NextMaintenanceDate = today.AddMonths(6),
+                ProviderName = "Garage HP Oujda",
+                Status = VehicleMaintenanceStatuses.Terminee,
+            },
+            new VehicleMaintenance
+            {
+                Id = 2,
+                VehicleId = 1,
+                MaintenanceType = "Contrôle technique",
+                Description = "Visite technique annuelle",
+                Cost = 850m,
+                MaintenanceDate = today.AddMonths(1),
+                ProviderName = "Centre agréé Oujda",
+                Status = VehicleMaintenanceStatuses.Planifiee,
+            });
+
+        modelBuilder.Entity<FuelLog>().HasData(
+            new FuelLog
+            {
+                Id = 1,
+                VehicleId = 1,
+                Quantity = 65m,
+                Price = 1040m,
+                Station = "Afriquia Oujda Centre",
+                DriverName = "EL IDRISSI Youssef",
+                Date = new DateTime(2026, 5, 10, 9, 15, 0, DateTimeKind.Utc),
+                Kilometrage = 44500,
+            },
+            new FuelLog
+            {
+                Id = 2,
+                VehicleId = 2,
+                Quantity = 48m,
+                Price = 768m,
+                Station = "Shell Oujda",
+                DriverName = "CHAKIR Nadia",
+                Date = new DateTime(2026, 5, 12, 11, 0, 0, DateTimeKind.Utc),
+                Kilometrage = 78000,
+            },
+            new FuelLog
+            {
+                Id = 3,
+                VehicleId = 4,
+                Quantity = 42m,
+                Price = 672m,
+                Station = "Total Energies",
+                DriverName = "BENRKIA ABDERRAHMANE",
+                Date = new DateTime(2026, 5, 18, 7, 45, 0, DateTimeKind.Utc),
+                Kilometrage = 21950,
+            });
 
         var testPasswordHash = AuthSeedDefaults.TestPasswordHash;
         var adminPasswordHash = AuthSeedDefaults.AdminPasswordHash;

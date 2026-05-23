@@ -1,0 +1,163 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Services.Billing
+
+@inject AdmissionBillingService Billing
+@inject AuthenticationStateProvider AuthState
+
+<div class="hos-pharma-enova">
+    <div class="hos-pharma-enova__head">
+        <h3 class="h6 mb-0">Pharmacie</h3>
+        @if (CanEdit)
+        {
+            <button type="button" class="btn btn-sm btn-success" disabled="@_busy" @onclick="AddAsync">Enregistrer pharmacie</button>
+        }
+    </div>
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger py-2 small">@_error</div>
+    }
+
+    @if (CanEdit)
+    {
+        <div class="row g-2 mb-3">
+            <div class="col-md-4">
+                <label class="form-label small">Recherche par DCI</label>
+                <input class="form-control form-control-sm" placeholder="DCI" @bind="_dci" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small">Recherche par nom commercial</label>
+                <input class="form-control form-control-sm" placeholder="Nom commercial" @bind="_commercial" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small">Recherche par code EAN</label>
+                <input class="form-control form-control-sm" placeholder="Code EAN" @bind="_ean" />
+            </div>
+        </div>
+    }
+
+    @if (_loading)
+    {
+        <p class="text-muted small">Chargement…</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="hos-table hos-pharma-table">
+                <thead>
+                    <tr>
+                        <th></th>
+                        <th>Famille</th>
+                        <th>Nom commercial</th>
+                        <th>DCI</th>
+                        <th>Mode de sortie</th>
+                        <th>Unité de sortie</th>
+                        <th>Quantité</th>
+                        <th>Date début / fin</th>
+                        <th>Observation</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var l in _items)
+                    {
+                        <tr>
+                            <td>
+                                @if (CanEdit)
+                                {
+                                    <button type="button" class="btn btn-sm btn-link text-danger p-0" @onclick="() => DeleteAsync(l.Id)">🗑</button>
+                                }
+                            </td>
+                            <td>@(l.Family ?? "Médicament")</td>
+                            <td>@l.Label</td>
+                            <td>@(l.Dci ?? l.Code ?? "—")</td>
+                            <td>Unité</td>
+                            <td>BOITE</td>
+                            <td>@l.Quantity</td>
+                            <td>@(l.DispenseDate?.ToLocalTime().ToString("dd/MM/yyyy") ?? "—")</td>
+                            <td class="text-muted small">—</td>
+                        </tr>
+                    }
+                    @if (_items.Count == 0)
+                    {
+                        <tr><td colspan="9" class="text-center text-muted py-3">Aucun médicament enregistré</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    <p class="hos-pharma-enova__hint">
+        Visualisation des médicaments consommés durant le séjour ; ajoutés au relevé après dispensation.
+    </p>
+</div>
+
+@code {
+    [Parameter] public int AdmissionId { get; set; }
+    [Parameter] public int PatientId { get; set; }
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private List<AdmissionPharmacyLineDto> _items = new();
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+    private string _dci = string.Empty;
+    private string _commercial = string.Empty;
+    private string _ean = string.Empty;
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        _items = (await Billing.ListPharmacyLinesAsync(AdmissionId, PatientId, user, CancellationToken.None)).ToList();
+        _loading = false;
+    }
+
+    private async Task AddAsync()
+    {
+        var label = string.IsNullOrWhiteSpace(_commercial)
+            ? (_dci.Trim().Length > 0 ? _dci.Trim() : "Produit pharmacie")
+            : _commercial.Trim();
+        var code = string.IsNullOrWhiteSpace(_ean) ? _dci.Trim() : _ean.Trim();
+        if (string.IsNullOrWhiteSpace(label))
+        {
+            _error = "Saisissez un nom commercial ou une DCI.";
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        var (ok, err) = await Billing.AddPharmacyLineAsync(AdmissionId, PatientId, label, code, 1, 0, user, CancellationToken.None);
+        _busy = false;
+        if (!ok)
+        {
+            _error = err;
+            return;
+        }
+
+        _commercial = string.Empty;
+        _dci = string.Empty;
+        _ean = string.Empty;
+        await LoadAsync();
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task DeleteAsync(int id)
+    {
+        _busy = true;
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        var (ok, err) = await Billing.DeletePharmacyLineAsync(id, AdmissionId, PatientId, user, CancellationToken.None);
+        _busy = false;
+        if (!ok)
+        {
+            _error = err;
+            return;
+        }
+
+        await LoadAsync();
+        await OnChanged.InvokeAsync();
+    }
+}

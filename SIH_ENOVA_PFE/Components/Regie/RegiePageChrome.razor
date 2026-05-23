@@ -1,0 +1,36 @@
+<section class="reg-enova-page">
+    <header class="reg-enova-titlebar">
+        <h1 class="reg-enova-titlebar__title">@Title</h1>
+    </header>
+
+    @if (Breadcrumbs.Count > 0)
+    {
+        <nav class="reg-enova-crumb" aria-label="Fil d'Ariane">
+            <ol class="reg-enova-crumb__list">
+                @foreach (var (item, index) in Breadcrumbs.Select((b, i) => (b, i)))
+                {
+                    <li class="reg-enova-crumb__item">
+                        @if (item.Href is not null && index < Breadcrumbs.Count - 1)
+                        {
+                            <a href="@item.Href">@item.Label</a>
+                        }
+                        else
+                        {
+                            <span>@item.Label</span>
+                        }
+                    </li>
+                }
+            </ol>
+        </nav>
+    }
+
+    @ChildContent
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public IReadOnlyList<Breadcrumb> Breadcrumbs { get; set; } = Array.Empty<Breadcrumb>();
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    public sealed record Breadcrumb(string Label, string? Href);
+}

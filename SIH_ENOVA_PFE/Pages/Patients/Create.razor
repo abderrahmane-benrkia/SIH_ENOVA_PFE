@@ -13,11 +13,12 @@
 @inject AuthenticationStateProvider AuthState
 @inject NavigationManager Nav
 
-<PageTitle>Nouveau patient — VitaCore</PageTitle>
+<PageTitle>Nouveau patient — Esanté Maroc</PageTitle>
 
-<div class="pat-page">
-    <header class="pat-hero ds-fade-in">
-        <p class="pat-hero__kicker">Création</p>
+<PatientFacturationChrome LeafLabel="Nouveau patient">
+<div class="pat-page pat-page--in-fact-module">
+    <header class="pat-hero pat-hero--compact ds-fade-in">
+        <p class="pat-hero__kicker">Gestion des patients</p>
         <h1 class="pat-hero__title">Créer une identité patient</h1>
         <p class="pat-hero__lead">Dossier unique par établissement propriétaire ; IPP généré automatiquement après enregistrement.</p>
     </header>
@@ -34,6 +35,7 @@
                      OnCancel="Cancel"
                      PhotoChanged="OnPhoto" />
 </div>
+</PatientFacturationChrome>
 
 @code {
     private readonly PatientFormModel _model = new()

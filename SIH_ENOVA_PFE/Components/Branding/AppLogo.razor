@@ -1,0 +1,50 @@
+<img src="@Src"
+
+     class="@Css"
+
+     alt="@AppBranding.AppName"
+
+     width="@Width"
+
+     height="@Height"
+
+     loading="@(Format == AppLogoFormat.Login ? "eager" : "lazy")"
+
+     decoding="async" />
+
+
+
+@code {
+
+    [Parameter] public AppLogoSize Size { get; set; } = AppLogoSize.Md;
+
+    [Parameter] public AppLogoFormat Format { get; set; } = AppLogoFormat.Main;
+
+    [Parameter] public AppLogoVariant Variant { get; set; } = AppLogoVariant.Default;
+
+    [Parameter] public string? CssClass { get; set; }
+
+
+
+    private string Src => AppBranding.ResolveLogoPath(Format, Variant);
+
+    private int Width => AppBranding.GetLogoWidth(Size);
+
+    private int Height => (int)Math.Round(Width / AppBranding.GetLogoAspectRatio(Format, Variant));
+
+
+
+    private string Css => string.Join(" ",
+
+        "app-logo",
+
+        $"app-logo--{Size.ToString().ToLowerInvariant()}",
+
+        $"app-logo--fmt-{Format.ToString().ToLowerInvariant()}",
+
+        Variant == AppLogoVariant.OnDark ? "app-logo--on-dark" : "app-logo--on-light",
+
+        CssClass).Trim();
+
+}
+

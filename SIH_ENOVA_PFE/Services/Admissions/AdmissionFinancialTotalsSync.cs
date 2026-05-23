@@ -14,11 +14,20 @@ public static class AdmissionFinancialTotalsSync
             return;
         }
 
-        var sum = await db.AdmissionPrestations.AsNoTracking()
+        var actes = await db.AdmissionPrestations.AsNoTracking()
             .Where(l => l.PatientAdmissionId == admissionId)
             .SumAsync(l => (decimal?)(l.Quantity * l.UnitPrice), ct) ?? 0m;
+        var sejour = await db.AdmissionStayLines.AsNoTracking()
+            .Where(l => l.PatientAdmissionId == admissionId)
+            .SumAsync(l => (decimal?)l.Total, ct) ?? 0m;
+        var pharma = await db.AdmissionPharmacyLines.AsNoTracking()
+            .Where(l => l.PatientAdmissionId == admissionId)
+            .SumAsync(l => (decimal?)l.Total, ct) ?? 0m;
 
-        adm.TotalGlobal = decimal.Round(sum, 2, MidpointRounding.AwayFromZero);
+        // Forfait hospitalisation : seuls les lignes de séjour comptent (injections, soins infirmiers, etc. exclus).
+        adm.TotalGlobal = adm.ForfaitApplied
+            ? decimal.Round(sejour, 2, MidpointRounding.AwayFromZero)
+            : decimal.Round(actes + sejour + pharma, 2, MidpointRounding.AwayFromZero);
         var (tp, to) = AdmissionTotalsCalculator.ComputePatientOrganismeShares(adm.DebtorType, adm.Organisme, adm.TotalGlobal);
         adm.TotalPatient = tp;
         adm.TotalOrganisme = to;

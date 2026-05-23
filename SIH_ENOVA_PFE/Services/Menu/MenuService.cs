@@ -38,11 +38,56 @@ public class MenuService
 
         var modules = await GetModulesForUserAsync(userId, ct);
 
-        return modules
+        var routes = modules
 
             .Select(m => OfficialModuleCatalog.NormalizeRoute(m.Route))
 
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        routes.Add("/menu");
+
+        routes.Add("/settings");
+
+        if (routes.Contains("/mod/hospitalisations"))
+        {
+            routes.Add("/mod/hospitalisations/entrees-sorties");
+            routes.Add("/mod/hospitalisations/patients-entrants");
+            routes.Add("/mod/hospitalisations/patients-sortants");
+            routes.Add("/mod/hospitalisations/transferts");
+            routes.Add("/mod/hospitalisations/lits-disponibles");
+            routes.Add("/mod/hospitalisations/reservation-lit");
+            routes.Add("/mod/hospitalisations/repas");
+            routes.Add("/mod/hospitalisations/service");
+            routes.Add("/mod/hospitalisations/prestations");
+            routes.Add("/mod/hospitalisations/create");
+            routes.Add("/mod/hospitalisation");
+        }
+
+        if (routes.Contains("/mod/facturation"))
+
+        {
+
+            routes.Add("/patients");
+
+            routes.Add("/mod/facturation/patients");
+
+            routes.Add("/mod/facturation/admissions");
+
+            routes.Add("/mod/facturation/admissions/list");
+
+            routes.Add("/mod/facturation/gestion");
+
+        }
+
+        if (routes.Contains("/mod/park-auto"))
+        {
+            routes.Add("/mod/park-auto/vehicles");
+            routes.Add("/mod/park-auto/missions");
+            routes.Add("/mod/park-auto/maintenance");
+            routes.Add("/mod/park-auto/fuel");
+        }
+
+        return routes;
 
     }
 
@@ -116,7 +161,9 @@ public class MenuService
 
 
 
-        return OrderLikeOfficialCatalog(RoleDefaultModules(roleName).ToList());
+        // Aucun module attribué en base : pas de tuiles métier par défaut (l'admin doit cocher les modules).
+
+        return Array.Empty<MenuModuleDefinition>();
 
     }
 

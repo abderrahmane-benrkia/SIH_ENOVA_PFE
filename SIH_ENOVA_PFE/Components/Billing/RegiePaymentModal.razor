@@ -103,7 +103,17 @@
                 return;
             }
 
-            await OnPaid.InvokeAsync(new RegiePayResult(Detail.Id, amt, _method, string.IsNullOrWhiteSpace(_reference) ? null : _reference.Trim()));
+            await OnPaid.InvokeAsync(new RegiePayResult(
+                Detail.Id,
+                null,
+                amt,
+                _method,
+                string.IsNullOrWhiteSpace(_reference) ? null : _reference.Trim(),
+                null,
+                "L13",
+                RegieCashRegisters.CentraleMereEnfant,
+                null,
+                true));
         }
         finally
         {

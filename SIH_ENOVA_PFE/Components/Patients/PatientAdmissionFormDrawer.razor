@@ -1,9 +1,5 @@
 @using Microsoft.AspNetCore.Components.Authorization
-@using Microsoft.AspNetCore.Components.Forms
 @using SIH_ENOVA_PFE.Services.Admissions
-
-@inject AdmissionService Admissions
-@inject AuthenticationStateProvider AuthState
 
 @if (IsOpen)
 {
@@ -11,276 +7,52 @@
         <button type="button" class="app-modal-backdrop" @onclick="Close" aria-label="Fermer la fenêtre"></button>
         <div class="app-modal-root" @onclick:stopPropagation="true">
             <header class="app-modal-header padm-modal__head">
-                    <div class="padm-modal__head-main">
-                        <div class="padm-modal__head-icon" aria-hidden="true">
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-                                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-                                <path d="M8 7h8M8 11h8M8 15h4" />
-                            </svg>
-                        </div>
-                        <div class="padm-modal__head-text">
-                            <h2 class="padm-modal__title" id="padm-modal-title">@(_isEditMode ? "Modifier l’admission" : "Nouvelle admission")</h2>
-                            <p class="padm-modal__sub">
-                                Patient n° @PatientId
-                                @if (_isEditMode && !string.IsNullOrEmpty(_headerAdmissionNumber))
-                                {
-                                    <span> — N° @(_headerAdmissionNumber)</span>
-                                }
-                                else
-                                {
-                                    <span> — saisie liée au dossier courant.</span>
-                                }
-                            </p>
-                        </div>
+                <div class="padm-modal__head-main">
+                    <div class="padm-modal__head-icon" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                            <path d="M8 7h8M8 11h8M8 15h4" />
+                        </svg>
                     </div>
-                    <button type="button" class="padm-modal__close" @onclick="Close" aria-label="Fermer">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
-                    </button>
+                    <div class="padm-modal__head-text">
+                        <h2 class="padm-modal__title" id="padm-modal-title">Modifier l'admission</h2>
+                        <p class="padm-modal__sub">
+                            Patient n° @PatientId
+                            @if (!string.IsNullOrEmpty(_admissionNumber))
+                            {
+                                <span> — N° @_admissionNumber</span>
+                            }
+                        </p>
+                    </div>
+                </div>
+                <button type="button" class="padm-modal__close" @onclick="Close" aria-label="Fermer">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+                </button>
             </header>
             <div class="app-modal-body padm-modal__body">
-                <EditForm Model="_form" OnValidSubmit="SaveAsync" class="app-modal-edit-form padm-modal__edit-form" @attributes="AdmissionFormHtmlAttributes">
-                        <DataAnnotationsValidator />
-                        @if (!string.IsNullOrEmpty(_error))
-                        {
-                            <div class="padm-modal__alert alert alert-danger border-0" role="alert">@_error</div>
-                        }
-
-                        <div class="padm-modal__card">
-                            <div class="padm-modal__grid">
-                            <div class="padm-modal__field">
-                                <label class="padm-modal__label" for="padm-svc">Service admission <span class="text-danger">*</span></label>
-                                <InputSelect id="padm-svc" class="form-select padm-modal__control" TValue="int" @bind-Value="_form.ServiceHospitalId" @bind-Value:after="OnServiceChangedAsync">
-                                    <option value="0">— Sélectionner —</option>
-                                    @foreach (var s in _services)
-                                    {
-                                        <option value="@s.Id">@s.Name</option>
-                                    }
-                                </InputSelect>
-                                <ValidationMessage For="() => _form.ServiceHospitalId" />
-                            </div>
-                            <div class="padm-modal__field">
-                                <label class="padm-modal__label" for="padm-unit">Unité admission <span class="text-danger">*</span></label>
-                                <InputSelect id="padm-unit" class="form-select padm-modal__control" TValue="int" @bind-Value="_form.HospitalUnitId" disabled="@(_form.ServiceHospitalId <= 0)">
-                                    <option value="0">— Sélectionner —</option>
-                                    @foreach (var u in _units)
-                                    {
-                                        <option value="@u.Id">@u.Name</option>
-                                    }
-                                </InputSelect>
-                                <ValidationMessage For="() => _form.HospitalUnitId" />
-                            </div>
-                            @if (!_isEditMode)
-                            {
-                                <div class="padm-modal__field">
-                                    <label class="padm-modal__label" for="padm-motif">Motif admission <span class="text-danger">*</span></label>
-                                    <InputSelect id="padm-motif" class="form-select padm-modal__control" @bind-Value="_form.MotifAdmission">
-                                        @foreach (var m in _motifOptions)
-                                        {
-                                            <option value="@m">@m</option>
-                                        }
-                                    </InputSelect>
-                                    <ValidationMessage For="() => _form.MotifAdmission" />
-                                </div>
-                                <div class="padm-modal__field">
-                                    <label class="padm-modal__label" for="padm-type">Type admission <span class="text-danger">*</span></label>
-                                    <InputSelect id="padm-type" class="form-select padm-modal__control" @bind-Value="_form.TypeAdmission">
-                                        @foreach (var t in _typeOptions)
-                                        {
-                                            <option value="@t">@t</option>
-                                        }
-                                    </InputSelect>
-                                    <ValidationMessage For="() => _form.TypeAdmission" />
-                                </div>
-                                <div class="padm-modal__field">
-                                    <label class="padm-modal__label" for="padm-date">Date réelle admission <span class="text-danger">*</span></label>
-                                    <InputDate id="padm-date" class="form-control padm-modal__control" @bind-Value="_form.RealAdmissionDate" />
-                                    <ValidationMessage For="() => _form.RealAdmissionDate" />
-                                </div>
-                            }
-                            else
-                            {
-                                <div class="padm-modal__field">
-                                    <span class="padm-modal__label">Motif admission</span>
-                                    <div class="padm-modal__readonly">@_form.MotifAdmission</div>
-                                </div>
-                                <div class="padm-modal__field">
-                                    <span class="padm-modal__label">Type admission</span>
-                                    <div class="padm-modal__readonly">@_form.TypeAdmission</div>
-                                </div>
-                                <div class="padm-modal__field">
-                                    <span class="padm-modal__label">Date réelle admission</span>
-                                    <div class="padm-modal__readonly">@(_form.RealAdmissionDate?.ToString("dd/MM/yyyy") ?? "—")</div>
-                                </div>
-                            }
-                            <div class="padm-modal__field">
-                                <label class="padm-modal__label" for="padm-doc">
-                                    Médecin responsable
-                                    @if (_doctorRequired)
-                                    {
-                                        <span class="text-danger">*</span>
-                                    }
-                                </label>
-                                <InputSelect id="padm-doc" class="form-select padm-modal__control" TValue="int?" @bind-Value="_form.TreatingDoctorId" disabled="@_doctorSelectDisabled">
-                                    @if (_noDoctorsForService)
-                                    {
-                                        <option value="">Aucun médecin disponible</option>
-                                    }
-                                    else
-                                    {
-                                        <option value="">— @( _doctorRequired ? "Sélectionner" : "Optionnel") —</option>
-                                        @foreach (var d in _doctors)
-                                        {
-                                            <option value="@d.Id">@d.DisplayName</option>
-                                        }
-                                    }
-                                </InputSelect>
-                                @if (_noDoctorsForService)
-                                {
-                                    <p class="padm-modal__hint">Aucun compte médecin actif n’est rattaché à ce service.</p>
-                                }
-                            </div>
-                            <div class="padm-modal__field">
-                                <label class="padm-modal__label" for="padm-presc">Médecin prescripteur</label>
-                                <InputSelect id="padm-presc" class="form-select padm-modal__control" TValue="int?" @bind-Value="_form.PrescriberDoctorId" disabled="@_doctorSelectDisabled">
-                                    @if (_noDoctorsForService)
-                                    {
-                                        <option value="">Aucun médecin disponible</option>
-                                    }
-                                    else
-                                    {
-                                        <option value="">— Optionnel —</option>
-                                        @foreach (var d in _doctors)
-                                        {
-                                            <option value="@d.Id">@d.DisplayName</option>
-                                        }
-                                    }
-                                </InputSelect>
-                            </div>
-
-                            <div class="padm-modal__span-full">
-                                <fieldset class="padm-debtor">
-                                    <legend class="padm-modal__label padm-debtor__legend">Débiteur <span class="text-danger">*</span></legend>
-                                    <InputRadioGroup TValue="string" @bind-Value="_form.DebtorCategory" @bind-Value:after="OnDebtorCategoryChanged">
-                                        <div class="padm-debtor__radios">
-                                            @foreach (var cat in AdmissionDebtorCategories.All)
-                                            {
-                                                <label class="padm-debtor__radio">
-                                                    <InputRadio class="form-check-input flex-shrink-0" Value="@cat" />
-                                                    <span>@AdmissionDebtorCategories.DisplayLabel(cat)</span>
-                                                </label>
-                                            }
-                                        </div>
-                                    </InputRadioGroup>
-                                    <ValidationMessage For="() => _form.DebtorCategory" />
-
-                                    <div class="padm-debtor__panel">
-                                        @if (!string.IsNullOrWhiteSpace(_form.Convention))
-                                        {
-                                            <div class="mb-3">
-                                                <span class="padm-debtor__mini">Convention</span>
-                                                <div class="padm-debtor__convention">@_form.Convention</div>
-                                            </div>
-                                        }
-
-                                        @if (AdmissionDebtorRules.UsesOrganismeDropdown(_form.DebtorCategory))
-                                        {
-                                            <div class="mb-3">
-                                                <label class="padm-modal__label">
-                                                    Organisme
-                                                    @if (_form.DebtorCategory == AdmissionDebtorCategories.Mutuelles)
-                                                    {
-                                                        <span class="text-danger">*</span>
-                                                    }
-                                                </label>
-                                                <InputSelect class="form-select padm-modal__control" @bind-Value="_form.Organisme">
-                                                    @foreach (var o in AdmissionDebtorRules.OrganismeOptions(_form.DebtorCategory))
-                                                    {
-                                                        <option value="@o">@o</option>
-                                                    }
-                                                </InputSelect>
-                                            </div>
-                                        }
-                                        else if (AdmissionDebtorRules.FixedOrganisme(_form.DebtorCategory) is not null)
-                                        {
-                                            <div class="mb-3">
-                                                <label class="padm-modal__label">Organisme</label>
-                                                <InputText class="form-control padm-modal__control padm-debtor__readonly" @bind-Value="_form.Organisme" readonly />
-                                            </div>
-                                        }
-
-                                        @if (AdmissionDebtorRules.RequiresMutuelleFields(_form.DebtorCategory))
-                                        {
-                                            <div class="padm-modal__grid padm-modal__grid--nested">
-                                                <div class="padm-modal__field">
-                                                    <label class="padm-modal__label">Numéro d’immatriculation <span class="text-danger">*</span></label>
-                                                    <InputText class="form-control padm-modal__control" @bind-Value="_form.NumeroImmatriculation" autocomplete="off" />
-                                                </div>
-                                                <div class="padm-modal__field">
-                                                    <label class="padm-modal__label">Assuré(e) <span class="text-danger">*</span></label>
-                                                    <InputText class="form-control padm-modal__control" @bind-Value="_form.AssureNom" autocomplete="name" />
-                                                </div>
-                                            </div>
-                                        }
-                                    </div>
-                                </fieldset>
-                            </div>
-
-                            @if (_isEditMode)
-                            {
-                                <div class="padm-modal__span-full">
-                                    <label class="padm-modal__label" for="padm-status">Statut admission <span class="text-danger">*</span></label>
-                                    <InputSelect id="padm-status" class="form-select padm-modal__control" @bind-Value="_form.AdmissionStatus">
-                                        @foreach (var s in AdmissionWorkflowStatuses.EditableOrdered)
-                                        {
-                                            <option value="@s">@s</option>
-                                        }
-                                    </InputSelect>
-                                    <ValidationMessage For="() => _form.AdmissionStatus" />
-                                    <p class="padm-modal__hint">L’annulation définitive se fait via « Annuler » dans la liste des admissions.</p>
-                                </div>
-                            }
-
-                            <div class="padm-modal__span-full">
-                                <label class="padm-modal__label" for="padm-comment">Commentaire</label>
-                                <InputTextArea id="padm-comment" class="form-control padm-modal__control padm-modal__textarea" rows="3" @bind-Value="_form.Commentaire" />
-                            </div>
-
-                            @if (EditingAdmissionId is int admId && admId > 0)
-                            {
-                                <div class="padm-modal__span-full padm-modal__span-full--presta">
-                                    <AdmissionPrestationsPanel @ref="_prestationsPanel"
-                                                             PatientId="PatientId"
-                                                             AdmissionId="admId"
-                                                             CanEditLines="PrestationsEditable" />
-                                </div>
-                            }
-                            </div>
-                        </div>
-                </EditForm>
+                <PatientAdmissionFormPanel PatientId="PatientId"
+                                           EditingAdmissionId="EditingAdmissionId"
+                                           DefaultOrganisme="DefaultOrganisme"
+                                           DefaultDebtorType="DefaultDebtorType"
+                                           DefaultNumeroImmatriculation="DefaultNumeroImmatriculation"
+                                           DefaultAssureNom="DefaultAssureNom"
+                                           FormDomId="padm-admission-drawer-form"
+                                           ShowPageToolbar="false"
+                                           RedirectToFacturationDossierOnCreate="RedirectToFacturationDossierOnCreate"
+                                           OnAdmissionCreated="OnAdmissionCreated"
+                                           OnClose="Close"
+                                           OnSaved="OnSaved" />
             </div>
             <footer class="app-modal-footer padm-modal__foot">
-                        <button type="button" class="padm-modal__btn padm-modal__btn--ghost" @onclick="Close" disabled="@_saving">Annuler</button>
-                        <button type="submit" form="@AdmissionFormDomId" class="padm-modal__btn padm-modal__btn--primary" disabled="@_saving">
-                            @if (_saving)
-                            {
-                                <span class="padm-modal__spinner" aria-hidden="true"></span>
-                                <span>Enregistrement…</span>
-                            }
-                            else
-                            {
-                                <span>@(_isEditMode ? "Mettre à jour" : "Enregistrer")</span>
-                            }
-                        </button>
+                <button type="button" class="padm-modal__btn padm-modal__btn--ghost" @onclick="Close">Annuler</button>
+                <button type="submit" form="padm-admission-drawer-form" class="padm-modal__btn padm-modal__btn--primary">Mettre à jour</button>
             </footer>
         </div>
     </div>
 }
 
 @code {
-    private const string AdmissionFormDomId = "padm-admission-drawer-form";
-    private static readonly Dictionary<string, object> AdmissionFormHtmlAttributes = new() { ["id"] = AdmissionFormDomId };
-
     [Parameter] public int PatientId { get; set; }
     [Parameter] public string? DefaultOrganisme { get; set; }
     [Parameter] public string? DefaultDebtorType { get; set; }
@@ -290,321 +62,26 @@
     [Parameter] public bool IsOpen { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback OnSaved { get; set; }
-    /// <summary>Si défini, après création l’admission reste ouverte en édition avec l’identifiant retourné (prestations).</summary>
     [Parameter] public EventCallback<int> OnAdmissionCreated { get; set; }
+    [Parameter] public bool RedirectToFacturationDossierOnCreate { get; set; }
 
-    private AdmissionPrestationsPanel? _prestationsPanel;
+    [Inject] private AdmissionService Admissions { get; set; } = default!;
+    [Inject] private AuthenticationStateProvider AuthState { get; set; } = default!;
 
-    private readonly AdmissionFormModel _form = new();
-    private List<ServiceHospitalOptionDto> _services = new();
-    private List<HospitalUnitOptionDto> _units = new();
-    private List<DoctorOptionDto> _doctors = new();
-    private List<string> _motifOptions = new();
-    private List<string> _typeOptions = new();
-    private bool _doctorRequired = true;
-    private string? _error;
-    private bool _saving;
-    private string? _selectedServiceName;
-    private bool _wasOpen;
-    private int? _lastEditingKeyWhenOpen;
-    private bool _isEditMode;
-    private string? _headerAdmissionNumber;
-
-    private bool _noDoctorsForService =>
-        _form.ServiceHospitalId > 0 && _doctors.Count == 0;
-
-    private bool _doctorSelectDisabled =>
-        _form.ServiceHospitalId <= 0 || _noDoctorsForService;
-
-    private bool PrestationsEditable =>
-        !string.Equals(_form.AdmissionStatus?.Trim(), AdmissionWorkflowStatuses.Annulee, StringComparison.Ordinal)
-        && !string.Equals(_form.AdmissionStatus?.Trim(), AdmissionWorkflowStatuses.Cloturee, StringComparison.Ordinal);
+    private string? _admissionNumber;
 
     protected override async Task OnParametersSetAsync()
     {
-        if (!IsOpen)
-        {
-            _wasOpen = false;
-            _lastEditingKeyWhenOpen = null;
-            return;
-        }
-
-        var editKey = EditingAdmissionId ?? -1;
-        var shouldInit = !_wasOpen || _lastEditingKeyWhenOpen != editKey;
-        if (!shouldInit)
+        _admissionNumber = null;
+        if (EditingAdmissionId is not int aid)
         {
             return;
         }
 
-        _wasOpen = true;
-        _lastEditingKeyWhenOpen = editKey;
-        _error = null;
-        _services = (await Admissions.GetServicesAsync()).ToList();
-
-        if (EditingAdmissionId is int eid)
-        {
-            await LoadForEditAsync(eid);
-        }
-        else
-        {
-            _isEditMode = false;
-            _headerAdmissionNumber = null;
-            ResetFormDefaults();
-        }
-    }
-
-    private void ResetFormDefaults()
-    {
-        _form.ServiceHospitalId = 0;
-        _form.HospitalUnitId = 0;
-        _form.MotifAdmission = string.Empty;
-        _form.TypeAdmission = string.Empty;
-        _form.RealAdmissionDate = DateOnly.FromDateTime(DateTime.Today);
-        _form.TreatingDoctorId = null;
-        _form.PrescriberDoctorId = null;
-        _form.DebtorCategory = AdmissionDebtorCategories.MapPatientDebtorHint(DefaultDebtorType);
-        _form.Organisme = DefaultOrganisme;
-        _form.NumeroImmatriculation = DefaultNumeroImmatriculation;
-        _form.AssureNom = DefaultAssureNom;
-        _form.Convention = null;
-        _form.Commentaire = null;
-        _form.AdmissionStatus = AdmissionWorkflowStatuses.Ouverte;
-        AdmissionDebtorRules.ApplyCategoryDefaults(_form);
-        ApplyPatientProfileDebtorOverlay();
-        _units = new();
-        _doctors = new();
-        _motifOptions = AdmissionRules.GetMotifOptions(AdmissionRules.ServiceProfile.Other).ToList();
-        _typeOptions = AdmissionRules.GetTypeOptions(AdmissionRules.ServiceProfile.Other).ToList();
-        _form.MotifAdmission = _motifOptions.FirstOrDefault() ?? string.Empty;
-        _form.TypeAdmission = _typeOptions.FirstOrDefault() ?? string.Empty;
-        _selectedServiceName = null;
-        _doctorRequired = true;
-    }
-
-    private async Task LoadForEditAsync(int admissionId)
-    {
-        _isEditMode = true;
         var state = await AuthState.GetAuthenticationStateAsync();
-        var loaded = await Admissions.GetForEditAsync(admissionId, PatientId, state.User);
-        if (loaded is null)
-        {
-            _error = "Admission introuvable, annulée ou hors périmètre.";
-            _isEditMode = false;
-            _headerAdmissionNumber = null;
-            ResetFormDefaults();
-            return;
-        }
-
-        var (src, number) = loaded.Value;
-        _headerAdmissionNumber = number;
-        _form.ServiceHospitalId = src.ServiceHospitalId;
-        _form.HospitalUnitId = src.HospitalUnitId;
-        _form.MotifAdmission = src.MotifAdmission;
-        _form.TypeAdmission = src.TypeAdmission;
-        _form.RealAdmissionDate = src.RealAdmissionDate;
-        _form.TreatingDoctorId = src.TreatingDoctorId;
-        _form.PrescriberDoctorId = src.PrescriberDoctorId;
-        _form.DebtorCategory = src.DebtorCategory;
-        _form.Convention = src.Convention;
-        _form.Organisme = src.Organisme;
-        _form.NumeroImmatriculation = src.NumeroImmatriculation;
-        _form.AssureNom = src.AssureNom;
-        _form.Commentaire = src.Commentaire;
-        _form.AdmissionStatus = src.AdmissionStatus;
-
-        _selectedServiceName = _services.FirstOrDefault(s => s.Id == _form.ServiceHospitalId)?.Name;
-        _doctorRequired = AdmissionRules.IsTreatingDoctorRequired(_selectedServiceName);
-
-        var profile = AdmissionRules.GetProfile(_selectedServiceName);
-        _motifOptions = AdmissionRules.GetMotifOptions(profile).ToList();
-        _typeOptions = AdmissionRules.GetTypeOptions(profile).ToList();
-        EnsureMotifTypeInOptions();
-
-        await ReloadUnitsAndDoctorsAsync(skipMotifTypeDefaults: true);
+        var detail = await Admissions.GetDetailAsync(aid, PatientId, state.User);
+        _admissionNumber = detail?.AdmissionNumber;
     }
 
-    private void EnsureMotifTypeInOptions()
-    {
-        if (!string.IsNullOrWhiteSpace(_form.MotifAdmission) && !_motifOptions.Contains(_form.MotifAdmission))
-        {
-            _motifOptions = new List<string>(_motifOptions) { _form.MotifAdmission };
-        }
-
-        if (!string.IsNullOrWhiteSpace(_form.TypeAdmission) && !_typeOptions.Contains(_form.TypeAdmission))
-        {
-            _typeOptions = new List<string>(_typeOptions) { _form.TypeAdmission };
-        }
-    }
-
-    private async Task ReloadUnitsAndDoctorsAsync(bool skipMotifTypeDefaults)
-    {
-        if (_form.ServiceHospitalId <= 0)
-        {
-            _units = new();
-            _doctors = new();
-            return;
-        }
-
-        _selectedServiceName = _services.FirstOrDefault(s => s.Id == _form.ServiceHospitalId)?.Name;
-        _doctorRequired = AdmissionRules.IsTreatingDoctorRequired(_selectedServiceName);
-
-        if (!skipMotifTypeDefaults)
-        {
-            AdmissionRules.ApplyDefaultMotifAndType(_selectedServiceName, _form);
-        }
-
-        var profile = AdmissionRules.GetProfile(_selectedServiceName);
-        _motifOptions = AdmissionRules.GetMotifOptions(profile).ToList();
-        _typeOptions = AdmissionRules.GetTypeOptions(profile).ToList();
-        if (_isEditMode)
-        {
-            EnsureMotifTypeInOptions();
-        }
-
-        _units = (await Admissions.GetUnitsForServiceAsync(_form.ServiceHospitalId)).ToList();
-        _doctors = (await Admissions.GetDoctorsForServiceAsync(_form.ServiceHospitalId)).ToList();
-
-        var docIds = _doctors.Select(d => d.Id).ToHashSet();
-        if (_form.TreatingDoctorId is int tid && !docIds.Contains(tid))
-        {
-            _form.TreatingDoctorId = null;
-        }
-
-        if (_form.PrescriberDoctorId is int pid && !docIds.Contains(pid))
-        {
-            _form.PrescriberDoctorId = null;
-        }
-
-        if (_doctorRequired && _form.TreatingDoctorId is null && _doctors.Count == 1)
-        {
-            _form.TreatingDoctorId = _doctors[0].Id;
-        }
-
-        if (_units.Count == 1)
-        {
-            _form.HospitalUnitId = _units[0].Id;
-        }
-        else if (_units.All(u => u.Id != _form.HospitalUnitId))
-        {
-            _form.HospitalUnitId = 0;
-        }
-    }
-
-    private async Task OnServiceChangedAsync()
-    {
-        _error = null;
-        if (_form.ServiceHospitalId <= 0)
-        {
-            _units = new();
-            _doctors = new();
-            return;
-        }
-
-        await ReloadUnitsAndDoctorsAsync(skipMotifTypeDefaults: _isEditMode);
-    }
-
-    private void OnDebtorCategoryChanged()
-    {
-        AdmissionDebtorRules.ApplyCategoryDefaults(_form);
-    }
-
-    private void ApplyPatientProfileDebtorOverlay()
-    {
-        var cat = _form.DebtorCategory;
-        if (cat == AdmissionDebtorCategories.Mutuelles)
-        {
-            if (!string.IsNullOrWhiteSpace(DefaultOrganisme) && AdmissionDebtorRules.MutuelleOrganismes.Contains(DefaultOrganisme))
-            {
-                _form.Organisme = DefaultOrganisme;
-            }
-
-            if (!string.IsNullOrWhiteSpace(DefaultNumeroImmatriculation))
-            {
-                _form.NumeroImmatriculation = DefaultNumeroImmatriculation;
-            }
-
-            if (!string.IsNullOrWhiteSpace(DefaultAssureNom))
-            {
-                _form.AssureNom = DefaultAssureNom;
-            }
-
-            return;
-        }
-
-        if (AdmissionDebtorRules.UsesOrganismeDropdown(cat)
-            && !string.IsNullOrWhiteSpace(DefaultOrganisme)
-            && AdmissionDebtorRules.OrganismeOptions(cat).Contains(DefaultOrganisme))
-        {
-            _form.Organisme = DefaultOrganisme;
-        }
-    }
-
-    private async Task SaveAsync()
-    {
-        _error = null;
-        var state = await AuthState.GetAuthenticationStateAsync();
-        var user = state.User;
-        if (_doctorRequired && _form.TreatingDoctorId is null)
-        {
-            _error = "Le médecin responsable est obligatoire pour cette admission.";
-            return;
-        }
-
-        AdmissionDebtorRules.ApplyCategoryDefaults(_form);
-        if (AdmissionDebtorRules.Validate(_form) is { } dErr)
-        {
-            _error = dErr;
-            return;
-        }
-
-        _saving = true;
-        try
-        {
-            int? createdAdmissionId = null;
-            if (_isEditMode && EditingAdmissionId is int aid)
-            {
-                var (ok, err) = await Admissions.UpdateAsync(aid, PatientId, _form, user);
-                if (!ok)
-                {
-                    _error = err ?? "Mise à jour impossible.";
-                    return;
-                }
-            }
-            else
-            {
-                var (ok, err, newId) = await Admissions.CreateAsync(PatientId, _form, user);
-                if (!ok)
-                {
-                    _error = err ?? "Enregistrement impossible.";
-                    return;
-                }
-
-                createdAdmissionId = newId;
-            }
-
-            await OnSaved.InvokeAsync();
-
-            if (createdAdmissionId is int nid && OnAdmissionCreated.HasDelegate)
-            {
-                await OnAdmissionCreated.InvokeAsync(nid);
-                if (_prestationsPanel is not null)
-                {
-                    await _prestationsPanel.RefreshAsync();
-                }
-
-                return;
-            }
-
-            await Close();
-        }
-        finally
-        {
-            _saving = false;
-        }
-    }
-
-    private async Task Close()
-    {
-        await OnClose.InvokeAsync();
-    }
+    private Task Close() => OnClose.InvokeAsync();
 }

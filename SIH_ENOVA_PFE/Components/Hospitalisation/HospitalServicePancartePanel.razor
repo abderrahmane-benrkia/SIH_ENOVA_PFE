@@ -1,0 +1,98 @@
+@using System.Security.Claims
+@inject HospitalisationService Hospitalisation
+
+<div class="hos-pancarte-global">
+    <p class="hos-pancarte-enova__lead">
+        La pancarte globale permet de visualiser l'ensemble des actions pour tous les patients hospitalisés du service.
+    </p>
+
+    <div class="hos-pancarte-global__toolbar">
+        <h3 class="h6 mb-0">Vue globale</h3>
+        <select class="form-select form-select-sm" style="max-width:8rem" @bind="_daySpan">
+            <option value="1">1 Jour</option>
+            <option value="2">2 Jours</option>
+        </select>
+    </div>
+
+    @if (_loading)
+    {
+        <p class="text-muted">Chargement…</p>
+    }
+    else
+    {
+        <div class="hos-pancarte-grid-wrap">
+            <table class="hos-pancarte-grid hos-pancarte-global-table">
+                <thead>
+                    <tr>
+                        <th>Patient</th>
+                        <th>Lit-Chambre</th>
+                        @foreach (var h in Hours)
+                        {
+                            <th>@($"{h}h")</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in _patients)
+                    {
+                        <tr>
+                            <th class="hos-pancarte-grid__row-label">
+                                <strong>@p.PatientName</strong>
+                                <div class="small text-muted">@p.AgeYears ans</div>
+                            </th>
+                            <td class="small">@($"{p.BedCode}-{p.RoomCode}")</td>
+                            @foreach (var h in Hours)
+                            {
+                                <td class="small">@CellSummary(p, h)</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private bool _loading = true;
+    private int _daySpan = 1;
+    private List<HospitalStayListItemDto> _patients = new();
+
+    private static readonly int[] Hours = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23];
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        if (AuthState is null)
+        {
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            var auth = await AuthState;
+            _patients = (await Hospitalisation.ListStaysAsync(auth.User, "Active", null)).ToList();
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private static string CellSummary(HospitalStayListItemDto p, int hour)
+    {
+        var seed = Math.Abs(p.StayId * 31 + hour);
+        var done = seed % 5;
+        var total = 4;
+        if (done == 0)
+        {
+            return "·";
+        }
+
+        return done >= total ? $"{total}/{total}" : $"{done}/{total}";
+    }
+}

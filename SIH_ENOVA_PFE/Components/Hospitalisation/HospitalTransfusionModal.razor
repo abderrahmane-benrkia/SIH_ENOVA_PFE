@@ -1,0 +1,199 @@
+@if (Visible)
+{
+    <div class="app-modal-overlay" tabindex="-1" role="dialog" aria-modal="true">
+        <button type="button" class="app-modal-backdrop" @onclick="Close" aria-label="Fermer"></button>
+        <div class="app-modal-root hos-tx-modal" @onclick:stopPropagation="true">
+            <header class="app-modal-header">
+                <h2 class="h5 mb-0">Nouvelle Transfusion</h2>
+                <button type="button" class="btn-close" @onclick="Close"></button>
+            </header>
+            <div class="app-modal-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small">Date et Heure transfusion</label>
+                        <input type="datetime-local" class="form-control form-control-sm" value="@_performedLocal" @onchange="OnPerformedChange" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Numéro de poche</label>
+                        <input class="form-control form-control-sm" @bind="_bagNumber" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Type PSL</label>
+                        <select class="form-select form-select-sm" @bind="_product">
+                            <option value="">Non défini</option>
+                            <option value="CGR">CGR</option>
+                            <option value="PFC">PFC</option>
+                            <option value="CP">CP</option>
+                            <option value="AUTRE">AUTRE</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Rhésus</label>
+                        <div class="d-flex gap-3 mt-1">
+                            <label class="form-check-label small">
+                                <input type="radio" name="rhesus" checked="@(_rhesus == "+")" @onchange='() => _rhesus = "+"' /> Rhésus +
+                            </label>
+                            <label class="form-check-label small">
+                                <input type="radio" name="rhesus" checked="@(_rhesus == "-")" @onchange='() => _rhesus = "-"' /> Rhésus -
+                            </label>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Date de péremption</label>
+                        <input type="date" class="form-control form-control-sm" value="@_expiryDate" @onchange="OnExpiryChange" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Réalisé par</label>
+                        <select class="form-select form-select-sm" @bind="_performedBy">
+                            <option value="">(Non défini)</option>
+                            @if (!string.IsNullOrWhiteSpace(DefaultDoctorName))
+                            {
+                                <option value="@DefaultDoctorName">@DefaultDoctorName</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Groupe Sanguin</label>
+                        <select class="form-select form-select-sm" @bind="_bloodGroup">
+                            <option value="">—</option>
+                            <option value="A">A</option>
+                            <option value="B">B</option>
+                            <option value="AB">AB</option>
+                            <option value="O">O</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Autorisé par</label>
+                        <select class="form-select form-select-sm" @bind="_authorizedBy">
+                            <option value="">(Non défini)</option>
+                            @if (!string.IsNullOrWhiteSpace(DefaultDoctorName))
+                            {
+                                <option value="@DefaultDoctorName">@DefaultDoctorName</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Phénotype étendu</label>
+                        <input class="form-control form-control-sm" @bind="_phenotype" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Incidents</label>
+                        <div class="form-check form-switch mt-2">
+                            <input class="form-check-input" type="checkbox" @bind="_hasIncidents" id="tx-incidents" />
+                            <label class="form-check-label small" for="tx-incidents">Déclarer un incident</label>
+                        </div>
+                        @if (_hasIncidents)
+                        {
+                            <input class="form-control form-control-sm mt-1" placeholder="Description…" @bind="_incidentText" />
+                        }
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small">Précisions</label>
+                        <textarea class="form-control form-control-sm" rows="2" @bind="_details"></textarea>
+                    </div>
+                </div>
+            </div>
+            <footer class="app-modal-footer d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-outline-danger btn-sm" @onclick="Close">Fermer</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="Reset">Réinitialiser</button>
+                <button type="button" class="btn btn-primary btn-sm" @onclick="Save">Enregistrer</button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public string? DefaultDoctorName { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<HospitalTransfusionFormModel> OnSave { get; set; }
+
+    private string _product = "CGR";
+    private string _bagNumber = "1";
+    private string _bloodGroup = string.Empty;
+    private string _rhesus = "+";
+    private string _expiryDate = string.Empty;
+    private string _phenotype = string.Empty;
+    private string _authorizedBy = string.Empty;
+    private string _performedBy = string.Empty;
+    private string _details = string.Empty;
+    private bool _hasIncidents;
+    private string _incidentText = string.Empty;
+    private string _performedLocal = DateTime.Now.ToString("yyyy-MM-ddTHH:mm");
+    private DateTime _performedUtc = DateTime.UtcNow;
+
+    protected override void OnParametersSet()
+    {
+        if (Visible && string.IsNullOrWhiteSpace(_authorizedBy) && !string.IsNullOrWhiteSpace(DefaultDoctorName))
+        {
+            _authorizedBy = DefaultDoctorName;
+        }
+    }
+
+    private void OnPerformedChange(ChangeEventArgs e)
+    {
+        _performedLocal = e.Value?.ToString() ?? _performedLocal;
+        if (DateTime.TryParse(_performedLocal, out var local))
+        {
+            _performedUtc = local.ToUniversalTime();
+        }
+    }
+
+    private void OnExpiryChange(ChangeEventArgs e) =>
+        _expiryDate = e.Value?.ToString() ?? _expiryDate;
+
+    private async Task Close() => await OnClose.InvokeAsync();
+
+    private void Reset()
+    {
+        _product = "CGR";
+        _bagNumber = "1";
+        _bloodGroup = string.Empty;
+        _rhesus = "+";
+        _expiryDate = string.Empty;
+        _phenotype = string.Empty;
+        _authorizedBy = DefaultDoctorName ?? string.Empty;
+        _performedBy = string.Empty;
+        _details = string.Empty;
+        _hasIncidents = false;
+        _incidentText = string.Empty;
+        _performedLocal = DateTime.Now.ToString("yyyy-MM-ddTHH:mm");
+        _performedUtc = DateTime.UtcNow;
+    }
+
+    private async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(_product))
+        {
+            return;
+        }
+
+        var groupDisplay = string.IsNullOrWhiteSpace(_bloodGroup)
+            ? null
+            : $"{_bloodGroup.Trim()} / Rhésus {_rhesus}";
+
+        await OnSave.InvokeAsync(new HospitalTransfusionFormModel(
+            _product,
+            groupDisplay,
+            _performedUtc,
+            _hasIncidents ? _incidentText : null,
+            new HospitalTransfusionMeta
+            {
+                BagNumber = _bagNumber,
+                ExpiryDate = _expiryDate,
+                BloodGroup = _bloodGroup,
+                Rhesus = _rhesus,
+                Phenotype = _phenotype,
+                AuthorizedBy = _authorizedBy,
+                PerformedBy = _performedBy,
+                Details = _details,
+            }));
+    }
+
+    public sealed record HospitalTransfusionFormModel(
+        string ProductType,
+        string? PatientBloodGroup,
+        DateTime PerformedAtUtc,
+        string? Incidents,
+        HospitalTransfusionMeta Meta);
+}

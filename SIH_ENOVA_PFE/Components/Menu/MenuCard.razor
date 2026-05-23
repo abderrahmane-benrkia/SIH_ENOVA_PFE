@@ -1,17 +1,41 @@
 @using SIH_ENOVA_PFE.Services.Menu
 
-<a class="menu-card" href="@Module.Route">
-    <div class="menu-card__inner">
-        <div class="menu-card__icon" aria-hidden="true">
-            @IconMarkup
+@if (Disabled)
+{
+    <article class="menu-card menu-card--disabled" aria-disabled="true" title="@DisabledHint">
+        <div class="menu-card__inner">
+            <div class="menu-card__icon" aria-hidden="true">
+                @IconMarkup
+            </div>
+            <h2 class="menu-card__title">@Module.Title</h2>
+            @if (!string.IsNullOrWhiteSpace(DisabledHint))
+            {
+                <p class="menu-card__hint">@DisabledHint</p>
+            }
         </div>
-        <h2 class="menu-card__title">@Module.Title</h2>
-    </div>
-</a>
+    </article>
+}
+else
+{
+    <a class="menu-card" href="@Module.Route">
+        <div class="menu-card__inner">
+            <div class="menu-card__icon" aria-hidden="true">
+                @IconMarkup
+            </div>
+            <h2 class="menu-card__title">@Module.Title</h2>
+        </div>
+    </a>
+}
 
 @code {
     [Parameter, EditorRequired]
     public MenuModuleDefinition Module { get; set; } = default!;
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    [Parameter]
+    public string? DisabledHint { get; set; }
 
     private RenderFragment IconMarkup => Module.IconKey switch
     {
@@ -21,6 +45,7 @@
         "pill" => PillIcon,
         "bed" => BedIcon,
         "ambulance" => AmbulanceIcon,
+        "car" => CarIcon,
         "scalpel" => ScalpelIcon,
         "cash" => CashIcon,
         "wallet" => WalletIcon,
@@ -96,6 +121,17 @@
         builder.AddAttribute(3, "stroke", "currentColor");
         builder.AddAttribute(4, "stroke-width", "1.75");
         builder.AddMarkupContent(5, "<path d=\"M7 17h.01\"/><path d=\"M17 17h.01\"/><path d=\"M5 17h14v-5H5v5Z\"/><path d=\"M5 12V7h3l3-3h4l2 3h3v5\"/><circle cx=\"7\" cy=\"17\" r=\"2\"/><circle cx=\"17\" cy=\"17\" r=\"2\"/>");
+        builder.CloseElement();
+    };
+
+    private static RenderFragment CarIcon => builder =>
+    {
+        builder.OpenElement(0, "svg");
+        builder.AddAttribute(1, "viewBox", "0 0 24 24");
+        builder.AddAttribute(2, "fill", "none");
+        builder.AddAttribute(3, "stroke", "currentColor");
+        builder.AddAttribute(4, "stroke-width", "1.75");
+        builder.AddMarkupContent(5, "<path d=\"M7 17h10M5 11l1-4h12l1 4M6 11v6h12v-6\"/><circle cx=\"7.5\" cy=\"17.5\" r=\"1.5\"/><circle cx=\"16.5\" cy=\"17.5\" r=\"1.5\"/>");
         builder.CloseElement();
     };
 

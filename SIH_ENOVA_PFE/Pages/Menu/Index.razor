@@ -17,7 +17,7 @@
 @inject CurrentEstablishmentService CurrentEtab
 @inject NationalShellUi NationalShellUi
 
-<PageTitle>Menu principal — VitaCore</PageTitle>
+<PageTitle>Menu principal — @AppBranding.AppName</PageTitle>
 
 @if (_isNationalAdmin)
 {
@@ -230,31 +230,8 @@ else
     private string? _role;
     private IReadOnlyList<MenuModuleDefinition>? _modules;
 
-    private IReadOnlyList<MenuModuleDefinition> VisibleCenterModules
-    {
-        get
-        {
-            if (_modules is null)
-            {
-                return Array.Empty<MenuModuleDefinition>();
-            }
-
-            if (IsAdminRole(_role))
-            {
-                return _modules;
-            }
-
-            if (IsMedecinRole(_role))
-            {
-                return DoctorCenterModules();
-            }
-
-            return _modules;
-        }
-    }
-
-    private static readonly MenuModuleDefinition DoctorHospitalisationCenterCard =
-        new("hospitalisation-center", "Hospitalisation", "/mod/hospitalisations", "bed");
+    private IReadOnlyList<MenuModuleDefinition> VisibleCenterModules =>
+        _modules ?? Array.Empty<MenuModuleDefinition>();
 
     /// <summary>Grille centrée pour les profils agent de saisie (peu de tuiles).</summary>
     private bool _compactMenuGrid;
@@ -340,23 +317,6 @@ else
         Rbac.IsNationalAdmin(role)
         || Rbac.IsLocalAdmin(role)
         || string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsMedecinRole(string? role) => Rbac.IsIn(role, Rbac.MedecinOnly);
-
-    private IReadOnlyList<MenuModuleDefinition> DoctorCenterModules()
-    {
-        var list = new List<MenuModuleDefinition>();
-        var dossier = _modules?.FirstOrDefault(m =>
-            string.Equals(m.Route, "/mod/dossier-consultation", StringComparison.OrdinalIgnoreCase));
-
-        if (dossier is not null)
-        {
-            list.Add(dossier);
-        }
-
-        list.Add(DoctorHospitalisationCenterCard);
-        return list;
-    }
 
     public void Dispose()
     {

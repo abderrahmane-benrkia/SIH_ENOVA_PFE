@@ -3,49 +3,38 @@
 @layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
 @rendermode InteractiveServer
 
+@using SIH_ENOVA_PFE.Components.Menu
 @using SIH_ENOVA_PFE.Security
+@using SIH_ENOVA_PFE.Services.Menu
 
 <PageTitle>Facturation — Admissions</PageTitle>
 
-<div class="fact-mod">
-    <p class="fact-mod__crumb">
-        <a href="/menu">Accueil</a>
-        <span class="fact-mod__crumb-sep">/</span>
-        <a href="/mod/facturation">Facturation</a>
-        <span class="fact-mod__crumb-sep">/</span>
-        <span>Admissions</span>
+<section class="menu-page" aria-labelledby="fact-adm-heading">
+    <p class="menu-page__back">
+        <a href="/mod/facturation">← Gestion de facturation</a>
     </p>
 
-    <div class="fact-mod-layout">
-        <FacturationModuleNav />
+    <header class="menu-page__head">
+        <h1 id="fact-adm-heading" class="menu-page__title">Admissions — facturation</h1>
+        <p class="menu-page__lead">
+            Accès aux admissions à facturer. Les pré-admissions ne font pas partie de ce périmètre VitaCore.
+        </p>
+    </header>
 
-        <div class="fact-mod-main">
-            <header class="fact-mod__hero">
-                <p class="fact-mod__kicker">Gestion des admissions</p>
-                <h1 class="fact-mod__title">Admissions — facturation</h1>
-                <p class="fact-mod__lead">
-                    Accès aux admissions à facturer. Les pré-admissions ne font pas partie de ce périmètre VitaCore.
-                </p>
-            </header>
-
-            <div class="fact-mod-panel">
-                <div class="fact-mod-menu-grid">
-                    <a class="fact-mod-menu-card" href="/patients">
-                        <h2 class="fact-mod-menu-card__title">Liste des admissions</h2>
-                        <p class="fact-mod-menu-card__desc">
-                            Ouvrir un patient, puis l’onglet Admissions du dossier pour créer ou suivre une admission.
-                        </p>
-                    </a>
-                    <div class="fact-mod-menu-card fact-mod-menu-card--soon">
-                        <h2 class="fact-mod-menu-card__title">Liste des admissions incomplètes</h2>
-                        <p class="fact-mod-menu-card__desc">Contrôle des dossiers à compléter avant facturation.</p>
-                    </div>
-                    <div class="fact-mod-menu-card fact-mod-menu-card--soon">
-                        <h2 class="fact-mod-menu-card__title">Médicaments à facturer</h2>
-                        <p class="fact-mod-menu-card__desc">Prestations médicamenteuses en attente de facturation.</p>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="menu-grid menu-grid--balanced">
+        <MenuCard Module="_listeAdmissions" />
+        <MenuCard Module="_admission" />
     </div>
-</div>
+
+    <p class="menu-page__hint mt-3">
+        « Liste des admissions » ouvre la recherche patients ; « Admission » ouvre le menu admissions facturation.
+    </p>
+</section>
+
+@code {
+    private static readonly MenuModuleDefinition _listeAdmissions =
+        new("fact-adm-liste", "Liste des admissions", "/mod/facturation/admissions/list", "clipboard");
+
+    private static readonly MenuModuleDefinition _admission =
+        new("fact-adm-admission", "Générer facture", "/mod/facturation/gestion", "invoice");
+}

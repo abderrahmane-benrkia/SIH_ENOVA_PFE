@@ -1,0 +1,31 @@
+@using SIH_ENOVA_PFE.Services.Admissions
+@using SIH_ENOVA_PFE.Services.Patients
+
+<section class="pat-section">
+    <h2 class="pat-section__title">@(Title ?? "Organisme complémentaire")</h2>
+    @if (Detail is null)
+    {
+        <p class="text-muted mb-0">—</p>
+    }
+    else
+    {
+        <div class="pat-kv">
+            @{
+                var debtKey = Detail.DefaultDebtorType ?? Detail.DebtorType ?? string.Empty;
+            }
+            <div class="pat-kv__row"><span class="pat-kv__k">Catégorie débiteur</span><span class="pat-kv__v">@(string.IsNullOrEmpty(debtKey) ? "—" : AdmissionDebtorCategories.DisplayLabel(debtKey))</span></div>
+            <div class="pat-kv__row"><span class="pat-kv__k">Convention</span><span class="pat-kv__v">@(Detail.DefaultConvention ?? Detail.Insurance ?? "—")</span></div>
+            <div class="pat-kv__row"><span class="pat-kv__k">Organisme</span><span class="pat-kv__v">@(Detail.DefaultOrganisme ?? Detail.Organisme ?? "—")</span></div>
+            @if (debtKey == AdmissionDebtorCategories.Mutuelles)
+            {
+                <div class="pat-kv__row"><span class="pat-kv__k">N° immatriculation</span><span class="pat-kv__v">@(Detail.DefaultNumeroImmatriculation ?? "—")</span></div>
+                <div class="pat-kv__row"><span class="pat-kv__k">Assuré(e)</span><span class="pat-kv__v">@(Detail.DefaultAssureNom ?? "—")</span></div>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter] public PatientDetailDto? Detail { get; set; }
+    [Parameter] public string? Title { get; set; }
+}

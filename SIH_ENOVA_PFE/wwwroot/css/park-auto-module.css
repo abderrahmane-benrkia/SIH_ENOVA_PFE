@@ -1,0 +1,316 @@
+/* Parc Automobile — VitaCore */
+
+.pa-module-sidebar {
+    background: linear-gradient(180deg, #0c4a6e 0%, #0369a1 42%, #0284c7 100%) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.12) !important;
+    box-shadow: 8px 0 32px rgba(3, 105, 161, 0.35);
+    color: #fff;
+}
+
+.pa-module-sidebar__brand {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.5rem 0.55rem 1rem;
+}
+
+.pa-module-sidebar__logo {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #7dd3fc, #bae6fd);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+
+.pa-module-sidebar__logo-text {
+    font-weight: 800;
+    font-size: 1.05rem;
+    color: #fff;
+}
+
+.pa-module-sidebar__scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    padding: 0 0.25rem 1rem;
+}
+
+.pa-module-sidebar__module-head {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.35rem 0.5rem 0.65rem;
+}
+
+.pa-module-sidebar__module-title {
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+}
+
+.pa-module-sidebar__rule {
+    margin: 0 0.45rem 0.85rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.pa-module-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.pa-module-nav__link {
+    display: block;
+    padding: 0.55rem 0.75rem;
+    border-radius: 10px;
+    color: rgba(255, 255, 255, 0.88);
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.pa-module-nav__link:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    transform: translateX(2px);
+}
+
+.pa-module-nav__link--active {
+    background: rgba(255, 255, 255, 0.2);
+    color: #fff;
+    font-weight: 700;
+}
+
+.pa-module-sidebar__back {
+    margin-top: auto;
+    padding: 0.75rem 0.5rem 0;
+    color: rgba(255, 255, 255, 0.75);
+    font-size: 0.85rem;
+    text-decoration: none;
+}
+
+.ds-shell--park-auto .ds-main {
+    background: linear-gradient(160deg, #f0f9ff 0%, #e0f2fe 35%, #f8fafc 100%);
+}
+
+.pa-page {
+    padding: 0.5rem 0 2rem;
+    max-width: 1400px;
+}
+
+.pa-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    padding: 1.25rem 1.5rem;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(14, 116, 144, 0.12);
+    box-shadow: 0 8px 32px rgba(3, 105, 161, 0.08);
+}
+
+.pa-banner__kicker {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #0369a1;
+    margin: 0 0 0.25rem;
+}
+
+.pa-banner__title {
+    font-size: 1.65rem;
+    font-weight: 800;
+    margin: 0;
+    color: #0c4a6e;
+}
+
+.pa-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.pa-kpi {
+    padding: 1.1rem 1.2rem;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid rgba(14, 116, 144, 0.1);
+    box-shadow: 0 4px 20px rgba(3, 105, 161, 0.06);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pa-kpi:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 28px rgba(3, 105, 161, 0.12);
+}
+
+.pa-kpi__label {
+    font-size: 0.78rem;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 0.35rem;
+}
+
+.pa-kpi__value {
+    font-size: 1.75rem;
+    font-weight: 800;
+    color: #0c4a6e;
+    line-height: 1.1;
+}
+
+.pa-kpi--accent {
+    border-color: rgba(38, 180, 196, 0.35);
+    background: linear-gradient(135deg, rgba(224, 247, 250, 0.95), rgba(255, 255, 255, 0.9));
+}
+
+.pa-kpi--urgent {
+    border-color: rgba(220, 38, 38, 0.25);
+    background: linear-gradient(135deg, rgba(254, 226, 226, 0.9), rgba(255, 255, 255, 0.92));
+}
+
+.pa-kpi--urgent .pa-kpi__value {
+    color: #b91c1c;
+}
+
+.pa-link {
+    color: #0369a1;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.pa-link:hover {
+    text-decoration: underline;
+}
+
+.pa-card {
+    background: rgba(255, 255, 255, 0.88);
+    border-radius: 14px;
+    border: 1px solid rgba(14, 116, 144, 0.1);
+    box-shadow: 0 4px 24px rgba(3, 105, 161, 0.06);
+    padding: 1.25rem;
+    margin-bottom: 1.25rem;
+}
+
+.pa-card__title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #0c4a6e;
+    margin: 0 0 1rem;
+}
+
+.pa-chart__bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+    height: 140px;
+    padding-top: 0.5rem;
+}
+
+.pa-chart__bar-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: 100%;
+    justify-content: flex-end;
+}
+
+.pa-chart__bar {
+    width: 100%;
+    max-width: 48px;
+    background: linear-gradient(180deg, #38bdf8, #0284c7);
+    border-radius: 6px 6px 2px 2px;
+    min-height: 4px;
+    transition: height 0.3s ease;
+}
+
+.pa-chart__label {
+    font-size: 0.65rem;
+    color: #64748b;
+    margin-top: 0.35rem;
+    text-align: center;
+}
+
+.pa-badge {
+    display: inline-block;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.pa-badge--dispo { background: #dcfce7; color: #166534; }
+.pa-badge--mission { background: #dbeafe; color: #1e40af; }
+.pa-badge--maint { background: #fef3c7; color: #92400e; }
+.pa-badge--hors { background: #fee2e2; color: #991b1b; }
+.pa-badge--urgent { background: #fecaca; color: #b91c1c; }
+.pa-badge--done { background: #e2e8f0; color: #334155; }
+
+.pa-alert {
+    padding: 0.75rem 1rem;
+    border-radius: 10px;
+    border-left: 4px solid;
+    margin-bottom: 0.5rem;
+    font-size: 0.88rem;
+}
+
+.pa-alert--warning { background: #fffbeb; border-color: #f59e0b; }
+.pa-alert--danger { background: #fef2f2; border-color: #ef4444; }
+
+.pa-table-wrap {
+    overflow-x: auto;
+    border-radius: 12px;
+}
+
+.pa-table {
+    width: 100%;
+    margin: 0;
+    font-size: 0.88rem;
+}
+
+.pa-table thead th {
+    background: #f0f9ff;
+    color: #0c4a6e;
+    font-weight: 700;
+    border-bottom: 2px solid #bae6fd;
+    white-space: nowrap;
+}
+
+.pa-table tbody tr {
+    transition: background 0.12s ease;
+}
+
+.pa-table tbody tr:hover {
+    background: #f0f9ff;
+}
+
+.pa-skeleton {
+    height: 120px;
+    border-radius: 12px;
+    background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+    background-size: 200% 100%;
+    animation: pa-shimmer 1.2s infinite;
+}
+
+@keyframes pa-shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+.pa-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: flex-end;
+    margin-bottom: 1rem;
+}

@@ -1,0 +1,160 @@
+@page "/mod/regie/receptions"
+@attribute [Authorize(Roles = Rbac.RegieModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Components.Regie
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Services.Billing
+
+@inject RegieService RegieBilling
+@inject AuthenticationStateProvider AuthState
+
+<PageTitle>Réception des transferts — Régie</PageTitle>
+
+<RegiePageChrome Title="Gestion des réceptions de transferts"
+                 Breadcrumbs="_breadcrumbs">
+    @if (!string.IsNullOrEmpty(_banner))
+    {
+        <div class="alert alert-success mx-3 py-2 small">@_banner</div>
+    }
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger mx-3 py-2 small">@_error</div>
+    }
+
+    <section class="reg-enova-filter">
+        <h2 class="reg-enova-filter__title">Critères de recherche</h2>
+        <div class="row g-2">
+            <div class="col-md-3">
+                <label class="form-label small">Date de transfert entre</label>
+                <input type="date" class="form-control form-control-sm" @bind="_from" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Et</label>
+                <input type="date" class="form-control form-control-sm" @bind="_to" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">N° de transfert</label>
+                <input class="form-control form-control-sm" @bind="_transferNumber" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Opérateur de transfert</label>
+                <input class="form-control form-control-sm" @bind="_operator" placeholder="<< Non défini >>" />
+            </div>
+        </div>
+        <div class="reg-enova-filter__actions">
+            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ResetAsync">Réinitialiser</button>
+            <button type="button" class="btn btn-sm btn-primary reg-enova-btn-search" @onclick="SearchAsync">Rechercher</button>
+            <button type="button" class="btn btn-sm btn-success" disabled="@_selectedId is null" @onclick='() => ReceiveAsync(EncaissementTransferStatuses.Recu)'>Recevoir le transfert</button>
+            <button type="button" class="btn btn-sm btn-warning" disabled="@_selectedId is null" @onclick='() => ReceiveAsync(EncaissementTransferStatuses.RecuAvecReserve)'>Recevoir avec réserve</button>
+            <button type="button" class="btn btn-sm btn-danger" disabled="@_selectedId is null" @onclick='() => ReceiveAsync(EncaissementTransferStatuses.Refuse)'>Refuser le transfert</button>
+        </div>
+    </section>
+
+    <section class="reg-results">
+        <div class="reg-results__head">
+            <h2 class="h6 mb-0">Réception des transferts</h2>
+            <span class="reg-results__count">@_rows.Count transfert(s)</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover reg-table mb-0">
+                <thead>
+                    <tr>
+                        <th></th>
+                        <th>N° transfert</th>
+                        <th>Date</th>
+                        <th>Opérateur transfert</th>
+                        <th>Caisse</th>
+                        <th>Espèce</th>
+                        <th>Chèque</th>
+                        <th>TPE</th>
+                        <th>Virement</th>
+                        <th>Statut</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in _rows)
+                    {
+                        <tr>
+                            <td>
+                                <input type="radio" name="transferPick" checked="@(_selectedId == r.Id)" @onchange="() => _selectedId = r.Id" />
+                            </td>
+                            <td>@r.Id</td>
+                            <td>@r.TransferDateUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>@r.OperatorName</td>
+                            <td class="small">@r.CashRegisterTo</td>
+                            <td>@r.AmountCash.ToString("N2")</td>
+                            <td>@r.AmountCheque.ToString("N2")</td>
+                            <td>@r.AmountTpe.ToString("N2")</td>
+                            <td>@r.AmountVirement.ToString("N2")</td>
+                            <td>@r.Status</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</RegiePageChrome>
+
+@code {
+    private static readonly IReadOnlyList<RegiePageChrome.Breadcrumb> _breadcrumbs =
+    [
+        new("Accueil", "/menu"),
+        new("Gestion de la régie", RegieNav.Base),
+        new("Réception des transferts", null),
+    ];
+
+    private List<RegieTransferRowDto> _rows = new();
+    private int? _selectedId;
+    private string? _banner;
+    private string? _error;
+    private DateTime? _from;
+    private DateTime? _to;
+    private string _transferNumber = string.Empty;
+    private string _operator = string.Empty;
+
+    protected override async Task OnInitializedAsync() => await SearchAsync();
+
+    private async Task SearchAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _rows = (await RegieBilling.SearchTransfersForReceptionAsync(new RegieTransferReceptionSearchFilter
+        {
+            TransferFromUtc = _from?.ToUniversalTime(),
+            TransferToUtc = _to?.Date.AddDays(1).ToUniversalTime(),
+            TransferNumber = _transferNumber,
+            OperatorName = _operator,
+        }, state.User)).ToList();
+        _selectedId = null;
+    }
+
+    private async Task ResetAsync()
+    {
+        _from = null;
+        _to = null;
+        _transferNumber = string.Empty;
+        _operator = string.Empty;
+        await SearchAsync();
+    }
+
+    private async Task ReceiveAsync(string status)
+    {
+        if (_selectedId is null)
+        {
+            return;
+        }
+
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var (ok, err) = await RegieBilling.ReceiveTransferAsync(_selectedId.Value, status, state.User);
+        if (!ok)
+        {
+            _error = err;
+            return;
+        }
+
+        _banner = "Transfert traité.";
+        await SearchAsync();
+    }
+}

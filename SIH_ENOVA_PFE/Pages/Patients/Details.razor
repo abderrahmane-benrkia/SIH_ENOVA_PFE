@@ -12,10 +12,12 @@
 @inject PatientService PatientService
 @inject AuthenticationStateProvider AuthState
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
-<PageTitle>Dossier patient — VitaCore</PageTitle>
+<PageTitle>Dossier patient — Esanté Maroc</PageTitle>
 
-<div class="pat-page pat-dossier">
+<PatientFacturationChrome LeafLabel="@(_inFacturation ? "CONSULTER PATIENT" : "Dossier patient")">
+<div class="pat-page pat-dossier @(_inFacturation ? "pat-dossier--fact-enova pat-page--in-fact-module" : "pat-page--in-fact-module")">
     @if (_loading)
     {
         <p class="text-muted py-5">Chargement du dossier…</p>
@@ -44,20 +46,40 @@
             </div>
         }
 
-        <header class="pat-dossier__header ds-fade-in">
+        <header class="pat-dossier__header ds-fade-in @(_inFacturation ? "pat-dossier__header--enova" : null)">
+            @if (_inFacturation)
+            {
+                <div class="pat-dossier__enova-avatar" aria-hidden="true">
+                    @if (!string.IsNullOrEmpty(_detail.PhotoPath))
+                    {
+                        <img src="@_detail.PhotoPath" alt="" />
+                    }
+                    else
+                    {
+                        <span>👤</span>
+                    }
+                </div>
+            }
             <div class="pat-dossier__header-main">
-                <p class="pat-dossier__kicker">Dossier patient</p>
-                <h1 class="pat-dossier__name">@_detail.FullName</h1>
+                <p class="pat-dossier__kicker">@(_inFacturation ? "Gestion des patients" : "Dossier patient")</p>
+                <h1 class="pat-dossier__name">@_detail.FullName @GenderSymbol(_detail.Gender)</h1>
                 <div class="pat-dossier__meta">
                     <span><strong>IPP</strong> @(_detail.Ipp ?? "—")</span>
+                    @if (_inFacturation && !string.IsNullOrEmpty(_detail.Ipp))
+                    {
+                        <button type="button" class="btn btn-link btn-sm p-0 align-baseline pat-dossier__copy" title="Copier l'IPP" @onclick="CopyIppAsync">📋</button>
+                    }
                     <span class="pat-dossier__sep">·</span>
-                    <span><strong>Âge</strong> @_detail.AgeYears ans</span>
+                    <span><strong>@(_inFacturation ? "Age" : "Âge")</strong> @_detail.AgeYears @(_inFacturation ? "ANS" : "ans")</span>
                     <span class="pat-dossier__sep">·</span>
-                    <span><strong>Organisme</strong> @(_detail.Organisme ?? "—")</span>
-                    <span class="pat-dossier__sep">·</span>
-                    <span class="text-muted">@_detail.EtablissementName</span>
+                    <span><strong>Organisme</strong> @(_detail.Organisme ?? _detail.DefaultOrganisme ?? "—")</span>
+                    @if (!_inFacturation)
+                    {
+                        <span class="pat-dossier__sep">·</span>
+                        <span class="text-muted">@_detail.EtablissementName</span>
+                    }
                 </div>
-                @if (!string.IsNullOrWhiteSpace(_detail.Allergies))
+                @if (!_inFacturation && !string.IsNullOrWhiteSpace(_detail.Allergies))
                 {
                     <div class="pat-dossier__tags mt-2">
                         @foreach (var tag in _detail.Allergies.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Take(8))
@@ -67,29 +89,95 @@
                     </div>
                 }
             </div>
-            <div class="pat-dossier__header-actions">
-                <a class="btn btn-primary btn-sm" href="@($"/patients/edit/{Id}")">Modifier la fiche</a>
-                <a class="btn btn-outline-secondary btn-sm" href="/patients">Liste patients</a>
-            </div>
+            @if (_inFacturation)
+            {
+                <span class="pat-dossier__etiquette text-muted small">Aucune étiquette</span>
+            }
+            else
+            {
+                <div class="pat-dossier__header-actions">
+                    <a class="btn btn-primary btn-sm" href="@($"/patients/edit/{Id}")">Modifier la fiche</a>
+                    <a class="btn btn-outline-secondary btn-sm" href="/patients">Retour liste</a>
+                </div>
+            }
         </header>
 
-        <nav class="pat-dossier__tabs" aria-label="Sections dossier">
-            @if (_isMedicalStaff)
-            {
-                <button type="button" class="pat-dossier__tab @TabClass("parcours")" @onclick='() => SelectTab("parcours")'>Parcours patient</button>
-                <button type="button" class="pat-dossier__tab @TabClass("antecedents")" @onclick='() => SelectTab("antecedents")'>Antécédents</button>
-                <button type="button" class="pat-dossier__tab @TabClass("diagnostics")" @onclick='() => SelectTab("diagnostics")'>Diagnostics</button>
-                <button type="button" class="pat-dossier__tab @TabClass("consultations")" @onclick='() => SelectTab("consultations")'>Consultations</button>
-                <button type="button" class="pat-dossier__tab @TabClass("bilans")" @onclick='() => SelectTab("bilans")'>Bilans</button>
-                <button type="button" class="pat-dossier__tab @TabClass("ordonnances")" @onclick='() => SelectTab("ordonnances")'>Ordonnances</button>
-                <button type="button" class="pat-dossier__tab @TabClass("avis")" @onclick='() => SelectTab("avis")'>Avis spécialisés</button>
-            }
-            <button type="button" class="pat-dossier__tab @TabClass("administratif")" @onclick='() => SelectTab("administratif")'>Dossier administratif</button>
-            <button type="button" class="pat-dossier__tab @TabClass("admissions")" @onclick='() => SelectTab("admissions")'>Admissions</button>
-        </nav>
+        @if (_inFacturation)
+        {
+            <nav class="pat-dossier__tabs pat-dossier__tabs--enova" aria-label="Sections dossier facturation">
+                @foreach (var t in FacturationTabs)
+                {
+                    <button type="button" class="pat-dossier__tab pat-dossier__tab--enova @TabClass(t.Key)" @onclick="() => SelectTab(t.Key)">
+                        <span class="pat-dossier__tab-ico" aria-hidden="true">@t.Icon</span>
+                        <span class="pat-dossier__tab-label">@t.Label</span>
+                    </button>
+                }
+            </nav>
+        }
+        else
+        {
+            <nav class="pat-dossier__tabs" aria-label="Sections dossier">
+                @if (_isMedicalStaff)
+                {
+                    <button type="button" class="pat-dossier__tab @TabClass("parcours")" @onclick='() => SelectTab("parcours")'>Parcours patient</button>
+                    <button type="button" class="pat-dossier__tab @TabClass("antecedents")" @onclick='() => SelectTab("antecedents")'>Antécédents</button>
+                    <button type="button" class="pat-dossier__tab @TabClass("diagnostics")" @onclick='() => SelectTab("diagnostics")'>Diagnostics</button>
+                    <button type="button" class="pat-dossier__tab @TabClass("consultations")" @onclick='() => SelectTab("consultations")'>Consultations</button>
+                    <button type="button" class="pat-dossier__tab @TabClass("bilans")" @onclick='() => SelectTab("bilans")'>Bilans</button>
+                    <button type="button" class="pat-dossier__tab @TabClass("ordonnances")" @onclick='() => SelectTab("ordonnances")'>Ordonnances</button>
+                    <button type="button" class="pat-dossier__tab @TabClass("avis")" @onclick='() => SelectTab("avis")'>Avis spécialisés</button>
+                }
+                <button type="button" class="pat-dossier__tab @TabClass("administratif")" @onclick='() => SelectTab("administratif")'>Dossier administratif</button>
+                <button type="button" class="pat-dossier__tab @TabClass("admissions")" @onclick='() => SelectTab("admissions")'>Admissions</button>
+            </nav>
+        }
 
         <div class="pat-dossier__panel">
-            @if (_tab == "parcours" && _isMedicalStaff)
+            @if (_inFacturation && _tab == "consulter")
+            {
+                <PatientCouvertureSection Detail="_detail" Title="Couverture &amp; organisme" />
+                <section class="pat-section mt-3">
+                    <h2 class="pat-section__title">Contact</h2>
+                    <div class="pat-kv">
+                        <div class="pat-kv__row"><span class="pat-kv__k">Téléphone</span><span class="pat-kv__v">@(_detail.Phone ?? "—")</span></div>
+                        <div class="pat-kv__row"><span class="pat-kv__k">E-mail</span><span class="pat-kv__v">@(_detail.Email ?? "—")</span></div>
+                        <div class="pat-kv__row"><span class="pat-kv__k">Adresse</span><span class="pat-kv__v">@(_detail.Address ?? "—")</span></div>
+                    </div>
+                </section>
+            }
+            else if (_inFacturation && _tab == "org-compl")
+            {
+                <PatientCouvertureSection Detail="_detail" />
+            }
+            else if (_inFacturation && _tab == "personnes")
+            {
+                <section class="pat-section">
+                    <h2 class="pat-section__title">Personnes à prévenir</h2>
+                    <p class="pat-placeholder mb-0">Aucune personne à prévenir enregistrée pour ce patient.</p>
+                </section>
+            }
+            else if (_inFacturation && _tab == "pec")
+            {
+                <section class="pat-section">
+                    <h2 class="pat-section__title">Liste des prises en charge</h2>
+                    <p class="pat-placeholder mb-0">Les prises en charge liées aux admissions apparaîtront ici (PEC complémentaire, montants accordés).</p>
+                </section>
+            }
+            else if (_inFacturation && _tab == "pre-admissions")
+            {
+                <section class="pat-section">
+                    <h2 class="pat-section__title">Liste des pré-admissions</h2>
+                    <p class="pat-placeholder mb-0">Aucune pré-admission pour ce patient.</p>
+                </section>
+            }
+            else if (_inFacturation && _tab == "devis")
+            {
+                <section class="pat-section">
+                    <h2 class="pat-section__title">Devis</h2>
+                    <p class="pat-placeholder mb-0">Les devis patient sont générés depuis le dossier facturation d’une admission.</p>
+                </section>
+            }
+            else if (_tab == "parcours" && _isMedicalStaff && !_inFacturation)
             {
                 <div class="pat-profile">
                     <div class="pat-profile-card">
@@ -196,12 +284,10 @@
             }
             else if (_tab == "consultations" && _isMedicalStaff)
             {
-                <PatientAdmissionsTab PatientId="Id"
-                                      DefaultOrganisme="@(_detail.DefaultOrganisme ?? _detail.Organisme)"
-                                      DefaultDebtorType="@(_detail.DefaultDebtorType ?? _detail.DebtorType)"
-                                      DefaultNumeroImmatriculation="_detail.DefaultNumeroImmatriculation"
-                                      DefaultAssureNom="_detail.DefaultAssureNom"
-                                      OnBanner="OnAdmissionBanner" />
+                <section class="pat-section">
+                    <h2 class="pat-section__title">Consultations</h2>
+                    <div class="pat-placeholder">Historique des consultations médicales — accessible depuis le module Dossier de consultation.</div>
+                </section>
             }
             else if (_tab == "bilans" && _isMedicalStaff)
             {
@@ -249,19 +335,39 @@
                 <PatientAdmissionsTab PatientId="Id"
                                       DefaultOrganisme="@(_detail.DefaultOrganisme ?? _detail.Organisme)"
                                       DefaultDebtorType="@(_detail.DefaultDebtorType ?? _detail.DebtorType)"
-                                      DefaultNumeroImmatriculation="_detail.DefaultNumeroImmatriculation"
-                                      DefaultAssureNom="_detail.DefaultAssureNom"
+                                      DefaultNumeroImmatriculation="@_detail.DefaultNumeroImmatriculation"
+                                      DefaultAssureNom="@_detail.DefaultAssureNom"
                                       OnBanner="OnAdmissionBanner" />
             }
         </div>
     }
 </div>
+</PatientFacturationChrome>
 
 @code {
     [Parameter] public int Id { get; set; }
 
     [SupplyParameterFromQuery(Name = "tab")]
     public string? TabQuery { get; set; }
+
+    [CascadingParameter(Name = "FacturationModuleShell")]
+    public bool InFacturationModule { get; set; }
+
+    private bool _inFacturation;
+
+    private static readonly (string Key, string Label, string Icon)[] FacturationTabs =
+    [
+        ("consulter", "Consulter patient", "👁"),
+        ("org-compl", "Organisme complémentaire", "🏠"),
+        ("personnes", "Personnes à prévenir", "👥"),
+        ("pec", "Liste des prises en charge", "📋"),
+        ("admissions", "Liste des admissions", "➕"),
+        ("pre-admissions", "Liste des pré-admissions", "🕐"),
+        ("devis", "Devis", "💰"),
+    ];
+
+    private static readonly HashSet<string> FacturationTabKeys =
+        FacturationTabs.Select(t => t.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     private PatientDetailDto? _detail;
     private bool _loading = true;
@@ -278,6 +384,8 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        _inFacturation = InFacturationModule;
+
         var state = await AuthState.GetAuthenticationStateAsync();
         _user = state.User;
 
@@ -300,7 +408,14 @@
 
     private void SelectTab(string key)
     {
-        if (!_isMedicalStaff && MedicalOnlyTabs.Contains(key))
+        if (_inFacturation)
+        {
+            if (!FacturationTabKeys.Contains(key))
+            {
+                return;
+            }
+        }
+        else if (!_isMedicalStaff && MedicalOnlyTabs.Contains(key))
         {
             return;
         }
@@ -311,6 +426,17 @@
 
     private string NormalizeTab(string? t)
     {
+        if (_inFacturation)
+        {
+            if (string.IsNullOrWhiteSpace(t))
+            {
+                return "admissions";
+            }
+
+            var fx = t.Trim().ToLowerInvariant();
+            return FacturationTabKeys.Contains(fx) ? fx : "admissions";
+        }
+
         if (string.IsNullOrWhiteSpace(t))
         {
             return _isMedicalStaff ? "parcours" : "administratif";
@@ -322,6 +448,22 @@
             "parcours" or "antecedents" or "diagnostics" or "consultations" or "bilans" or "ordonnances" or "avis" or "administratif" or "admissions" => x,
             _ => _isMedicalStaff ? "parcours" : "administratif",
         };
+    }
+
+    private static string GenderSymbol(string? g) => g switch
+    {
+        "M" or "Male" or "Homme" => "♂",
+        "F" or "Female" or "Femme" => "♀",
+        _ => "",
+    };
+
+    private async Task CopyIppAsync()
+    {
+        if (_detail?.Ipp is { Length: > 0 } ipp)
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", ipp);
+            _banner = "IPP copié dans le presse-papiers.";
+        }
     }
 
     private Task OnAdmissionBanner(string? msg)

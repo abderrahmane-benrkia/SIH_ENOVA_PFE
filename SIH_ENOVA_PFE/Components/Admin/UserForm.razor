@@ -1,18 +1,20 @@
 @using Microsoft.AspNetCore.Components.Forms
-@using Microsoft.JSInterop
 @using SIH_ENOVA_PFE.Models
 @using SIH_ENOVA_PFE.Services.Admin
 @using SIH_ENOVA_PFE.Services.Auth
+@using SIH_ENOVA_PFE.Services.Ui
 @implements IAsyncDisposable
-@inject IJSRuntime JsRuntime
+@inject ModalDragInterop ModalDrag
 @inject AuthService AuthService
 
 @if (IsVisible)
 {
-    <div class="app-modal-overlay um-user-drawer-scope @(_closing ? "app-modal-overlay--closing" : null)" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="um-user-form-title">
+    <div @ref="_overlayRef" class="app-modal-overlay um-user-drawer-scope um-user-drawer-scope--positioning @(_closing ? "app-modal-overlay--closing" : null)" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="um-user-form-title">
         <button type="button" class="app-modal-backdrop" @onclick="CancelAsync" aria-label="Fermer le panneau"></button>
-        <div class="app-modal-root" @onclick:stopPropagation="true">
-                <header class="app-modal-header um-user-drawer__header">
+        <div @ref="_modalRootRef" class="app-modal-root app-modal-root--user-form" @onclick:stopPropagation="true">
+                <header class="app-modal-header um-user-drawer__header"
+                        data-app-modal-drag-handle
+                        title="Maintenir le clic et déplacer pour repositionner">
                     <div class="um-user-drawer__header-main">
                         <div class="um-user-drawer__icon" aria-hidden="true">
                             <svg class="um-user-drawer__icon-svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -26,12 +28,12 @@
                             <p class="um-user-drawer__subtitle">@Subtitle</p>
                         </div>
                     </div>
-                    <button type="button" class="um-user-drawer__close" @onclick="CancelAsync" aria-label="Fermer">
+                    <button type="button" class="um-user-drawer__close" data-app-modal-drag-ignore @onclick="CancelAsync" aria-label="Fermer">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
                     </button>
                 </header>
 
-            <div class="app-modal-body um-user-drawer__body">
+            <div class="app-modal-body um-user-drawer__body pat-form-shell">
                 <EditForm Model="Model" OnValidSubmit="ValidSave" class="app-modal-edit-form um-user-drawer__edit-form" @attributes="UserFormHtmlAttributes">
                     <DataAnnotationsValidator />
                         <ValidationSummary class="um-user-drawer__validation" />
@@ -44,51 +46,49 @@
                             </div>
                         }
 
-                        <section class="um-drawer__panel" aria-labelledby="um-sec-personal">
-                            <div class="um-drawer__panel-head">
-                                <span class="um-drawer__panel-badge" aria-hidden="true"></span>
-                                <h3 class="um-drawer__panel-title" id="um-sec-personal">Informations personnelles</h3>
-                            </div>
-                            <div class="um-grid um-grid--drawer-cols">
-                                <div class="um-field">
-                                    <label class="um-drawer__label" for="um-fn">Prénom</label>
-                                    <InputText id="um-fn" class="form-control um-drawer__control" @bind-Value="Model.FirstName" autocomplete="given-name" placeholder="Ex. Samira" />
+                        <section class="pat-section" aria-labelledby="um-sec-personal">
+                            <h2 class="pat-section__title" id="um-sec-personal">A. Informations personnelles</h2>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label" for="um-fn">Prénom</label>
+                                    <InputText id="um-fn" class="form-control" @bind-Value="Model.FirstName" autocomplete="given-name" placeholder="Ex. Samira" />
+                                    <ValidationMessage For="() => Model.FirstName" class="um-drawer__validation-field" />
                                 </div>
-                                <div class="um-field">
-                                    <label class="um-drawer__label" for="um-ln">Nom</label>
-                                    <InputText id="um-ln" class="form-control um-drawer__control" @bind-Value="Model.LastName" autocomplete="family-name" placeholder="Ex. Alaoui" />
+                                <div class="col-md-6">
+                                    <label class="form-label" for="um-ln">Nom</label>
+                                    <InputText id="um-ln" class="form-control" @bind-Value="Model.LastName" autocomplete="family-name" placeholder="Ex. Alaoui" />
+                                    <ValidationMessage For="() => Model.LastName" class="um-drawer__validation-field" />
                                 </div>
-                                <div class="um-field">
-                                    <label class="um-drawer__label" for="um-un">Nom d’utilisateur</label>
-                                    <InputText id="um-un" class="form-control um-drawer__control" @bind-Value="Model.Username" @bind-Value:after="ScheduleAssignmentFromUsernameAsync" autocomplete="username" placeholder="Identifiant de connexion" disabled="@(_usernameAssigning || Saving)" />
+                                <div class="col-md-6">
+                                    <label class="form-label" for="um-un">Nom d’utilisateur</label>
+                                    <InputText id="um-un" class="form-control" @bind-Value="Model.Username" @bind-Value:after="ScheduleAssignmentFromUsernameAsync" autocomplete="username" placeholder="Identifiant de connexion" disabled="@Saving" />
+                                    <ValidationMessage For="() => Model.Username" class="um-drawer__validation-field" />
                                 </div>
-                                <div class="um-field">
-                                    <label class="um-drawer__label" for="um-cin">CIN</label>
-                                    <InputText id="um-cin" class="form-control um-drawer__control" @bind-Value="Model.Cin" autocomplete="off" placeholder="Carte d’identité nationale" />
+                                <div class="col-md-6">
+                                    <label class="form-label" for="um-cin">CIN</label>
+                                    <InputText id="um-cin" class="form-control" @bind-Value="Model.Cin" autocomplete="off" placeholder="Carte d’identité nationale" />
                                 </div>
-                                <div class="um-field">
-                                    <label class="um-drawer__label" for="um-em">E-mail</label>
-                                    <InputText id="um-em" class="form-control um-drawer__control" @bind-Value="Model.Email" autocomplete="email" placeholder="prenom.nom@etablissement.ma" />
+                                <div class="col-md-6">
+                                    <label class="form-label" for="um-em">E-mail</label>
+                                    <InputText id="um-em" class="form-control" @bind-Value="Model.Email" autocomplete="email" placeholder="prenom.nom@etablissement.ma" />
+                                    <ValidationMessage For="() => Model.Email" class="um-drawer__validation-field" />
                                 </div>
-                                <div class="um-field">
-                                    <label class="um-drawer__label" for="um-tel">Téléphone</label>
-                                    <InputText id="um-tel" class="form-control um-drawer__control" @bind-Value="Model.Phone" autocomplete="tel" placeholder="+212 …" />
+                                <div class="col-md-6">
+                                    <label class="form-label" for="um-tel">Téléphone</label>
+                                    <InputText id="um-tel" class="form-control" @bind-Value="Model.Phone" autocomplete="tel" placeholder="+212 …" />
                                 </div>
                             </div>
                         </section>
 
                         @if (Model.RequirePassword)
                         {
-                            <section class="um-drawer__panel" aria-labelledby="um-sec-security">
-                                <div class="um-drawer__panel-head">
-                                    <span class="um-drawer__panel-badge um-drawer__panel-badge--accent" aria-hidden="true"></span>
-                                    <h3 class="um-drawer__panel-title" id="um-sec-security">Sécurité</h3>
-                                </div>
-                                <div class="um-grid um-grid--drawer-cols">
-                                    <div class="um-field">
-                                        <label class="um-drawer__label" for="um-pw">Mot de passe</label>
+                        <section class="pat-section" aria-labelledby="um-sec-security">
+                            <h2 class="pat-section__title" id="um-sec-security">B. Sécurité</h2>
+                            <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label" for="um-pw">Mot de passe</label>
                                         <div class="um-drawer__field-wrap">
-                                            <InputText id="um-pw" type="@(_revealPasswords ? "text" : "password")" class="form-control um-drawer__control um-drawer__control--with-toggle" @bind-Value="Model.Password" @bind-Value:after="OnPasswordChanged" autocomplete="new-password" placeholder="••••••••" />
+                                            <InputText id="um-pw" type="@(_revealPasswords ? "text" : "password")" class="form-control--with-toggle" @bind-Value="Model.Password" @bind-Value:after="OnPasswordChanged" autocomplete="new-password" placeholder="••••••••" />
                                             <button type="button" class="um-drawer__eye" @onclick="ToggleRevealPasswords" aria-label="@(_revealPasswords ? "Masquer les mots de passe" : "Afficher les mots de passe")" tabindex="-1">
                                                 @if (_revealPasswords)
                                                 {
@@ -100,11 +100,12 @@
                                                 }
                                             </button>
                                         </div>
+                                        <ValidationMessage For="() => Model.Password" class="um-drawer__validation-field" />
                                     </div>
-                                    <div class="um-field">
-                                        <label class="um-drawer__label" for="um-pw2">Confirmation mot de passe</label>
+                                    <div class="col-md-6">
+                                        <label class="form-label" for="um-pw2">Confirmation mot de passe</label>
                                         <div class="um-drawer__field-wrap">
-                                            <InputText id="um-pw2" type="@(_revealPasswords ? "text" : "password")" class="form-control um-drawer__control um-drawer__control--with-toggle" @bind-Value="Model.ConfirmPassword" @bind-Value:after="OnPasswordChanged" autocomplete="new-password" placeholder="Répétez le mot de passe" />
+                                            <InputText id="um-pw2" type="@(_revealPasswords ? "text" : "password")" class="form-control--with-toggle" @bind-Value="Model.ConfirmPassword" @bind-Value:after="OnPasswordChanged" autocomplete="new-password" placeholder="Répétez le mot de passe" />
                                             <button type="button" class="um-drawer__eye" @onclick="ToggleRevealPasswords" aria-label="@(_revealPasswords ? "Masquer les mots de passe" : "Afficher les mots de passe")" tabindex="-1">
                                                 @if (_revealPasswords)
                                                 {
@@ -116,6 +117,7 @@
                                                 }
                                             </button>
                                         </div>
+                                        <ValidationMessage For="() => Model.ConfirmPassword" class="um-drawer__validation-field" />
                                     </div>
                                     <div class="um-grid__full">
                                         <div class="um-drawer__strength" aria-hidden="true">
@@ -130,15 +132,12 @@
                             </section>
                         }
 
-                        <section class="um-drawer__panel" aria-labelledby="um-sec-org">
-                            <div class="um-drawer__panel-head">
-                                <span class="um-drawer__panel-badge um-drawer__panel-badge--muted" aria-hidden="true"></span>
-                                <h3 class="um-drawer__panel-title" id="um-sec-org">Organisation</h3>
-                            </div>
-                            <div class="um-grid um-grid--drawer-cols um-grid--org">
-                                <div class="um-field">
-                                    <label class="um-drawer__label" for="um-role">Rôle</label>
-                                    <InputSelect id="um-role" class="form-select um-drawer__control" @bind-Value="Model.RoleId">
+                        <section class="pat-section" aria-labelledby="um-sec-org">
+                            <h2 class="pat-section__title" id="um-sec-org">C. Organisation</h2>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label" for="um-role">Rôle</label>
+                                    <InputSelect id="um-role" class="form-select" @bind-Value="Model.RoleId">
                                         <option value="0">— Sélectionner —</option>
                                         @foreach (var r in Roles)
                                         {
@@ -146,8 +145,8 @@
                                         }
                                     </InputSelect>
                                 </div>
-                                <div class="um-field">
-                                    <label class="um-drawer__label" for="um-svc">Service</label>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="um-svc">Service</label>
                                     <InputSelect id="um-svc" class="@ServiceSelectClass" @bind-Value="Model.ServiceHospitalId" @bind-Value:after="OnServiceHospitalChanged" disabled="@(_usernameAssigning || Saving)">
                                         <option value="">— Aucun —</option>
                                         @foreach (var s in Services)
@@ -156,8 +155,8 @@
                                         }
                                     </InputSelect>
                                 </div>
-                                <div class="um-field">
-                                    <label class="um-drawer__label" for="um-unit">Unité</label>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="um-unit">Unité</label>
                                     <InputSelect id="um-unit" class="@UnitSelectClass" @bind-Value="Model.HospitalUnitId" disabled="@(_usernameAssigning || Saving || Model.ServiceHospitalId is null)">
                                         <option value="">— Aucune —</option>
                                         @foreach (var u in FilteredUnits)
@@ -213,13 +212,14 @@
                                     </label>
                                 }
                             </div>
+                            <ValidationMessage For="() => Model.ModuleIds" class="um-drawer__validation-field um-drawer__validation-field--modules" />
                         </section>
                 </EditForm>
             </div>
 
             <footer class="app-modal-footer um-user-drawer__footer">
                         <button type="button" class="um-user-drawer__btn-ghost" @onclick="CancelAsync">Annuler</button>
-                        <button type="button" class="um-user-drawer__btn-submit" disabled="@Saving" @onclick="HandleSubmitClick">
+                        <button type="submit" class="um-user-drawer__btn-submit" form="@UserFormDomId" disabled="@Saving">
                             @if (Saving)
                             {
                                 <span class="um-user-drawer__spinner" aria-hidden="true"></span>
@@ -255,9 +255,11 @@
     [Parameter] public EventCallback OnCancel { get; set; }
     [Parameter] public EventCallback OnValidSave { get; set; }
 
+    private ElementReference _overlayRef;
+    private ElementReference _modalRootRef;
     private bool _revealPasswords;
     private bool _prevVisible;
-    private bool _scrollLockHeld;
+    private int? _prevModelId;
     private bool _closing;
     private bool _usernameAssigning;
     private readonly object _usernameAssignLock = new();
@@ -265,19 +267,40 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_prevVisible == IsVisible)
+        var becameVisible = IsVisible && !_prevVisible;
+        var switchedUser = IsVisible && _prevVisible && _prevModelId != Model.Id;
+
+        if (!becameVisible && !switchedUser && _prevVisible == IsVisible)
         {
             return;
         }
 
+        var wasVisible = _prevVisible;
         _prevVisible = IsVisible;
+        _prevModelId = Model.Id;
 
         if (IsVisible)
         {
             _closing = false;
         }
 
-        await SetModalScrollLockAsync(IsVisible);
+        if (IsVisible)
+        {
+            if (becameVisible || switchedUser)
+            {
+                await ModalDrag.PrepareOpenAsync(_overlayRef, _modalRootRef);
+                await ModalDrag.BindAsync(_modalRootRef);
+            }
+            else
+            {
+                await ModalDrag.RelayoutAsync(_overlayRef, _modalRootRef);
+            }
+        }
+        else
+        {
+            await ModalDrag.TeardownOverlayAsync(_overlayRef);
+            await ModalDrag.ResetAsync(_modalRootRef);
+        }
     }
 
     public async ValueTask DisposeAsync()
@@ -296,12 +319,8 @@
             _usernameAssignCts = null;
         }
 
-        if (!_scrollLockHeld)
-        {
-            return;
-        }
-
-        await SetModalScrollLockAsync(false);
+        await ModalDrag.TeardownOverlayAsync(_overlayRef);
+        await ModalDrag.ResetAsync(_modalRootRef);
     }
 
     private Task ScheduleAssignmentFromUsernameAsync()
@@ -386,42 +405,15 @@
         }
     }
 
-    private async Task SetModalScrollLockAsync(bool visible)
-    {
-        try
-        {
-            if (visible && !_scrollLockHeld)
-            {
-                await JsRuntime.InvokeVoidAsync("appModalLock", 1);
-                _scrollLockHeld = true;
-            }
-            else if (!visible && _scrollLockHeld)
-            {
-                await JsRuntime.InvokeVoidAsync("appModalLock", -1);
-                _scrollLockHeld = false;
-            }
-        }
-        catch (JSDisconnectedException)
-        {
-        }
-        catch (JSException)
-        {
-            if (!visible)
-            {
-                _scrollLockHeld = false;
-            }
-        }
-    }
-
     private string ServiceSelectClass =>
         _usernameAssigning
-            ? "form-select um-drawer__control um-drawer__control--loading"
-            : "form-select um-drawer__control";
+            ? "form-select--loading"
+            : "form-select";
 
     private string UnitSelectClass =>
         _usernameAssigning
-            ? "form-select um-drawer__control um-drawer__control--loading"
-            : "form-select um-drawer__control";
+            ? "form-select--loading"
+            : "form-select";
 
     private IEnumerable<HospitalUnit> FilteredUnits
     {

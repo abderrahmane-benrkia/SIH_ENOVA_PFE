@@ -1,0 +1,182 @@
+@using SIH_ENOVA_PFE.Services.Hospitalisation
+@inject HospitalisationService Hospitalisation
+
+<div class="hos-mouvements-enova">
+    <div class="hos-panel__head d-flex justify-content-between align-items-center mb-2">
+        <h2 class="hos-panel__title mb-0">Mouvements</h2>
+        <a class="btn btn-sm btn-warning" href="@($"/mod/hospitalisations/{StayId}?tab=rx")">Voir synthèse médicale</a>
+    </div>
+
+    <p class="hos-mouvements-enova__lead">
+        Visualisez l'emplacement du patient, déplacez-le ou effectuez un transfert provisoire vers un autre service.
+    </p>
+
+    <div class="hos-mouvements-enova__cards">
+        @if (_provTransfer is not null)
+        {
+            <article class="hos-movement-card hos-movement-card--origin">
+                <span class="hos-badge hos-badge--warn">Transféré</span>
+                <h3 class="h6 mb-1">@_provTransfer.OriginServiceName</h3>
+                <p class="small text-muted mb-0">
+                    @_dossier.HospitalizationType · Ch. @_provTransfer.OriginRoom / Lit @_provTransfer.OriginBed
+                </p>
+            </article>
+        }
+
+        <article class="hos-movement-card">
+            <span class="hos-badge @CurrentStatusBadge()">@CurrentStatusLabel()</span>
+            <h3 class="h6 mb-1">@_dossier.ServiceName</h3>
+            <p class="small text-muted mb-2">
+                @_dossier.HospitalizationType · Ch. @_dossier.RoomCode / Lit @_dossier.BedCode · @_dossier.LengthOfStayDays j
+            </p>
+            @if (CanAct)
+            {
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled>Placer</button>
+                    @if (_provTransfer is null)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="OpenStartTransfer">Transférer</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-sm btn-primary" @onclick="OpenEndTransfer">Fin de transfert</button>
+                    }
+                    <button type="button" class="btn btn-sm btn-outline-danger" @onclick="DischargeAsync">Sortir</button>
+                </div>
+            }
+        </article>
+    </div>
+
+    <details class="hos-mouvements-enova__history mt-3">
+        <summary class="small fw-semibold">Historique demande de transfert</summary>
+        <ul class="hos-timeline mt-2 mb-0">
+            @foreach (var m in _dossier.Movements.OrderByDescending(x => x.OccurredAtUtc))
+            {
+                <li class="hos-timeline__item">
+                    <div class="hos-timeline__dot" aria-hidden="true"></div>
+                    <div class="hos-timeline__body">
+                        <strong>@MovementLabel(m)</strong>
+                        <p class="small text-muted mb-0">@m.OccurredAtUtc.ToLocalTime():dd/MM/yyyy HH:mm · @m.PerformedByName</p>
+                    </div>
+                </li>
+            }
+        </ul>
+    </details>
+</div>
+
+<HospitalProvisionalTransferModal Visible="_modalOpen"
+                                    Mode="_modalMode"
+                                    Dossier="_dossier"
+                                    ActiveTransfer="_provTransfer"
+                                    OnClose="CloseModal"
+                                    OnSaveStart="SaveStartAsync"
+                                    OnSaveEnd="SaveEndAsync" />
+
+@code {
+    [Parameter, EditorRequired] public int StayId { get; set; }
+    [Parameter, EditorRequired] public HospitalStayDossierDto Dossier { get; set; } = null!;
+    [Parameter] public EventCallback OnReload { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private HospitalStayDossierDto _dossier = null!;
+    private ProvisionalTransferViewState? _provTransfer;
+    private bool _modalOpen;
+    private HospitalProvisionalTransferModal.TransferModalMode _modalMode;
+
+    private bool CanAct => _dossier.UiPermissions.CanTransferOrDischarge && _dossier.Status == "Active";
+
+    protected override void OnParametersSet()
+    {
+        _dossier = Dossier;
+        _provTransfer = HospitalProvisionalTransferNotes.ResolveState(_dossier.Movements);
+    }
+
+    private string CurrentStatusLabel() => _provTransfer is null ? "Admis" : "Entrée";
+    private string CurrentStatusBadge() => _provTransfer is null ? "hos-badge--ok" : "hos-badge--info";
+
+    private void OpenStartTransfer()
+    {
+        _modalMode = HospitalProvisionalTransferModal.TransferModalMode.Start;
+        _modalOpen = true;
+    }
+
+    private void OpenEndTransfer()
+    {
+        _modalMode = HospitalProvisionalTransferModal.TransferModalMode.End;
+        _modalOpen = true;
+    }
+
+    private void CloseModal() => _modalOpen = false;
+
+    private async Task SaveStartAsync(HospitalProvisionalTransferModal.ProvisionalTransferStartModel model)
+    {
+        if (AuthState is null)
+        {
+            return;
+        }
+
+        var auth = await AuthState;
+        var (ok, _) = await Hospitalisation.ProvisionalTransferStayAsync(new ProvisionalTransferStayCommand
+        {
+            StayId = StayId,
+            RequestedAtUtc = model.RequestedAtUtc,
+            ToServiceHospitalId = model.ToServiceId,
+            ToHospitalUnitId = model.ToUnitId,
+            Motif = model.Motif,
+            ClinicalSummary = model.ClinicalSummary,
+        }, auth.User);
+        if (ok)
+        {
+            _modalOpen = false;
+            await OnReload.InvokeAsync();
+        }
+    }
+
+    private async Task SaveEndAsync(HospitalProvisionalTransferModal.ProvisionalTransferEndModel model)
+    {
+        if (AuthState is null)
+        {
+            return;
+        }
+
+        var auth = await AuthState;
+        var (ok, _) = await Hospitalisation.EndProvisionalTransferAsync(new EndProvisionalTransferCommand
+        {
+            StayId = StayId,
+            RequestedAtUtc = model.RequestedAtUtc,
+            Motif = model.Motif,
+            ClinicalSummary = model.ClinicalSummary,
+            PatientDeceased = model.PatientDeceased,
+        }, auth.User);
+        if (ok)
+        {
+            _modalOpen = false;
+            await OnReload.InvokeAsync();
+        }
+    }
+
+    private async Task DischargeAsync()
+    {
+        if (AuthState is null)
+        {
+            return;
+        }
+
+        var auth = await AuthState;
+        var (ok, _) = await Hospitalisation.DischargeStayAsync(StayId, auth.User);
+        if (ok)
+        {
+            await OnReload.InvokeAsync();
+        }
+    }
+
+    private static string MovementLabel(HospitalStayMovementDto m) => m.MovementType switch
+    {
+        "ProvisionalTransfer" => $"Transfert provisoire → {m.ToServiceName}",
+        "ProvisionalTransferEnd" => $"Fin de transfert → {m.ToServiceName}",
+        "Transfer" => $"Transfert — {m.FromServiceName} → {m.ToServiceName}",
+        "Discharge" => "Sortie",
+        _ => m.MovementType,
+    };
+}

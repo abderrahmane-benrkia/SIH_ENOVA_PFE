@@ -409,6 +409,52 @@ public sealed class PatientService
         return p is not null && await CanAccessPatientAsync(db, p, user, ct);
     }
 
+    /// <summary>Vérifie si une CIN est déjà utilisée dans l’établissement courant (avertissement formulaire).</summary>
+    public async Task<PatientCinCheckResult> CheckCinAsync(
+        string? cin,
+        int? excludePatientId,
+        ClaimsPrincipal user,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(cin))
+        {
+            return new PatientCinCheckResult();
+        }
+
+        var etabId = await ResolveEffectiveEstablishmentIdAsync(user, ct);
+        if (etabId is null)
+        {
+            return new PatientCinCheckResult();
+        }
+
+        var normalized = cin.Trim();
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var query = db.Patients.AsNoTracking()
+            .Where(p => p.EtablissementId == etabId.Value && p.Cin == normalized);
+
+        if (excludePatientId is int patientId)
+        {
+            query = query.Where(p => p.Id != patientId);
+        }
+
+        var match = await query
+            .Select(p => new { p.Id, p.FirstName, p.LastName, p.Ipp })
+            .FirstOrDefaultAsync(ct);
+
+        if (match is null)
+        {
+            return new PatientCinCheckResult();
+        }
+
+        return new PatientCinCheckResult
+        {
+            Exists = true,
+            PatientId = match.Id,
+            PatientFullName = $"{match.FirstName} {match.LastName}".Trim(),
+            Ipp = match.Ipp,
+        };
+    }
+
     public async Task<(int PatientId, string? Error)> CreateAsync(PatientFormModel model, ClaimsPrincipal user, CancellationToken ct = default)
     {
         var etabId = await ResolveEffectiveEstablishmentIdAsync(user, ct);

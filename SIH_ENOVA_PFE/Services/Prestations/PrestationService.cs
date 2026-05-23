@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using SIH_ENOVA_PFE.Data;
 using SIH_ENOVA_PFE.Models;
+using System.Security.Claims;
 using SIH_ENOVA_PFE.Services.Admissions;
+using SIH_ENOVA_PFE.Services.Billing;
 using SIH_ENOVA_PFE.Services.Patients;
 
 namespace SIH_ENOVA_PFE.Services.Prestations;
@@ -10,11 +12,16 @@ public sealed class PrestationService
 {
     private readonly IDbContextFactory<ApplicationDbContext> _dbFactory;
     private readonly PatientService _patientService;
+    private readonly FacturationService _facturation;
 
-    public PrestationService(IDbContextFactory<ApplicationDbContext> dbFactory, PatientService patientService)
+    public PrestationService(
+        IDbContextFactory<ApplicationDbContext> dbFactory,
+        PatientService patientService,
+        FacturationService facturation)
     {
         _dbFactory = dbFactory;
         _patientService = patientService;
+        _facturation = facturation;
     }
 
     public async Task<IReadOnlyList<PrestationCatalogOptionDto>> GetCatalogForAdmissionServiceAsync(
@@ -140,7 +147,7 @@ public sealed class PrestationService
         });
 
         await db.SaveChangesAsync(ct);
-        await RecalculateAdmissionTotalGlobalAsync(admissionId, ct);
+        await RecalculateAdmissionTotalGlobalAsync(admissionId, patientId, user, ct);
         return (true, null);
     }
 
@@ -186,7 +193,7 @@ public sealed class PrestationService
         line.Quantity = quantity;
         line.UnitPrice = price;
         await db.SaveChangesAsync(ct);
-        await RecalculateAdmissionTotalGlobalAsync(admissionId, ct);
+        await RecalculateAdmissionTotalGlobalAsync(admissionId, patientId, user, ct);
         return (true, null);
     }
 
@@ -218,7 +225,7 @@ public sealed class PrestationService
 
         db.AdmissionPrestations.Remove(line);
         await db.SaveChangesAsync(ct);
-        await RecalculateAdmissionTotalGlobalAsync(admissionId, ct);
+        await RecalculateAdmissionTotalGlobalAsync(admissionId, patientId, user, ct);
         return (true, null);
     }
 
@@ -257,9 +264,14 @@ public sealed class PrestationService
         return (etabId.Value, row.ServiceHospitalId, !locked);
     }
 
-    private async Task RecalculateAdmissionTotalGlobalAsync(int admissionId, CancellationToken ct)
+    private async Task RecalculateAdmissionTotalGlobalAsync(
+        int admissionId,
+        int patientId,
+        ClaimsPrincipal user,
+        CancellationToken ct)
     {
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         await AdmissionFinancialTotalsSync.SyncTotalsAsync(db, admissionId, ct);
+        await _facturation.TryAutoGenerateFactureForPayantDirectAsync(admissionId, patientId, user, ct);
     }
 }

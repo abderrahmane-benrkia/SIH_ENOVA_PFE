@@ -1,0 +1,500 @@
+/* eSanté Maroc — logos SVG transparents (UI) */
+
+:root {
+
+    --brand-primary: #2563eb;
+
+    --brand-secondary: #0ea5e9;
+
+    --brand-accent: #06b6d4;
+
+    --brand-navy: #0f172a;
+
+    --brand-muted: #64748b;
+
+    --brand-gradient: linear-gradient(135deg, #2563eb 0%, #0ea5e9 52%, #06b6d4 100%);
+
+    --brand-gradient-soft: linear-gradient(165deg, #eff6ff 0%, #e0f2fe 45%, #ecfeff 100%);
+
+    --brand-shadow: 0 8px 24px rgba(37, 99, 235, 0.12);
+
+    --brand-logo-ratio-main: 5;
+
+    --brand-logo-ratio-dark: 4.615;
+
+    --brand-logo-ratio-login: 4.5;
+
+}
+
+
+
+/* ——— Logo image (aucun fond, aucune boîte) ——— */
+
+.app-logo {
+
+    display: block;
+
+    flex: 0 0 auto;
+
+    width: auto;
+
+    height: auto;
+
+    max-width: 100%;
+
+    margin: 0;
+
+    padding: 0;
+
+    border: 0;
+
+    outline: 0;
+
+    background: transparent !important;
+
+    background-color: transparent !important;
+
+    box-shadow: none !important;
+
+    object-fit: contain;
+
+    object-position: left center;
+
+    vertical-align: middle;
+
+    user-select: none;
+
+    -webkit-user-drag: none;
+
+    image-rendering: -webkit-optimize-contrast;
+
+    image-rendering: crisp-edges;
+
+}
+
+
+
+@supports (image-rendering: auto) {
+
+    .app-logo {
+
+        image-rendering: auto;
+
+    }
+
+}
+
+
+
+.app-logo--icon,
+
+.app-logo--fmt-icon {
+
+    width: 48px;
+
+    height: 48px;
+
+    aspect-ratio: 1;
+
+}
+
+
+
+.app-logo--sm {
+
+    width: min(120px, 100%);
+
+    aspect-ratio: var(--brand-logo-ratio-main);
+
+}
+
+
+
+.app-logo--md {
+
+    width: min(160px, 100%);
+
+    aspect-ratio: var(--brand-logo-ratio-main);
+
+}
+
+
+
+.app-logo--sidebar {
+
+    width: min(168px, calc(100% - 0.25rem));
+
+    aspect-ratio: var(--brand-logo-ratio-main);
+
+}
+
+
+
+.app-logo--sidebar.app-logo--on-dark {
+
+    aspect-ratio: var(--brand-logo-ratio-dark);
+
+}
+
+
+
+.app-logo--lg {
+
+    width: min(200px, 82vw);
+
+    aspect-ratio: var(--brand-logo-ratio-main);
+
+}
+
+
+
+.app-logo--hero,
+
+.app-logo--fmt-login {
+
+    width: min(300px, 92vw);
+
+    aspect-ratio: var(--brand-logo-ratio-login);
+
+}
+
+
+
+/* ——— Zone marque (sidebar / modules) ——— */
+
+.app-module-brand,
+
+.app-module-brand__logo,
+
+.ds-sidebar__brand,
+
+.fact-module-sidebar__brand,
+
+.hos-module-sidebar__brand,
+
+.reg-module-sidebar__brand,
+
+.pa-module-sidebar__brand {
+
+    background: transparent !important;
+
+    box-shadow: none !important;
+
+}
+
+
+
+.app-module-brand {
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: flex-start;
+
+    gap: 0;
+
+    min-height: 52px;
+
+    padding: 0.85rem 0.75rem 0.95rem;
+
+}
+
+
+
+.app-module-brand--light {
+
+    border-bottom: 1px solid var(--ds-border, #e5e7eb);
+
+    margin-bottom: 0.35rem;
+
+}
+
+
+
+.app-module-brand--on-dark {
+
+    padding: 1rem 0.75rem 1.1rem;
+
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+
+    margin-bottom: 0.2rem;
+
+}
+
+
+
+.app-module-brand--on-dark .app-module-brand__logo,
+
+.app-module-brand--on-dark .app-logo {
+
+    width: min(168px, 100%);
+
+    filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.15));
+
+}
+
+
+
+.ds-sidebar__brand .app-module-brand {
+
+    width: 100%;
+
+}
+
+
+
+.ds-sidebar__brand .app-module-brand__logo {
+
+    width: min(168px, 100%);
+
+}
+
+
+
+/* ——— Connexion ——— */
+
+.login-root .hero-logo {
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    margin: 0 auto 1.25rem;
+
+    padding: 0;
+
+    background: transparent;
+
+}
+
+
+
+.login-root .hero-logo .app-logo {
+
+    filter: drop-shadow(var(--brand-shadow));
+
+}
+
+
+
+.login-root .login-header-mark {
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    margin: 0 auto 0.75rem;
+
+    padding: 0;
+
+    min-height: 0;
+
+    background: transparent;
+
+    border: 0;
+
+    box-shadow: none;
+
+}
+
+
+
+.login-root .login-header-mark .app-logo--lg {
+
+    width: min(200px, 76vw);
+
+}
+
+
+
+.login-root .hero-tagline {
+
+    color: var(--brand-navy);
+
+}
+
+
+
+/* ——— Texte marque optionnel ——— */
+
+.app-module-brand__text {
+
+    display: flex;
+
+    flex-direction: column;
+
+    line-height: 1.08;
+
+    gap: 0.1rem;
+
+}
+
+
+
+.app-module-brand__primary {
+
+    font-weight: 800;
+
+    font-size: 1.02rem;
+
+    letter-spacing: -0.02em;
+
+    background: var(--brand-gradient);
+
+    -webkit-background-clip: text;
+
+    background-clip: text;
+
+    color: transparent;
+
+}
+
+
+
+.app-module-brand__secondary {
+
+    font-size: 0.68rem;
+
+    font-weight: 700;
+
+    letter-spacing: 0.14em;
+
+    text-transform: uppercase;
+
+    color: var(--brand-muted);
+
+}
+
+
+
+.app-module-brand--on-dark .app-module-brand__primary {
+
+    background: linear-gradient(135deg, #fff 0%, #7dd3fc 100%);
+
+    -webkit-background-clip: text;
+
+    background-clip: text;
+
+    color: transparent;
+
+}
+
+
+
+.app-module-brand--on-dark .app-module-brand__secondary {
+
+    color: rgba(255, 255, 255, 0.75);
+
+}
+
+
+
+/* ——— Responsive ——— */
+
+@media (max-width: 991.98px) {
+
+    .app-logo--hero,
+
+    .app-logo--fmt-login {
+
+        width: min(260px, 94vw);
+
+    }
+
+
+
+    .app-module-brand--on-dark .app-module-brand__logo,
+
+    .app-logo--sidebar.app-logo--on-dark {
+
+        width: min(150px, 100%);
+
+    }
+
+}
+
+
+
+@media (max-width: 575.98px) {
+
+    .ds-sidebar__brand .app-module-brand__logo {
+
+        width: min(160px, 100%);
+
+    }
+
+
+
+    .login-root .hero-logo .app-logo {
+
+        width: min(240px, 96vw);
+
+    }
+
+}
+
+
+
+@media (min-resolution: 2dppx) {
+
+    .app-logo {
+
+        transform: translateZ(0);
+
+    }
+
+}
+
+
+
+/* ——— Animation login ——— */
+
+@media (prefers-reduced-motion: no-preference) {
+
+    .login-root .hero-logo .app-logo {
+
+        animation: brand-logo-enter 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+    }
+
+}
+
+
+
+@keyframes brand-logo-enter {
+
+    from {
+
+        opacity: 0;
+
+        transform: translateY(8px) scale(0.98);
+
+    }
+
+    to {
+
+        opacity: 1;
+
+        transform: translateY(0) scale(1);
+
+    }
+
+}
+
+
+
+@media (prefers-reduced-motion: reduce) {
+
+    .login-root .hero-logo .app-logo {
+
+        animation: none;
+
+    }
+
+}
+

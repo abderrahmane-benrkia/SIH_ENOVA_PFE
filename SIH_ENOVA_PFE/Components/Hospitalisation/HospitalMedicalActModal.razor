@@ -1,0 +1,150 @@
+@if (Visible)
+{
+    <div class="app-modal-overlay" tabindex="-1" role="dialog" aria-modal="true">
+        <button type="button" class="app-modal-backdrop" @onclick="Close"></button>
+        <div class="app-modal-root hos-act-modal" @onclick:stopPropagation="true">
+            <header class="app-modal-header">
+                <h2 class="h5 mb-0">Nouveau acte médical</h2>
+                <button type="button" class="btn-close" @onclick="Close"></button>
+            </header>
+            <div class="app-modal-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small">Type de bilan <span class="text-danger">*</span></label>
+                        <select class="form-select form-select-sm" @bind="_bilanType" @bind:after="OnBilanTypeChanged">
+                            <option value="">(Non défini)</option>
+                            @foreach (var t in HospitalMedicalActsCatalog.BilanTypes)
+                            {
+                                <option value="@t">@t</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Acte <span class="text-danger">*</span></label>
+                        <select class="form-select form-select-sm" @bind="_actLabel">
+                            <option value="">(Non défini)</option>
+                            @foreach (var a in ActsForType)
+                            {
+                                <option value="@a">@a</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Date réalisation</label>
+                        <input type="date" class="form-control form-control-sm" value="@_dateLocal" @onchange="OnDateChange" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Heure</label>
+                        <input type="time" class="form-control form-control-sm" value="@_timeLocal" @onchange="OnTimeChange" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Réalisé par <span class="text-danger">*</span></label>
+                        <select class="form-select form-select-sm" @bind="_performer">
+                            <option value="">(Non défini)</option>
+                            @if (!string.IsNullOrWhiteSpace(DefaultDoctorName))
+                            {
+                                <option value="@DefaultDoctorName">@DefaultDoctorName</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">CR (compte-rendu)</label>
+                        <input type="file" class="form-control form-control-sm" disabled />
+                        <span class="small text-muted">Aucun fichier choisi</span>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small">Observation</label>
+                        <textarea class="form-control form-control-sm" rows="4" @bind="_observation"></textarea>
+                    </div>
+                </div>
+            </div>
+            <footer class="app-modal-footer d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-outline-danger btn-sm" @onclick="Close">Fermer</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="Reset">Réinitialiser</button>
+                <button type="button" class="btn btn-primary btn-sm" @onclick="Save">Enregistrer</button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public string? DefaultDoctorName { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<HospitalMedicalActFormModel> OnSave { get; set; }
+
+    private string _bilanType = "Biologie";
+    private string _actLabel = string.Empty;
+    private string _performer = string.Empty;
+    private string _observation = string.Empty;
+    private string _dateLocal = DateTime.Today.ToString("yyyy-MM-dd");
+    private string _timeLocal = DateTime.Now.ToString("HH:mm");
+
+    private IEnumerable<string> ActsForType => HospitalMedicalActsCatalog.ActsFor(_bilanType);
+
+    protected override void OnParametersSet()
+    {
+        if (Visible)
+        {
+            if (string.IsNullOrWhiteSpace(_performer) && !string.IsNullOrWhiteSpace(DefaultDoctorName))
+            {
+                _performer = DefaultDoctorName;
+            }
+
+            if (string.IsNullOrWhiteSpace(_actLabel))
+            {
+                _actLabel = ActsForType.FirstOrDefault() ?? string.Empty;
+            }
+        }
+    }
+
+    private void OnBilanTypeChanged()
+    {
+        _actLabel = ActsForType.FirstOrDefault() ?? string.Empty;
+    }
+
+    private void OnDateChange(ChangeEventArgs e) =>
+        _dateLocal = e.Value?.ToString() ?? _dateLocal;
+
+    private void OnTimeChange(ChangeEventArgs e) =>
+        _timeLocal = e.Value?.ToString() ?? _timeLocal;
+
+    private async Task Close() => await OnClose.InvokeAsync();
+
+    private void Reset()
+    {
+        _bilanType = "Biologie";
+        _actLabel = ActsForType.FirstOrDefault() ?? string.Empty;
+        _performer = DefaultDoctorName ?? string.Empty;
+        _observation = string.Empty;
+        _dateLocal = DateTime.Today.ToString("yyyy-MM-dd");
+        _timeLocal = DateTime.Now.ToString("HH:mm");
+    }
+
+    private async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(_bilanType) || string.IsNullOrWhiteSpace(_actLabel) || string.IsNullOrWhiteSpace(_performer))
+        {
+            return;
+        }
+
+        if (!DateTime.TryParse($"{_dateLocal} {_timeLocal}", out var local))
+        {
+            local = DateTime.Now;
+        }
+
+        await OnSave.InvokeAsync(new HospitalMedicalActFormModel(
+            _bilanType,
+            _actLabel,
+            local.ToUniversalTime(),
+            _performer,
+            _observation));
+    }
+
+    public sealed record HospitalMedicalActFormModel(
+        string BilanType,
+        string ActLabel,
+        DateTime PerformedAtUtc,
+        string Performer,
+        string? Observation);
+}

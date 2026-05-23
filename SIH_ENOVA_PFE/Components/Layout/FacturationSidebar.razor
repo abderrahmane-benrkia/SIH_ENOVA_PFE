@@ -1,0 +1,210 @@
+@implements IDisposable
+@inject NavigationManager Nav
+@using SIH_ENOVA_PFE.Components.Facturation
+
+<aside class="ds-sidebar fact-module-sidebar" aria-label="Dossier facturation">
+    <ModuleSidebarBrand CssClass="fact-module-sidebar__brand" Variant="AppLogoVariant.OnDark" />
+
+    <div class="fact-module-sidebar__scroll">
+        <div class="fact-module-sidebar__module-head">
+            <span class="fact-module-sidebar__module-ico" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h6M9 17h4"/>
+                </svg>
+            </span>
+            <span class="fact-module-sidebar__module-title">DOSSIER FACTURATION</span>
+        </div>
+        <hr class="fact-module-sidebar__rule" />
+
+        <nav class="fact-module-nav">
+            <div class="fact-module-nav__group">
+                <button type="button"
+                        class="fact-module-nav__link fact-module-nav__link--toggle @AdmissionsGroupClass()"
+                        aria-expanded="@_admissionsOpen"
+                        @onclick="ToggleAdmissions">
+                    <span class="fact-module-nav__ico" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+                            <rect x="9" y="3" width="6" height="4" rx="1"/>
+                        </svg>
+                    </span>
+                    <span class="fact-module-nav__text">Gestion des admissions</span>
+                    <span class="fact-module-nav__chev @(_admissionsOpen ? "fact-module-nav__chev--open" : null)" aria-hidden="true">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+                    </span>
+                </button>
+                @if (_admissionsOpen)
+                {
+                    <div class="fact-module-nav__children">
+                        <a class="@SubLinkClass(FacturationNav.AdmissionsList)" href="@FacturationNav.AdmissionsList">Liste des admissions</a>
+                        <span class="fact-module-nav__sublink fact-module-nav__sublink--muted" title="Bientôt disponible">Liste des pré-admissions</span>
+                        <span class="fact-module-nav__sublink fact-module-nav__sublink--muted" title="Bientôt disponible">Liste des admissions incomplètes</span>
+                        <span class="fact-module-nav__sublink fact-module-nav__sublink--muted" title="Bientôt disponible">Médicaments à facturer</span>
+                    </div>
+                }
+            </div>
+
+            <div class="fact-module-nav__group">
+                <button type="button"
+                        class="fact-module-nav__link fact-module-nav__link--toggle @PatientsGroupClass()"
+                        aria-expanded="@_patientsOpen"
+                        @onclick="TogglePatients">
+                    <span class="fact-module-nav__ico" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+                        </svg>
+                    </span>
+                    <span class="fact-module-nav__text">Gestion des patients</span>
+                    <span class="fact-module-nav__chev @(_patientsOpen ? "fact-module-nav__chev--open" : null)" aria-hidden="true">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+                    </span>
+                </button>
+                @if (_patientsOpen)
+                {
+                    <div class="fact-module-nav__children">
+                        <a class="@SubLinkClass("/patients")" href="/patients">Liste des patients</a>
+                        <span class="fact-module-nav__sublink fact-module-nav__sublink--muted" title="Bientôt disponible">Liste des patients annulés</span>
+                        <span class="fact-module-nav__sublink fact-module-nav__sublink--muted" title="Bientôt disponible">Recherche des identités à fusionner</span>
+                        <span class="fact-module-nav__sublink fact-module-nav__sublink--muted" title="Bientôt disponible">Annulation de la fusion du patient</span>
+                        <span class="fact-module-nav__sublink fact-module-nav__sublink--muted" title="Bientôt disponible">Liste des patients sortants</span>
+                    </div>
+                }
+            </div>
+
+            <div class="fact-module-nav__group">
+                <button type="button"
+                        class="fact-module-nav__link fact-module-nav__link--toggle @PecGroupClass()"
+                        aria-expanded="@_pecOpen"
+                        @onclick="TogglePec">
+                    <span class="fact-module-nav__ico" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+                            <rect x="9" y="3" width="6" height="4" rx="1"/>
+                            <path d="M9 12h6M9 16h4"/>
+                        </svg>
+                    </span>
+                    <span class="fact-module-nav__text">Gestion des prises en charge</span>
+                    <span class="fact-module-nav__chev @(_pecOpen ? "fact-module-nav__chev--open" : null)" aria-hidden="true">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+                    </span>
+                </button>
+                @if (_pecOpen)
+                {
+                    <div class="fact-module-nav__children">
+                        <span class="fact-module-nav__sublink fact-module-nav__sublink--muted" title="Bientôt disponible">Liste des prises en charge</span>
+                        <span class="fact-module-nav__sublink fact-module-nav__sublink--muted" title="Bientôt disponible">Prises en charge en attente</span>
+                    </div>
+                }
+            </div>
+
+            <a class="@TopLinkClass(FacturationNav.Gestion)" href="@FacturationNav.Gestion" title="Générer les factures">
+                <span class="fact-module-nav__ico" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                    </svg>
+                </span>
+                <span class="fact-module-nav__text">Générer facture</span>
+            </a>
+
+            <a class="@TopLinkClass(FacturationNav.Regie)" href="@FacturationNav.Regie" title="Régie / encaissements">
+                <span class="fact-module-nav__ico" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>
+                    </svg>
+                </span>
+                <span class="fact-module-nav__text">Régie</span>
+            </a>
+        </nav>
+
+        <div class="fact-module-sidebar__foot">
+            <a class="fact-module-sidebar__back" href="/menu" title="Retour au menu principal">
+                <span aria-hidden="true">←</span> Menu principal
+            </a>
+        </div>
+    </div>
+</aside>
+
+@code {
+    private bool _admissionsOpen = true;
+    private bool _patientsOpen = true;
+    private bool _pecOpen;
+
+    protected override void OnInitialized()
+    {
+        Nav.LocationChanged += OnLocationChanged;
+        SyncExpandState();
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        SyncExpandState();
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void SyncExpandState()
+    {
+        var path = CurrentPath();
+        if (FacturationNav.IsAdmissionsPath(path))
+        {
+            _admissionsOpen = true;
+        }
+
+        if (path.StartsWith("/patients", StringComparison.OrdinalIgnoreCase)
+            || path.Equals(FacturationNav.PatientsHub, StringComparison.OrdinalIgnoreCase))
+        {
+            _patientsOpen = true;
+        }
+    }
+
+    private void ToggleAdmissions() => _admissionsOpen = !_admissionsOpen;
+
+    private void TogglePatients()
+    {
+        _patientsOpen = !_patientsOpen;
+        if (_patientsOpen && !CurrentPath().StartsWith("/patients", StringComparison.OrdinalIgnoreCase))
+        {
+            Nav.NavigateTo("/patients");
+        }
+    }
+
+    private void TogglePec() => _pecOpen = !_pecOpen;
+
+    private string PecGroupClass() => _pecOpen ? "fact-module-nav__link--active" : "";
+
+    private string CurrentPath()
+    {
+        var path = "/" + (Nav.ToBaseRelativePath(Nav.Uri) ?? string.Empty).Trim('/');
+        return path.TrimEnd('/');
+    }
+
+    private string AdmissionsGroupClass() =>
+        FacturationNav.IsAdmissionsPath(CurrentPath()) ? "fact-module-nav__link--active" : "";
+
+    private string PatientsGroupClass() =>
+        CurrentPath().StartsWith("/patients", StringComparison.OrdinalIgnoreCase)
+            ? "fact-module-nav__link--active"
+            : "";
+
+    private string SubLinkClass(string href)
+    {
+        var path = CurrentPath();
+        href = href.TrimEnd('/');
+        var active = string.Equals(path, href, StringComparison.OrdinalIgnoreCase)
+            || (href == FacturationNav.AdmissionsList
+                && FacturationNav.IsAdmissionDossierPath(path))
+            || (href == "/patients"
+                && path.StartsWith("/patients", StringComparison.OrdinalIgnoreCase));
+
+        return active ? "fact-module-nav__sublink fact-module-nav__sublink--active" : "fact-module-nav__sublink";
+    }
+
+    private string TopLinkClass(string href)
+    {
+        var path = CurrentPath();
+        href = href.TrimEnd('/');
+        var active = string.Equals(path, href, StringComparison.OrdinalIgnoreCase);
+        return active ? "fact-module-nav__link fact-module-nav__link--active" : "fact-module-nav__link";
+    }
+
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+}

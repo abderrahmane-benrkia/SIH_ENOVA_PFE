@@ -160,8 +160,21 @@
     box-shadow: 0 0.125rem 0.65rem rgba(15, 23, 42, 0.055);
 }
 
-.um-user-drawer__body > .um-drawer__panel:last-child {
+.um-user-drawer__edit-form > .um-drawer__panel:last-child {
     margin-bottom: 0;
+}
+
+.um-drawer__validation-field {
+    display: block;
+    margin-top: 0.2rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #b91c1c;
+}
+
+.um-drawer__validation-field--modules {
+    margin-top: 0.5rem;
+    padding: 0 0.15rem;
 }
 
 .um-drawer__panel--flush {
@@ -218,17 +231,28 @@
     min-width: 0;
 }
 
-/* ≥992px : 2 colonnes ; tablette / mobile : 1 */
-.um-grid--drawer-cols {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+/* Colonnes selon la largeur du panneau (pas du viewport) */
+.um-user-drawer-scope .app-modal-root--user-form {
+    container-type: inline-size;
+    container-name: um-user-form;
 }
 
-@media (max-width: 991.98px) {
-    .um-grid--drawer-cols {
-        grid-template-columns: 1fr;
+.um-grid--drawer-cols {
+    grid-template-columns: 1fr;
+}
+
+@container um-user-form (min-width: 34rem) {
+    .um-user-drawer-scope .um-grid--drawer-cols {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .um-module-grid {
+    .um-user-drawer-scope .um-module-grid {
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    }
+}
+
+@media (max-width: 575.98px) {
+    .um-user-drawer-scope .um-module-grid {
         grid-template-columns: 1fr;
     }
 }
@@ -641,14 +665,58 @@ select.um-drawer__control {
     }
 }
 
-/* Formulaire utilisateur : panneau large centré, hauteur pilotée par app-modal-system */
-.um-user-drawer-scope.app-modal-overlay .app-modal-root {
-    width: min(1200px, calc(100vw - 2 * var(--app-modal-pad, 1rem)));
-    max-width: 1200px;
+/* Masqué jusqu’au positionnement viewport (évite flash hors écran en bas de liste). */
+.um-user-drawer-scope--positioning {
+    opacity: 0 !important;
+    visibility: hidden !important;
 }
 
-@media (max-width: 991.98px) {
-    .um-user-drawer-scope.app-modal-overlay .app-modal-root {
-        width: min(100%, calc(100vw - 2 * var(--app-modal-pad, 0.75rem)));
+.um-user-drawer-scope--ready {
+    opacity: 1 !important;
+    visibility: visible !important;
+}
+
+/* Formulaire utilisateur : en-tête visible, page scrollable hors du panneau. */
+.um-user-drawer-scope.app-modal-overlay {
+    align-items: flex-start;
+    justify-content: center;
+    overflow: visible;
+    touch-action: auto;
+    pointer-events: none;
+}
+
+.um-user-drawer-scope .app-modal-backdrop {
+    pointer-events: auto;
+}
+
+.um-user-drawer-scope .app-modal-root--user-form {
+    pointer-events: auto;
+}
+
+.um-user-drawer-scope.app-modal-overlay .app-modal-root--user-form {
+    width: min(52rem, calc(100vw - 2 * var(--app-modal-pad, 1rem)));
+    max-width: 52rem;
+    margin: 0 !important;
+    align-self: flex-start;
+    max-height: min(90dvh, calc(100dvh - 2 * var(--app-modal-pad, 1rem)));
+}
+
+/* Autoriser le scroll de la page derrière la modale utilisateur */
+html:has(.um-user-drawer-scope),
+body:has(.um-user-drawer-scope) {
+    overflow: auto !important;
+    overscroll-behavior: auto;
+}
+
+#sih-ds-shell:has(.um-user-drawer-scope),
+#sih-ds-shell:has(.um-user-drawer-scope) .ds-shell__main,
+#sih-ds-shell:has(.um-user-drawer-scope) .ds-content {
+    overflow: auto !important;
+    overscroll-behavior: auto;
+}
+
+@media (max-width: 575.98px) {
+    .um-user-drawer-scope.app-modal-overlay .app-modal-root--user-form {
+        width: 100%;
     }
 }

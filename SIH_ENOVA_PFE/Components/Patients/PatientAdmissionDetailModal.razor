@@ -83,6 +83,7 @@
                             {
                                 <div class="padm-detail-row padm-detail-row--block"><dt>Commentaire</dt><dd class="text-break">@_detail.Commentaire</dd></div>
                             }
+                            <div class="padm-detail-row"><dt>Opérateur</dt><dd>@(_detail.OperatorName ?? "—")</dd></div>
                             <div class="padm-detail-row"><dt>Créée le</dt><dd>@_detail.CreatedAt.ToLocalTime().ToString("g")</dd></div>
                         </dl>
 

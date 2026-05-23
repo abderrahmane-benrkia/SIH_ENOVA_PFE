@@ -1,0 +1,174 @@
+@inject HospitalisationService Hospitalisation
+
+<div class="hos-rx-enova">
+    <div class="hos-rx-enova__toolbar">
+        <div>
+            <h2 class="hos-panel__title mb-1">Liste des prescriptions</h2>
+        </div>
+        @if (CanPrescribe)
+        {
+            <div class="hos-rx-enova__actions">
+                <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="Bientôt">+ Insérer panel de prescriptions</button>
+                <div class="btn-group">
+                    <button type="button" class="btn btn-sm btn-primary" @onclick="() => OpenCareModal()">+ Ajouter prescriptions</button>
+                    <button type="button" class="btn btn-sm btn-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false"></button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" @onclick='() => OpenCareModal("Soins propre")'>Soins</button></li>
+                        <li><button type="button" class="dropdown-item" @onclick='() => OpenCareModal("Soins de support")'>Prm surveillance</button></li>
+                    </ul>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="hos-rx-filters mb-3">
+        @foreach (var chip in FilterChips)
+        {
+            <button type="button" class="hos-rx-chip @(Filter == chip.Key ? "hos-rx-chip--on" : null)" @onclick="() => Filter = chip.Key">
+                @chip.Label
+            </button>
+        }
+    </div>
+
+    <div class="table-responsive">
+        <table class="hos-table hos-rx-enova-table">
+            <thead>
+                <tr>
+                    <th>Prescription</th>
+                    <th>Dose</th>
+                    <th>Durée</th>
+                    <th>Dilution / Solvant</th>
+                    <th>Date début</th>
+                    <th>Fréquence / Condition</th>
+                    <th>Avancement</th>
+                    <th>Observation</th>
+                    <th>Statut / Alertes</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var line in FilteredLines)
+                {
+                    <tr>
+                        <td>@line.DrugName</td>
+                        <td>@FormatDose(line)</td>
+                        <td>@(line.Duration ?? "—")</td>
+                        <td>@(line.Route ?? "—")</td>
+                        <td>@line.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>@(line.Frequency ?? "—")</td>
+                        <td><span class="hos-badge hos-badge--ok">@line.Status</span></td>
+                        <td>—</td>
+                        <td>—</td>
+                    </tr>
+                }
+                @if (!FilteredLines.Any())
+                {
+                    <tr><td colspan="9" class="text-muted text-center py-4">Aucun enregistrement trouvé</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <p class="hos-rx-enova__hint">
+        Cet onglet vous permet de consulter l'ensemble des prescriptions faites au patient ainsi de prescrire des soins et des paramètres de surveillances en cas de besoin.
+    </p>
+</div>
+
+<HospitalCarePrescriptionModal Visible="_careModalOpen"
+                                 InitialCareType="_careType"
+                                 OnClose="CloseCareModal"
+                                 OnSave="SaveCarePrescriptionAsync" />
+
+@code {
+    [Parameter, EditorRequired] public int StayId { get; set; }
+    [Parameter, EditorRequired] public HospitalStayDossierDto Dossier { get; set; } = null!;
+    [Parameter] public EventCallback OnReload { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private static readonly (string Key, string Label)[] FilterChips =
+    [
+        ("Tous", "Tous"),
+        ("Medication", "Médicaments"),
+        ("Care", "Soins"),
+        ("Bilan", "Bilans"),
+        ("Surveillance", "Prm surveillance"),
+    ];
+
+    private string Filter { get; set; } = "Tous";
+    private bool _careModalOpen;
+    private string _careType = "Soins propre";
+    private string? _error;
+
+    private bool CanPrescribe =>
+        Dossier.UiPermissions.CanWriteClinical || Dossier.UiPermissions.CanPrescribeCare;
+
+    private IEnumerable<HospitalPrescriptionLineViewDto> FilteredLines
+    {
+        get
+        {
+            if (Filter == "Tous")
+            {
+                return Dossier.PrescriptionLines;
+            }
+
+            if (Filter == "Medication")
+            {
+                return Dossier.PrescriptionLines.Where(l =>
+                    string.Equals(l.Section, "Medication", StringComparison.OrdinalIgnoreCase));
+            }
+
+            return Dossier.PrescriptionLines.Where(l =>
+                string.Equals(l.Section, Filter, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    private void OpenCareModal(string? type = null)
+    {
+        _careType = type ?? "Soins propre";
+        _careModalOpen = true;
+    }
+
+    private void CloseCareModal() => _careModalOpen = false;
+
+    private async Task SaveCarePrescriptionAsync(HospitalCarePrescriptionModal.CarePrescriptionModel model)
+    {
+        if (AuthState is null)
+        {
+            return;
+        }
+
+        var auth = await AuthState;
+        var section = model.CareType.Contains("support", StringComparison.OrdinalIgnoreCase)
+            ? "Care"
+            : "Care";
+        var duration = model.IsPunctual
+            ? "Ponctuelle"
+            : $"Pendant {model.DuringDays} jour(s)";
+        var freq = model.IsPunctual ? "Ponctuelle" : $"Chaque {model.EachDays} jour(s)";
+
+        var lines = new List<(string, string?, string?, string?, string?, string?)>
+        {
+            (model.Action, null, null, freq, duration, model.Observations),
+        };
+
+        var (ok, err) = await Hospitalisation.AddPrescriptionAsync(StayId, section, lines, auth.User);
+        if (!ok)
+        {
+            _error = err;
+            return;
+        }
+
+        _careModalOpen = false;
+        await OnReload.InvokeAsync();
+    }
+
+    private static string FormatDose(HospitalPrescriptionLineViewDto line)
+    {
+        if (!string.IsNullOrWhiteSpace(line.Dosage))
+        {
+            return line.Dosage;
+        }
+
+        return "—";
+    }
+}

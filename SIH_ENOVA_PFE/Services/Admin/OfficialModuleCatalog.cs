@@ -58,6 +58,8 @@ public static class OfficialModuleCatalog
 
         new(2, "/mod/facturation", "Gestion de Facturation", "facturation", "invoice"),
 
+        new(12, "/mod/park-auto", "Parc Automobile", "park-auto", "car"),
+
     ];
 
 

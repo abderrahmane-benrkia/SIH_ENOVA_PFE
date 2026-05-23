@@ -1,0 +1,277 @@
+@page "/mod/regie/versements"
+@attribute [Authorize(Roles = Rbac.RegieModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Components.Regie
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Services.Billing
+
+@inject RegieService RegieBilling
+@inject AuthenticationStateProvider AuthState
+
+<PageTitle>Versements — Régie</PageTitle>
+
+<RegiePageChrome Title="Gestion des versements"
+                 Breadcrumbs="_breadcrumbs">
+    @if (!string.IsNullOrEmpty(_banner))
+    {
+        <div class="alert alert-success mx-3 py-2 small">@_banner</div>
+    }
+    <section class="reg-enova-filter">
+        <h2 class="reg-enova-filter__title">Critères de recherche</h2>
+        <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small">Date versement entre</label>
+                <input type="date" class="form-control form-control-sm" @bind="_from" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Et</label>
+                <input type="date" class="form-control form-control-sm" @bind="_to" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small">Opérateur de versement</label>
+                <input class="form-control form-control-sm" @bind="_operator" placeholder="<< Non défini >>" />
+            </div>
+            <div class="col-md-2 reg-enova-filter__actions">
+                <button type="button" class="btn btn-sm btn-outline-secondary w-100" @onclick="ResetAsync">Réinitialiser</button>
+            </div>
+            <div class="col-md-2 reg-enova-filter__actions">
+                <button type="button" class="btn btn-sm btn-primary reg-enova-btn-search w-100" @onclick="SearchAsync">Rechercher</button>
+            </div>
+        </div>
+    </section>
+
+    <div class="reg-versement-summary">
+        Espèce : <strong>@_sumCash.ToString("N2")</strong> DH |
+        Chèque : <strong>@_sumCheque.ToString("N2")</strong> DH |
+        Carte bancaire : <strong>@_sumTpe.ToString("N2")</strong> DH |
+        Virement : <strong>@_sumVirement.ToString("N2")</strong> DH |
+        Total : <strong>@((_sumCash + _sumCheque + _sumTpe + _sumVirement).ToString("N2"))</strong> DH
+        <button type="button" class="btn btn-sm btn-primary reg-versement-add float-end" disabled="@_selectedEnc.Count == 0" @onclick="OpenModal">
+            + Ajouter un versement
+        </button>
+    </div>
+
+    <section class="reg-results mb-3">
+        <div class="reg-results__head">
+            <h2 class="h6 mb-0">Encaissements à verser</h2>
+            <span class="reg-results__count">@_pendingEnc.Count — @_selectedEnc.Count sélectionné(s)</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover reg-table mb-0">
+                <thead>
+                    <tr>
+                        <th><input type="checkbox" @onchange="ToggleAllPending" /></th>
+                        <th>Date</th>
+                        <th>Facture</th>
+                        <th>Patient</th>
+                        <th>Mode</th>
+                        <th>Montant</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in _pendingEnc)
+                    {
+                        var id = r.EncaissementId!.Value;
+                        <tr>
+                            <td><input type="checkbox" checked="@_selectedEnc.Contains(id)" @onchange="e => ToggleEnc(id, e)" /></td>
+                            <td>@(r.EncaissementDateUtc?.ToLocalTime().ToString("dd/MM/yyyy") ?? "—")</td>
+                            <td><span class="reg-facture-badge">@r.FactureNumber</span></td>
+                            <td>@r.PatientName</td>
+                            <td>@r.PaymentMethod</td>
+                            <td>@r.Amount.ToString("N2")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="reg-results">
+        <div class="reg-results__head">
+            <h2 class="h6 mb-0">Liste des versements</h2>
+            <span class="reg-results__count">@_versements.Count enregistrement(s)</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover reg-table mb-0">
+                <thead>
+                    <tr>
+                        <th></th>
+                        <th>Numéro</th>
+                        <th>Créé le</th>
+                        <th>Créé par</th>
+                        <th>Espèce</th>
+                        <th>Chèque</th>
+                        <th>TPE</th>
+                        <th>Virement</th>
+                        <th>Statut</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var v in _versements)
+                    {
+                        <tr>
+                            <td><input type="checkbox" checked="@_selectedVersements.Contains(v.Id)" @onchange="e => ToggleVersement(v, e)" /></td>
+                            <td>@v.Id</td>
+                            <td>@v.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>@v.OperatorName</td>
+                            <td>@v.AmountCash.ToString("N2")</td>
+                            <td>@v.AmountCheque.ToString("N2")</td>
+                            <td>@v.AmountTpe.ToString("N2")</td>
+                            <td>@v.AmountVirement.ToString("N2")</td>
+                            <td><span class="reg-badge reg-badge--ok">@v.Status</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</RegiePageChrome>
+
+<RegieVersementModal IsOpen="_modalOpen"
+                     ServerError="_modalError"
+                     OnClose="CloseModal"
+                     OnSave="SaveVersementAsync" />
+
+@code {
+    private static readonly IReadOnlyList<RegiePageChrome.Breadcrumb> _breadcrumbs =
+    [
+        new("Accueil", "/menu"),
+        new("Gestion de la régie", RegieNav.Base),
+        new("Versements", null),
+    ];
+
+    private List<RegieEncaissementRowDto> _pendingEnc = new();
+    private List<RegieVersementRowDto> _versements = new();
+    private HashSet<int> _selectedEnc = new();
+    private HashSet<int> _selectedVersements = new();
+    private bool _modalOpen;
+    private string? _modalError;
+    private string? _banner;
+
+    private DateTime? _from;
+    private DateTime? _to;
+    private string _operator = string.Empty;
+
+    private decimal _sumCash;
+    private decimal _sumCheque;
+    private decimal _sumTpe;
+    private decimal _sumVirement;
+
+    protected override async Task OnInitializedAsync() => await LoadAllAsync();
+
+    private async Task LoadAllAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _pendingEnc = (await RegieBilling.ListEncaissementsForVersementAsync(state.User)).ToList();
+        _versements = (await RegieBilling.SearchVersementsAsync(new RegieVersementSearchFilter
+        {
+            PaymentFromUtc = _from?.ToUniversalTime(),
+            PaymentToUtc = _to?.Date.AddDays(1).ToUniversalTime(),
+            OperatorName = _operator,
+        }, state.User)).ToList();
+        RecalcSums();
+    }
+
+    private async Task SearchAsync() => await LoadAllAsync();
+
+    private async Task ResetAsync()
+    {
+        _from = null;
+        _to = null;
+        _operator = string.Empty;
+        await LoadAllAsync();
+    }
+
+    private void RecalcSums()
+    {
+        _sumCash = _sumCheque = _sumTpe = _sumVirement = 0;
+        foreach (var id in _selectedEnc)
+        {
+            var r = _pendingEnc.FirstOrDefault(x => x.EncaissementId == id);
+            if (r is null)
+            {
+                continue;
+            }
+
+            switch (r.PaymentMethod)
+            {
+                case PaymentMethods.Especes: _sumCash += r.Amount; break;
+                case PaymentMethods.Cheque: _sumCheque += r.Amount; break;
+                case PaymentMethods.Carte: _sumTpe += r.Amount; break;
+                case PaymentMethods.Virement: _sumVirement += r.Amount; break;
+            }
+        }
+    }
+
+    private void ToggleEnc(int id, ChangeEventArgs e)
+    {
+        if (e.Value is bool on && on)
+        {
+            _selectedEnc.Add(id);
+        }
+        else
+        {
+            _selectedEnc.Remove(id);
+        }
+
+        RecalcSums();
+    }
+
+    private void ToggleAllPending(ChangeEventArgs e)
+    {
+        if (e.Value is bool on && on)
+        {
+            _selectedEnc = _pendingEnc.Where(r => r.EncaissementId is not null).Select(r => r.EncaissementId!.Value).ToHashSet();
+        }
+        else
+        {
+            _selectedEnc.Clear();
+        }
+
+        RecalcSums();
+    }
+
+    private void ToggleVersement(RegieVersementRowDto v, ChangeEventArgs e)
+    {
+        if (e.Value is bool on && on)
+        {
+            _selectedVersements.Add(v.Id);
+        }
+        else
+        {
+            _selectedVersements.Remove(v.Id);
+        }
+    }
+
+    private void OpenModal()
+    {
+        _modalError = null;
+        _modalOpen = true;
+    }
+
+    private void CloseModal()
+    {
+        _modalOpen = false;
+        _modalError = null;
+    }
+
+    private async Task SaveVersementAsync(RegieVersementCreateCommand cmd)
+    {
+        cmd.EncaissementIds = _selectedEnc.ToList();
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var (ok, err, _) = await RegieBilling.CreateVersementAsync(cmd, state.User);
+        if (!ok)
+        {
+            _modalError = err;
+            return;
+        }
+
+        _banner = "Versement enregistré.";
+        _selectedEnc.Clear();
+        CloseModal();
+        await LoadAllAsync();
+    }
+}

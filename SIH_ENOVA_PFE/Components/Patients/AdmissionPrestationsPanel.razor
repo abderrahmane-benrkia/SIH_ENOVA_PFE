@@ -4,11 +4,14 @@
 @inject PrestationService Prestations
 @inject AuthenticationStateProvider AuthState
 
-<div class="padm-presta">
-    <div class="padm-presta__head">
-        <h3 class="padm-presta__title">Prestations</h3>
-        <p class="padm-presta__hint mb-0">Actes facturables pour le service de cette admission. Total dynamique selon quantités et prix unitaires.</p>
-    </div>
+<div class="padm-presta @(EnovaChrome ? "padm-presta--enova" : "")">
+    @if (!EnovaChrome)
+    {
+        <div class="padm-presta__head">
+            <h3 class="padm-presta__title">Prestations</h3>
+            <p class="padm-presta__hint mb-0">Actes facturables pour le service de cette admission. Total dynamique selon quantités et prix unitaires.</p>
+        </div>
+    }
 
     @if (!string.IsNullOrEmpty(_error))
     {
@@ -21,14 +24,32 @@
     }
     else
     {
+        @if (EnovaChrome && CanEditLines)
+        {
+            <div class="padm-presta__search row g-2 mb-3">
+                <div class="col-md-4">
+                    <label class="form-label small text-muted mb-1">Recherche par code</label>
+                    <input class="form-control form-control-sm" placeholder="Code NGAP…" @bind="_searchCode" @bind:event="oninput" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small text-muted mb-1">Recherche par nom</label>
+                    <input class="form-control form-control-sm" placeholder="Libellé…" @bind="_searchName" @bind:event="oninput" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small text-muted mb-1">Recherche par panel</label>
+                    <input class="form-control form-control-sm" placeholder="Service / panel…" @bind="_searchPanel" @bind:event="oninput" />
+                </div>
+            </div>
+        }
+
         @if (CanEditLines)
         {
-            <div class="padm-presta__add row g-2 align-items-end mb-3">
+            <div class="padm-presta__add row g-2 align-items-end mb-3 @(_emphasizeAdd ? "padm-presta__add--focus" : "")">
                 <div class="col-md-6 col-lg-5">
                     <label class="form-label small text-muted mb-1">Prestation catalogue</label>
                     <select class="form-select form-select-sm" @bind="_selectedCatalogId">
                         <option value="0">— Sélectionner —</option>
-                        @foreach (var c in _catalog)
+                        @foreach (var c in FilteredCatalog)
                         {
                             <option value="@c.Id">@c.Code — @c.Label (@c.UnitPrice.ToString("N2") DH)</option>
                         }
@@ -43,7 +64,7 @@
                     <InputNumber class="form-control form-control-sm" @bind-Value="_newUnitPrice" placeholder="Catalogue" />
                 </div>
                 <div class="col-md-2 col-lg-3">
-                    <button type="button" class="btn btn-sm btn-primary w-100" disabled="@_busy" @onclick="AddAsync">Ajouter</button>
+                    <button type="button" class="btn btn-sm btn-primary w-100" disabled="@_busy" @onclick="AddAsync">@(EnovaChrome ? "Enregistrer un acte" : "Ajouter")</button>
                 </div>
             </div>
             @if (_catalog.Count == 0)
@@ -143,6 +164,41 @@
     [Parameter] public int PatientId { get; set; }
     [Parameter] public int AdmissionId { get; set; }
     [Parameter] public bool CanEditLines { get; set; } = true;
+    [Parameter] public bool EnovaChrome { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private string _searchCode = "";
+    private string _searchName = "";
+    private string _searchPanel = "";
+    private bool _emphasizeAdd;
+
+    private IEnumerable<PrestationCatalogOptionDto> FilteredCatalog
+    {
+        get
+        {
+            IEnumerable<PrestationCatalogOptionDto> q = _catalog;
+            var code = _searchCode.Trim();
+            if (code.Length > 0)
+            {
+                q = q.Where(c => c.Code.Contains(code, StringComparison.OrdinalIgnoreCase));
+            }
+
+            var name = _searchName.Trim();
+            if (name.Length > 0)
+            {
+                q = q.Where(c => c.Label.Contains(name, StringComparison.OrdinalIgnoreCase));
+            }
+
+            var panel = _searchPanel.Trim();
+            if (panel.Length > 0)
+            {
+                q = q.Where(c => c.ServiceName.Contains(panel, StringComparison.OrdinalIgnoreCase)
+                                 || c.Label.Contains(panel, StringComparison.OrdinalIgnoreCase));
+            }
+
+            return q;
+        }
+    }
 
     private List<PrestationCatalogOptionDto> _catalog = new();
     private List<AdmissionPrestationLineDto> _lines = new();
@@ -177,6 +233,13 @@
     }
 
     public Task RefreshAsync() => LoadAsync();
+
+    public async Task RegisterActAsync()
+    {
+        _emphasizeAdd = true;
+        await AddAsync();
+        _emphasizeAdd = false;
+    }
 
     private async Task LoadAsync()
     {
@@ -219,10 +282,19 @@
             }
 
             await LoadAsync();
+            await NotifyChangedAsync();
         }
         finally
         {
             _busy = false;
+        }
+    }
+
+    private async Task NotifyChangedAsync()
+    {
+        if (OnChanged.HasDelegate)
+        {
+            await OnChanged.InvokeAsync();
         }
     }
 
@@ -265,6 +337,7 @@
 
             _editingLineId = null;
             await LoadAsync();
+            await NotifyChangedAsync();
         }
         finally
         {
@@ -291,6 +364,7 @@
 
             _editingLineId = null;
             await LoadAsync();
+            await NotifyChangedAsync();
         }
         finally
         {

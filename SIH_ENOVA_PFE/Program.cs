@@ -19,6 +19,9 @@ using SIH_ENOVA_PFE.Services.Ui;
 using SIH_ENOVA_PFE.Services.Billing;
 using SIH_ENOVA_PFE.Services.Profile;
 using SIH_ENOVA_PFE.Services.Hospitalisation;
+using SIH_ENOVA_PFE.Services.ParkAuto;
+using SIH_ENOVA_PFE.Services.Seed;
+using SIH_ENOVA_PFE.Services.Transfers;
 using SIH_ENOVA_PFE.Security;
 using QuestPDF.Infrastructure;
 
@@ -46,10 +49,18 @@ builder.Services.AddScoped<PatientService>();
 builder.Services.AddScoped<AdmissionService>();
 builder.Services.AddScoped<PrestationService>();
 builder.Services.AddScoped<FacturationService>();
+builder.Services.AddScoped<AdmissionBillingService>();
 builder.Services.AddScoped<RegieService>();
 builder.Services.AddScoped<DoctorConsultationService>();
 builder.Services.AddScoped<HospitalisationService>();
+builder.Services.AddScoped<VehicleService>();
+builder.Services.AddScoped<VehicleMissionService>();
+builder.Services.AddScoped<MaintenanceService>();
+builder.Services.AddScoped<FuelService>();
+builder.Services.AddScoped<InterEstablishmentTransferService>();
 builder.Services.AddScoped<ProfileService>();
+builder.Services.AddScoped<ModalDragInterop>();
+builder.Services.AddScoped<ConsultationPrintInterop>();
 
 builder.Services.AddAntiforgery(options =>
 {
@@ -85,15 +96,17 @@ using (var scope = app.Services.CreateScope())
     var bootstrapLog = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("SIH_ENOVA_PFE.Auth.Bootstrap");
     await using var db = await dbFactory.CreateDbContextAsync();
     await AuthDataBootstrap.EnsureAsync(db, bootstrapLog);
+
+    var workflowLog = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("SIH_ENOVA_PFE.WorkflowSimulation");
+    await MoroccanHospitalWorkflowSimulation.EnsureAsync(scope.ServiceProvider, workflowLog);
 }
 
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
     app.UseHsts();
+    app.UseHttpsRedirection();
 }
-
-app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseAntiforgery();
 

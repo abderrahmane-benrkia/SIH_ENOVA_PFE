@@ -90,3 +90,11 @@ public sealed class PatientDetailDto
     public bool CanImportLocally { get; set; }
     public string? ForeignEtablissementLabel { get; set; }
 }
+
+public sealed class PatientCinCheckResult
+{
+    public bool Exists { get; init; }
+    public int? PatientId { get; init; }
+    public string? PatientFullName { get; init; }
+    public string? Ipp { get; init; }
+}

@@ -1,0 +1,57 @@
+@implements IDisposable
+@inject NavigationManager Nav
+@using SIH_ENOVA_PFE.Components.ParkAuto
+
+<aside class="ds-sidebar pa-module-sidebar" aria-label="Navigation Parc Automobile">
+    <ModuleSidebarBrand CssClass="pa-module-sidebar__brand" Variant="AppLogoVariant.OnDark" />
+    <div class="pa-module-sidebar__scroll">
+        <div class="pa-module-sidebar__module-head">
+            <span class="pa-module-sidebar__module-ico" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M7 17h10M5 11l1-4h12l1 4M6 11v6h12v-6"/>
+                    <circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/>
+                </svg>
+            </span>
+            <span class="pa-module-sidebar__module-title">PARC AUTOMOBILE</span>
+        </div>
+        <hr class="pa-module-sidebar__rule" />
+        <nav class="pa-module-nav">
+            <a class="@LinkClass(ParkAutoNav.Base)" href="@ParkAutoNav.Base">Tableau de bord</a>
+            <a class="@LinkClass(ParkAutoNav.Vehicles)" href="@ParkAutoNav.Vehicles">Véhicules</a>
+            <a class="@LinkClass(ParkAutoNav.Missions)" href="@ParkAutoNav.Missions">Missions ambulance</a>
+            <a class="@LinkClass(ParkAutoNav.Maintenance)" href="@ParkAutoNav.Maintenance">Maintenance</a>
+            <a class="@LinkClass(ParkAutoNav.Fuel)" href="@ParkAutoNav.Fuel">Carburant</a>
+        </nav>
+        <a class="pa-module-sidebar__back" href="/menu">← Menu principal</a>
+    </div>
+</aside>
+
+@code {
+    private string _path = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        _path = CurrentPath();
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        _path = CurrentPath();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private string CurrentPath()
+    {
+        var p = "/" + (Nav.ToBaseRelativePath(Nav.Uri) ?? "").Trim('/');
+        return p.TrimEnd('/');
+    }
+
+    private string LinkClass(string href) =>
+        string.Equals(_path, href.TrimEnd('/'), StringComparison.OrdinalIgnoreCase)
+        || (_path.StartsWith(href, StringComparison.OrdinalIgnoreCase) && href != ParkAutoNav.Base)
+            ? "pa-module-nav__link pa-module-nav__link--active"
+            : "pa-module-nav__link";
+
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+}

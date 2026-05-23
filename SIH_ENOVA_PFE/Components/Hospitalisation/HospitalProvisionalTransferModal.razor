@@ -1,0 +1,225 @@
+@using SIH_ENOVA_PFE.Services.Admissions
+@using SIH_ENOVA_PFE.Services.Hospitalisation
+@inject AdmissionService Admissions
+
+@if (Visible)
+{
+    <div class="app-modal-overlay" tabindex="-1" role="dialog" aria-modal="true">
+        <button type="button" class="app-modal-backdrop" @onclick="Close"></button>
+        <div class="app-modal-root hos-prov-tx-modal" @onclick:stopPropagation="true">
+            <header class="app-modal-header">
+                <h2 class="h5 mb-0">@(IsEndMode ? "Fin de transfert provisoire" : "Transférer un patient")</h2>
+                <button type="button" class="btn-close" @onclick="Close"></button>
+            </header>
+            <div class="app-modal-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small">Date transfert demandée</label>
+                        <input type="datetime-local" class="form-control form-control-sm" value="@_requestedLocal" @onchange="OnRequestedChange" />
+                    </div>
+                    @if (!IsEndMode)
+                    {
+                        <div class="col-md-6">
+                            <label class="form-label small">Service destination</label>
+                            <select class="form-select form-select-sm" @bind="_serviceId" @bind:after="LoadUnitsAsync">
+                                @foreach (var s in _services)
+                                {
+                                    <option value="@s.Id">@s.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small">Unité</label>
+                            <select class="form-select form-select-sm" @bind="_unitId">
+                                @foreach (var u in _units)
+                                {
+                                    <option value="@u.Id">@u.Name</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="col-md-6">
+                            <label class="form-label small">Service destination</label>
+                            <input class="form-control form-control-sm" readonly value="@_destinationServiceName" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small">Décès</label>
+                            <div class="d-flex gap-3 mt-1">
+                                <label class="form-check-label small">
+                                    <input type="radio" name="deces" checked="@(!_deceased)" @onchange='() => _deceased = false' /> NON
+                                </label>
+                                <label class="form-check-label small">
+                                    <input type="radio" name="deces" checked="@_deceased" @onchange='() => _deceased = true' /> OUI
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small">Unité</label>
+                            <input class="form-control form-control-sm" readonly value="@_destinationUnitName" />
+                        </div>
+                    }
+                    <div class="col-12">
+                        <label class="form-label small">Motif de transfert</label>
+                        <textarea class="form-control form-control-sm" rows="2" @bind="_motif"></textarea>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small">Résumé clinique</label>
+                        <textarea class="form-control form-control-sm" rows="4" @bind="_clinicalSummary"></textarea>
+                    </div>
+                    @if (!IsEndMode)
+                    {
+                        <div class="col-12">
+                            <label class="form-label small">Prescriptions</label>
+                            <textarea class="form-control form-control-sm" rows="6" readonly>@_prescriptionsText</textarea>
+                        </div>
+                    }
+                </div>
+            </div>
+            <footer class="app-modal-footer d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-outline-danger btn-sm" @onclick="Close">Annuler</button>
+                <button type="button" class="btn btn-success btn-sm" @onclick="Save">@(IsEndMode ? "Envoyer demande" : "Enregistrer")</button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    public enum TransferModalMode { Start, End }
+
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public TransferModalMode Mode { get; set; }
+    [Parameter] public HospitalStayDossierDto Dossier { get; set; } = null!;
+    [Parameter] public ProvisionalTransferViewState? ActiveTransfer { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<ProvisionalTransferStartModel> OnSaveStart { get; set; }
+    [Parameter] public EventCallback<ProvisionalTransferEndModel> OnSaveEnd { get; set; }
+
+    private List<ServiceHospitalOptionDto> _services = new();
+    private List<HospitalUnitOptionDto> _units = new();
+    private int _serviceId;
+    private int _unitId;
+    private string _motif = string.Empty;
+    private string _clinicalSummary = string.Empty;
+    private string _prescriptionsText = string.Empty;
+    private string _requestedLocal = DateTime.Now.ToString("yyyy-MM-ddTHH:mm");
+    private DateTime _requestedUtc = DateTime.UtcNow;
+    private bool _deceased;
+    private string _destinationServiceName = string.Empty;
+    private string _destinationUnitName = string.Empty;
+
+    private bool IsEndMode => Mode == TransferModalMode.End;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Visible)
+        {
+            return;
+        }
+
+        _prescriptionsText = BuildPrescriptionsText();
+        _clinicalSummary = Dossier.Crh?.ClinicalSummary ?? Dossier.Motif;
+        _motif = ActiveTransfer?.Motif ?? string.Empty;
+        _destinationServiceName = ActiveTransfer?.OriginServiceName ?? Dossier.ServiceName;
+        _destinationUnitName = Dossier.UnitName;
+
+        if (IsEndMode && ActiveTransfer is not null)
+        {
+            _destinationServiceName = ActiveTransfer.OriginServiceName;
+            _clinicalSummary = ActiveTransfer.ClinicalSummary ?? _clinicalSummary;
+        }
+
+        _services = (await Admissions.GetServicesAsync()).ToList();
+        _serviceId = IsEndMode && ActiveTransfer is not null
+            ? _services.FirstOrDefault(s => s.Name == ActiveTransfer.OriginServiceName)?.Id ?? Dossier.ServiceHospitalId
+            : Dossier.ServiceHospitalId;
+        if (!IsEndMode && _services.Count > 0 && !_services.Any(s => s.Id == _serviceId))
+        {
+            _serviceId = _services[0].Id;
+        }
+
+        await LoadUnitsAsync();
+    }
+
+    private async Task LoadUnitsAsync()
+    {
+        _units = (await Admissions.GetUnitsForServiceAsync(_serviceId)).ToList();
+        if (_units.Count == 0)
+        {
+            _unitId = 0;
+            return;
+        }
+
+        if (!_units.Any(u => u.Id == _unitId))
+        {
+            _unitId = _units[0].Id;
+        }
+    }
+
+    private string BuildPrescriptionsText()
+    {
+        var lines = new List<string>();
+        foreach (var p in Dossier.Prescriptions)
+        {
+            foreach (var line in p.LineSummaries)
+            {
+                lines.Add($"{p.Section} — {line} ({p.CreatedAtUtc.ToLocalTime():dd/MM/yyyy HH:mm})");
+            }
+        }
+
+        foreach (var b in Dossier.BiologyOrders)
+        {
+            lines.Add($"Bilan — {b.AnalysisType} ({b.OrderedAtUtc.ToLocalTime():dd/MM/yyyy HH:mm})");
+        }
+
+        return lines.Count == 0 ? "Aucune prescription active." : string.Join(Environment.NewLine, lines);
+    }
+
+    private void OnRequestedChange(ChangeEventArgs e)
+    {
+        _requestedLocal = e.Value?.ToString() ?? _requestedLocal;
+        if (DateTime.TryParse(_requestedLocal, out var local))
+        {
+            _requestedUtc = local.ToUniversalTime();
+        }
+    }
+
+    private async Task Close() => await OnClose.InvokeAsync();
+
+    private async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(_motif))
+        {
+            return;
+        }
+
+        if (IsEndMode)
+        {
+            await OnSaveEnd.InvokeAsync(new ProvisionalTransferEndModel(_requestedUtc, _motif.Trim(), _clinicalSummary, _deceased));
+        }
+        else
+        {
+            if (_unitId <= 0)
+            {
+                return;
+            }
+
+            await OnSaveStart.InvokeAsync(new ProvisionalTransferStartModel(
+                _requestedUtc, _serviceId, _unitId, _motif.Trim(), _clinicalSummary));
+        }
+    }
+
+    public sealed record ProvisionalTransferStartModel(
+        DateTime RequestedAtUtc,
+        int ToServiceId,
+        int ToUnitId,
+        string Motif,
+        string? ClinicalSummary);
+
+    public sealed record ProvisionalTransferEndModel(
+        DateTime RequestedAtUtc,
+        string Motif,
+        string? ClinicalSummary,
+        bool PatientDeceased);
+}

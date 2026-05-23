@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using SIH_ENOVA_PFE.Data;
 using SIH_ENOVA_PFE.Models;
@@ -12,11 +13,17 @@ public sealed class FacturationService
 {
     private readonly IDbContextFactory<ApplicationDbContext> _dbFactory;
     private readonly PatientService _patientService;
+    private readonly string _webRootPath;
+    private string? _logoSvgCache;
 
-    public FacturationService(IDbContextFactory<ApplicationDbContext> dbFactory, PatientService patientService)
+    public FacturationService(
+        IDbContextFactory<ApplicationDbContext> dbFactory,
+        PatientService patientService,
+        IWebHostEnvironment env)
     {
         _dbFactory = dbFactory;
         _patientService = patientService;
+        _webRootPath = env.WebRootPath;
     }
 
     private static string? RoleOf(ClaimsPrincipal user) =>
@@ -142,8 +149,9 @@ public sealed class FacturationService
 
         var ids = factures.ConvertAll(f => f.Id);
         var paidBy = await db.Encaissements.AsNoTracking()
-            .Where(e => ids.Contains(e.FactureId) && !e.IsDeleted && e.Status == EncaissementStatuses.Valide)
-            .GroupBy(e => e.FactureId)
+            .Where(e => e.FactureId != null && ids.Contains(e.FactureId.Value) && !e.IsDeleted
+                && e.Status == EncaissementStatuses.Valide)
+            .GroupBy(e => e.FactureId!.Value)
             .Select(g => new { Id = g.Key, Sum = g.Sum(x => x.Amount) })
             .ToDictionaryAsync(x => x.Id, x => x.Sum, ct);
 
@@ -167,10 +175,45 @@ public sealed class FacturationService
         });
     }
 
+    public async Task<int?> GetHospitalStayIdForAdmissionAsync(
+        int admissionId,
+        int patientId,
+        ClaimsPrincipal user,
+        CancellationToken ct = default)
+    {
+        if (!await _patientService.CanAccessPatientIdAsync(patientId, user, ct))
+        {
+            return null;
+        }
+
+        var etabId = await _patientService.ResolveEffectiveEstablishmentIdAsync(user, ct);
+        if (etabId is null)
+        {
+            return null;
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await db.HospitalStays.AsNoTracking()
+            .Where(s => s.PatientAdmissionId == admissionId
+                        && s.PatientAdmission!.PatientId == patientId
+                        && s.PatientAdmission.EtablissementId == etabId.Value)
+            .OrderByDescending(s => s.Id)
+            .Select(s => (int?)s.Id)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public Task<(bool Ok, string? Error, int? FactureId)> TryGenerateFactureAsync(
+        int admissionId,
+        int patientId,
+        ClaimsPrincipal user,
+        CancellationToken ct = default) =>
+        TryGenerateFactureAsync(admissionId, patientId, user, FactureGenerationKind.Final, ct);
+
     public async Task<(bool Ok, string? Error, int? FactureId)> TryGenerateFactureAsync(
         int admissionId,
         int patientId,
         ClaimsPrincipal user,
+        FactureGenerationKind kind,
         CancellationToken ct = default)
     {
         if (!CanGenerate(user))
@@ -219,10 +262,27 @@ public sealed class FacturationService
             .ThenInclude(l => l.PrestationCatalog)
             .FirstAsync(a => a.Id == admissionId, ct);
 
-        if (admission.TotalGlobal <= 0 || admission.AdmissionPrestations.Count == 0)
+        var stayLines = await db.AdmissionStayLines.AsNoTracking()
+            .Where(l => l.PatientAdmissionId == admissionId)
+            .ToListAsync(ct);
+        var pharmaLines = await db.AdmissionPharmacyLines.AsNoTracking()
+            .Where(l => l.PatientAdmissionId == admissionId)
+            .ToListAsync(ct);
+
+        if (admission.ForfaitApplied)
         {
-            return (false, "Aucune prestation à facturer.", null);
+            if (stayLines.Count == 0 || stayLines.Sum(s => s.Total) <= 0)
+            {
+                return (false, "Forfait hospitalisation : aucune ligne de séjour à facturer.", null);
+            }
         }
+        else if (admission.TotalGlobal <= 0
+                 || (admission.AdmissionPrestations.Count == 0 && stayLines.Count == 0 && pharmaLines.Count == 0))
+        {
+            return (false, "Aucun élément à facturer (actes, séjour ou pharmacie).", null);
+        }
+
+        var isFinal = kind == FactureGenerationKind.Final;
 
         var blocking = await db.Factures.AnyAsync(f =>
                 f.PatientAdmissionId == admissionId
@@ -231,9 +291,14 @@ public sealed class FacturationService
                     || f.Status == FactureStatuses.Payee),
             ct);
 
-        if (blocking)
+        if (blocking && isFinal)
         {
             return (false, "Une facture active existe déjà pour cette admission.", null);
+        }
+
+        if (blocking && !isFinal)
+        {
+            return (false, "Une facture validée existe déjà — impossible de créer un brouillon ou un devis.", null);
         }
 
         var drafts = await db.Factures.Where(f =>
@@ -246,7 +311,12 @@ public sealed class FacturationService
         }
 
         var year = DateTime.UtcNow.Year;
-        var prefix = $"FAC-{year}-";
+        var prefix = kind switch
+        {
+            FactureGenerationKind.Devis => $"DEV-{year}-",
+            FactureGenerationKind.Brouillon => $"BRO-{year}-",
+            _ => $"FAC-{year}-",
+        };
         var seq = await db.Factures
             .Where(x => x.EtablissementId == etabId.Value && x.FactureNumber.StartsWith(prefix))
             .CountAsync(ct) + 1;
@@ -262,7 +332,7 @@ public sealed class FacturationService
             TotalGlobal = admission.TotalGlobal,
             TotalPatient = admission.TotalPatient,
             TotalOrganisme = admission.TotalOrganisme,
-            Status = FactureStatuses.Generee,
+            Status = isFinal ? FactureStatuses.Generee : FactureStatuses.Brouillon,
             GeneratedByUserId = uid.Value,
             IsPrinted = false,
         };
@@ -271,26 +341,266 @@ public sealed class FacturationService
         await db.SaveChangesAsync(ct);
 
         var order = 0;
-        foreach (var line in admission.AdmissionPrestations.OrderBy(l => l.Id))
+        if (!admission.ForfaitApplied)
         {
-            var cat = line.PrestationCatalog;
-            var total = decimal.Round(line.Quantity * line.UnitPrice, 2, MidpointRounding.AwayFromZero);
+            foreach (var line in admission.AdmissionPrestations.OrderBy(l => l.Id))
+            {
+                var cat = line.PrestationCatalog;
+                var total = decimal.Round(line.Quantity * line.UnitPrice, 2, MidpointRounding.AwayFromZero);
+                db.FactureLines.Add(new FactureLine
+                {
+                    FactureId = facture.Id,
+                    LineOrder = ++order,
+                    Code = cat?.Code ?? "—",
+                    Label = cat?.Label ?? "Prestation",
+                    Quantity = line.Quantity,
+                    UnitPrice = line.UnitPrice,
+                    LineTotal = total,
+                });
+            }
+        }
+
+        foreach (var s in stayLines.OrderBy(l => l.Id))
+        {
             db.FactureLines.Add(new FactureLine
             {
                 FactureId = facture.Id,
                 LineOrder = ++order,
-                Code = cat?.Code ?? "—",
-                Label = cat?.Label ?? "Prestation",
-                Quantity = line.Quantity,
-                UnitPrice = line.UnitPrice,
-                LineTotal = total,
+                Code = "SEJ",
+                Label = s.Label,
+                Quantity = s.Duration,
+                UnitPrice = s.Tariff,
+                LineTotal = s.Total,
             });
         }
 
-        admission.PaymentStatus = "Facturé";
+        if (!admission.ForfaitApplied)
+        {
+            foreach (var p in pharmaLines.OrderBy(l => l.Id))
+            {
+                db.FactureLines.Add(new FactureLine
+                {
+                    FactureId = facture.Id,
+                    LineOrder = ++order,
+                    Code = p.Code ?? "PHAR",
+                    Label = p.Label,
+                    Quantity = p.Quantity,
+                    UnitPrice = p.UnitPrice,
+                    LineTotal = p.Total,
+                });
+            }
+        }
+
+        if (isFinal)
+        {
+            var advancePaid = await db.AdmissionAdvances.AsNoTracking()
+                .Where(a => a.PatientAdmissionId == admissionId && a.Status == AdmissionAdvanceStatuses.Encaisse)
+                .SumAsync(a => (decimal?)a.Amount, ct) ?? 0m;
+            var remaining = decimal.Round(Math.Max(0, facture.TotalPatient - advancePaid), 2, MidpointRounding.AwayFromZero);
+
+            if (remaining > 0)
+            {
+                db.Encaissements.Add(new Encaissement
+                {
+                    FactureId = facture.Id,
+                    PatientAdmissionId = admissionId,
+                    PatientId = patientId,
+                    Amount = remaining,
+                    PaymentMethod = "Non défini",
+                    CollectionType = EncaissementCollectionTypes.Reglement,
+                    Status = EncaissementStatuses.EnAttente,
+                    Date = default,
+                    CreatedByUserId = uid.Value,
+                });
+            }
+
+            admission.PaymentStatus = "Facturé";
+        }
+
         await db.SaveChangesAsync(ct);
 
         return (true, null, facture.Id);
+    }
+
+    /// <summary>Génère automatiquement une facture pour les admissions payant direct (guichet régie).</summary>
+    public async Task TryAutoGenerateFactureForPayantDirectAsync(
+        int admissionId,
+        int patientId,
+        ClaimsPrincipal user,
+        CancellationToken ct = default)
+    {
+        if (!CanGenerate(user))
+        {
+            return;
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var adm = await db.PatientAdmissions.AsNoTracking()
+            .Where(a => a.Id == admissionId && a.PatientId == patientId)
+            .Select(a => new { a.DebtorType, a.TotalGlobal, a.TotalPatient })
+            .FirstOrDefaultAsync(ct);
+
+        if (adm is null
+            || adm.TotalGlobal <= 0
+            || adm.TotalPatient <= 0
+            || !string.Equals(adm.DebtorType, AdmissionDebtorCategories.PayantDirect, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var hasActive = await db.Factures.AnyAsync(f =>
+                f.PatientAdmissionId == admissionId
+                && (f.Status == FactureStatuses.Generee
+                    || f.Status == FactureStatuses.PayeePartiellement
+                    || f.Status == FactureStatuses.Payee),
+            ct);
+
+        if (hasActive)
+        {
+            return;
+        }
+
+        await TryGenerateFactureAsync(admissionId, patientId, user, ct);
+    }
+
+    /// <summary>Admissions payant direct sans prestation (TotalGlobal = 0).</summary>
+    public async Task<IReadOnlyList<AdmissionBillingCandidateDto>> ListPayantDirectWithoutPrestationsAsync(
+        ClaimsPrincipal user,
+        CancellationToken ct = default)
+    {
+        if (!CanGenerate(user))
+        {
+            return Array.Empty<AdmissionBillingCandidateDto>();
+        }
+
+        var etabId = await _patientService.ResolveEffectiveEstablishmentIdAsync(user, ct);
+        if (etabId is null)
+        {
+            return Array.Empty<AdmissionBillingCandidateDto>();
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var rows = await db.PatientAdmissions.AsNoTracking()
+            .Where(a =>
+                a.EtablissementId == etabId.Value
+                && a.TotalGlobal <= 0
+                && a.DebtorType == AdmissionDebtorCategories.PayantDirect
+                && a.AdmissionStatus != AdmissionWorkflowStatuses.Annulee)
+            .OrderByDescending(a => a.RealAdmissionDate)
+            .Select(a => new
+            {
+                a.Id,
+                a.PatientId,
+                PatientFirst = a.Patient!.FirstName,
+                PatientLast = a.Patient.LastName,
+                a.AdmissionNumber,
+                a.RealAdmissionDate,
+                a.AdmissionStatus,
+                a.PaymentStatus,
+            })
+            .ToListAsync(ct);
+
+        return rows.ConvertAll(r => new AdmissionBillingCandidateDto
+        {
+            AdmissionId = r.Id,
+            PatientId = r.PatientId,
+            PatientName = ($"{r.PatientFirst} {r.PatientLast}").Trim(),
+            AdmissionNumber = r.AdmissionNumber,
+            AdmissionDate = r.RealAdmissionDate,
+            AdmissionStatus = r.AdmissionStatus,
+            TotalGlobal = 0,
+            TotalPatient = 0,
+            TotalOrganisme = 0,
+            PaymentStatus = r.PaymentStatus,
+            HasActiveFacture = false,
+        });
+    }
+
+    /// <summary>Ajoute une prestation catalogue par défaut, recalcule les totaux et génère la facture si besoin.</summary>
+    public async Task<(bool Ok, string? Error)> PreparePayantDirectAdmissionForRegieAsync(
+        int admissionId,
+        int patientId,
+        ClaimsPrincipal user,
+        CancellationToken ct = default)
+    {
+        if (!CanGenerate(user))
+        {
+            return (false, "Droits insuffisants pour préparer l'encaissement.");
+        }
+
+        if (!await _patientService.CanAccessPatientIdAsync(patientId, user, ct))
+        {
+            return (false, "Patient introuvable ou accès refusé.");
+        }
+
+        var etabId = await _patientService.ResolveEffectiveEstablishmentIdAsync(user, ct);
+        if (etabId is null)
+        {
+            return (false, "Établissement non défini.");
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var admission = await db.PatientAdmissions
+            .FirstOrDefaultAsync(a =>
+                a.Id == admissionId
+                && a.PatientId == patientId
+                && a.EtablissementId == etabId.Value, ct);
+
+        if (admission is null)
+        {
+            return (false, "Admission introuvable.");
+        }
+
+        if (!string.Equals(admission.DebtorType, AdmissionDebtorCategories.PayantDirect, StringComparison.Ordinal))
+        {
+            return (false, "Cette action est réservée aux admissions payant direct.");
+        }
+
+        var hasLines = await db.AdmissionPrestations.AnyAsync(l => l.PatientAdmissionId == admissionId, ct);
+        if (!hasLines)
+        {
+            var catalog = await db.PrestationCatalogs.AsNoTracking()
+                .Where(p =>
+                    p.EtablissementId == etabId.Value
+                    && p.ServiceHospitalId == admission.ServiceHospitalId
+                    && p.IsActive)
+                .OrderBy(p => p.Code)
+                .FirstOrDefaultAsync(ct);
+
+            if (catalog is null)
+            {
+                return (false, "Aucune prestation catalogue pour ce service. Ajoutez une prestation manuellement sur l'admission.");
+            }
+
+            db.AdmissionPrestations.Add(new AdmissionPrestation
+            {
+                PatientAdmissionId = admissionId,
+                PrestationCatalogId = catalog.Id,
+                Quantity = 1,
+                UnitPrice = catalog.UnitPrice,
+            });
+            await db.SaveChangesAsync(ct);
+        }
+
+        await AdmissionFinancialTotalsSync.SyncTotalsAsync(db, admissionId, ct);
+
+        var hasActiveFacture = await db.Factures.AnyAsync(f =>
+                f.PatientAdmissionId == admissionId
+                && (f.Status == FactureStatuses.Generee
+                    || f.Status == FactureStatuses.PayeePartiellement
+                    || f.Status == FactureStatuses.Payee),
+            ct);
+
+        if (!hasActiveFacture)
+        {
+            var (ok, err, _) = await TryGenerateFactureAsync(admissionId, patientId, user, ct);
+            if (!ok)
+            {
+                return (false, err ?? "Facture non générée.");
+            }
+        }
+
+        return (true, null);
     }
 
     public async Task<FactureDetailDto?> GetFactureDetailAsync(int factureId, ClaimsPrincipal user, CancellationToken ct = default)
@@ -460,7 +770,8 @@ public sealed class FacturationService
             return (false, null, null, "Facture introuvable.");
         }
 
-        var bytes = FacturePdfRenderer.Render(detail);
+        _logoSvgCache ??= FacturePdfRenderer.LoadLogoSvgFromWebRoot(_webRootPath);
+        var bytes = FacturePdfRenderer.Render(detail, _logoSvgCache);
         var name = $"Facture_{detail.FactureNumber.Replace(' ', '_')}.pdf";
         return (true, bytes, name, null);
     }
@@ -488,5 +799,173 @@ public sealed class FacturationService
         f.IsPrinted = true;
         await db.SaveChangesAsync(ct);
         return (true, null);
+    }
+
+    public async Task<IReadOnlyList<AdmissionBillingCandidateDto>> ListAdmissionsForModuleAsync(
+        ClaimsPrincipal user,
+        string? search,
+        CancellationToken ct = default)
+    {
+        if (!CanUseFacturationModule(user) && !Rbac.CanShowFacturationHub(RoleOf(user)))
+        {
+            return Array.Empty<AdmissionBillingCandidateDto>();
+        }
+
+        var etabId = await _patientService.ResolveEffectiveEstablishmentIdAsync(user, ct);
+        if (etabId is null)
+        {
+            return Array.Empty<AdmissionBillingCandidateDto>();
+        }
+
+        var term = (search ?? string.Empty).Trim();
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+
+        var blockingStatuses = new[]
+        {
+            FactureStatuses.Generee,
+            FactureStatuses.PayeePartiellement,
+            FactureStatuses.Payee,
+        };
+
+        var q = db.PatientAdmissions.AsNoTracking()
+            .Where(a =>
+                a.EtablissementId == etabId.Value
+                && a.AdmissionStatus != AdmissionWorkflowStatuses.Annulee);
+
+        if (!string.IsNullOrEmpty(term))
+        {
+            q = q.Where(a =>
+                EF.Functions.Like(a.AdmissionNumber, $"%{term}%")
+                || EF.Functions.Like(a.Patient!.FirstName, $"%{term}%")
+                || EF.Functions.Like(a.Patient.LastName, $"%{term}%")
+                || (a.Patient.Ipp != null && EF.Functions.Like(a.Patient.Ipp, $"%{term}%")));
+        }
+
+        var rows = await q
+            .OrderByDescending(a => a.RealAdmissionDate)
+            .ThenByDescending(a => a.Id)
+            .Take(500)
+            .Select(a => new
+            {
+                a.Id,
+                a.PatientId,
+                PatientFirst = a.Patient!.FirstName,
+                PatientLast = a.Patient.LastName,
+                a.AdmissionNumber,
+                a.RealAdmissionDate,
+                a.AdmissionStatus,
+                a.TotalGlobal,
+                a.TotalPatient,
+                a.TotalOrganisme,
+                a.PaymentStatus,
+                Blocking = db.Factures.Any(f =>
+                    f.PatientAdmissionId == a.Id
+                    && blockingStatuses.Contains(f.Status)),
+                LatestId = db.Factures.AsNoTracking()
+                    .Where(f => f.PatientAdmissionId == a.Id)
+                    .OrderByDescending(f => f.Id)
+                    .Select(f => (int?)f.Id)
+                    .FirstOrDefault(),
+            })
+            .ToListAsync(ct);
+
+        return rows.ConvertAll(r => new AdmissionBillingCandidateDto
+        {
+            AdmissionId = r.Id,
+            PatientId = r.PatientId,
+            PatientName = ($"{r.PatientFirst} {r.PatientLast}").Trim(),
+            AdmissionNumber = r.AdmissionNumber,
+            AdmissionDate = r.RealAdmissionDate,
+            AdmissionStatus = r.AdmissionStatus,
+            TotalGlobal = r.TotalGlobal,
+            TotalPatient = r.TotalPatient,
+            TotalOrganisme = r.TotalOrganisme,
+            PaymentStatus = r.PaymentStatus,
+            HasActiveFacture = r.Blocking,
+            LatestFactureId = r.LatestId,
+        });
+    }
+
+    public async Task<(int PatientId, string PatientName, string? Ipp)?> ResolveAdmissionPatientAsync(
+        int admissionId,
+        ClaimsPrincipal user,
+        CancellationToken ct = default)
+    {
+        var etabId = await _patientService.ResolveEffectiveEstablishmentIdAsync(user, ct);
+        if (etabId is null)
+        {
+            return null;
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var row = await db.PatientAdmissions.AsNoTracking()
+            .Where(a => a.Id == admissionId && a.EtablissementId == etabId.Value)
+            .Select(a => new
+            {
+                a.PatientId,
+                a.Patient!.FirstName,
+                a.Patient.LastName,
+                a.Patient.Ipp,
+            })
+            .FirstOrDefaultAsync(ct);
+
+        if (row is null || !await _patientService.CanAccessPatientIdAsync(row.PatientId, user, ct))
+        {
+            return null;
+        }
+
+        return (row.PatientId, ($"{row.FirstName} {row.LastName}").Trim(), row.Ipp);
+    }
+
+    public async Task<IReadOnlyList<EncaissementListItemDto>> ListEncaissementsForAdmissionAsync(
+        int admissionId,
+        int patientId,
+        ClaimsPrincipal user,
+        CancellationToken ct = default)
+    {
+        if (!CanUseFacturationModule(user) && !Rbac.CanShowFacturationHub(RoleOf(user)))
+        {
+            return Array.Empty<EncaissementListItemDto>();
+        }
+
+        if (!await _patientService.CanAccessPatientIdAsync(patientId, user, ct))
+        {
+            return Array.Empty<EncaissementListItemDto>();
+        }
+
+        var etabId = await _patientService.ResolveEffectiveEstablishmentIdAsync(user, ct);
+        if (etabId is null)
+        {
+            return Array.Empty<EncaissementListItemDto>();
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var ok = await db.PatientAdmissions.AsNoTracking()
+            .AnyAsync(a => a.Id == admissionId && a.PatientId == patientId && a.EtablissementId == etabId.Value, ct);
+        if (!ok)
+        {
+            return Array.Empty<EncaissementListItemDto>();
+        }
+
+        return await db.Encaissements.AsNoTracking()
+            .Where(e => e.PatientAdmissionId == admissionId && !e.IsDeleted)
+            .OrderByDescending(e => e.Date)
+            .ThenByDescending(e => e.Id)
+            .Select(e => new EncaissementListItemDto
+            {
+                Id = e.Id,
+                FactureId = e.FactureId ?? 0,
+                FactureNumber = e.Facture != null ? e.Facture.FactureNumber : "—",
+                PatientName = e.Patient != null ? (e.Patient.FirstName + " " + e.Patient.LastName).Trim() : "—",
+                Amount = e.Amount,
+                PaymentMethod = e.PaymentMethod,
+                Date = e.Date,
+                Reference = e.Reference,
+                Status = e.Status,
+                CollectionType = e.CollectionType,
+                ReceiptNumber = e.ReceiptNumber,
+            })
+            .ToListAsync(ct);
     }
 }

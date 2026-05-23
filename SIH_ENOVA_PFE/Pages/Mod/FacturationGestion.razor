@@ -1,5 +1,5 @@
 @page "/mod/facturation/gestion"
-@attribute [Authorize(Policy = AuthPolicies.LegacyModulesRetired)]
+@attribute [Authorize(Roles = Rbac.FacturationGestionBillingRoles)]
 @layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
 @rendermode InteractiveServer
 
@@ -12,7 +12,7 @@
 @inject AuthenticationStateProvider AuthState
 @inject NavigationManager Nav
 
-<PageTitle>Gestion de la facturation — VitaCore</PageTitle>
+<PageTitle>Gestion de la facturation — Esanté Maroc</PageTitle>
 
 <div class="vc-fact-page">
     <header class="vc-fact-hero ds-fade-in">

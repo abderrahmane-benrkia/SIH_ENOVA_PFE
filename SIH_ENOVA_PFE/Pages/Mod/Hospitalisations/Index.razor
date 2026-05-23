@@ -8,65 +8,110 @@
 
 @inject HospitalisationService Hospitalisation
 
-<PageTitle>Hospitalisation — VitaCore</PageTitle>
+<PageTitle>Rechercher un patient hospitalisé — Esanté Maroc</PageTitle>
 
-<section class="hos-page">
-    <header class="hos-hero ds-fade-in">
-        <p class="hos-hero__kicker">Module séjour</p>
-        <h1 class="hos-hero__title">Hospitalisation</h1>
-        <p class="hos-hero__lead">Suivi des patients hospitalisés, transferts et sorties.</p>
-    </header>
-
-    <div class="hos-toolbar">
-        <div class="hos-toolbar__filters">
-            <label class="form-label small mb-0">Statut</label>
-            <select class="form-select form-select-sm" style="max-width: 200px" @bind="_statusFilter" @bind:after="ReloadAsync">
-                <option value="Tous">Tous</option>
-                <option value="Active">Actifs</option>
-                <option value="Discharged">Sortis</option>
-            </select>
-            <input class="form-control form-control-sm" style="max-width: 260px" placeholder="Recherche (nom, IPP, chambre…)" @bind="_search" @bind:event="oninput" />
-            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ReloadAsync">Filtrer</button>
+<section class="hos-page hos-page--search">
+    <header class="hos-banner">
+        <div>
+            <p class="hos-banner__kicker">Module hospitalisation</p>
+            <h1 class="hos-banner__title">Rechercher un patient hospitalisé</h1>
         </div>
         @if (HospitalisationService.ResolvePermissions(_role).CanCreateStay)
         {
-            <a class="btn btn-sm btn-primary" href="/mod/hospitalisations/create">Nouvelle hospitalisation</a>
+            <a class="btn btn-primary" href="/mod/hospitalisations/create">+ Nouvelle hospitalisation</a>
         }
+    </header>
+
+    <div class="hos-search-card">
+        <h2 class="hos-search-card__title">Critères de recherche</h2>
+        <div class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small">Nom &amp; prénom</label>
+                <input class="form-control" placeholder="Nom ou prénom" @bind="_searchName" @bind:event="oninput" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">N° dossier / IPP</label>
+                <input class="form-control" placeholder="IPP ou n° admission" @bind="_searchDossier" @bind:event="oninput" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">Organisme</label>
+                <select class="form-select" @bind="_organismeFilter" @bind:after="ReloadAsync">
+                    <option value="Tous">Tous</option>
+                    <option value="PAYANT">PAYANT</option>
+                    <option value="CNSS">CNSS</option>
+                    <option value="AMO">AMO</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Type hospitalisation</label>
+                <select class="form-select" @bind="_typeFilter" @bind:after="ReloadAsync">
+                    <option value="Tous">Tous</option>
+                    @foreach (var t in _hosTypes)
+                    {
+                        <option value="@t">@t</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">Statut</label>
+                <select class="form-select" @bind="_statusFilter" @bind:after="ReloadAsync">
+                    <option value="Active">En cours</option>
+                    <option value="Discharged">Sortis</option>
+                    <option value="Tous">Tous</option>
+                </select>
+            </div>
+            <div class="col-12 hos-search-card__actions">
+                <button type="button" class="btn btn-outline-secondary" @onclick="ResetFiltersAsync">Réinitialiser</button>
+                <button type="button" class="btn btn-primary" @onclick="ReloadAsync">
+                    <span aria-hidden="true">🔍</span> Rechercher
+                </button>
+            </div>
+        </div>
     </div>
 
     @if (!string.IsNullOrEmpty(_error))
     {
-        <div class="alert alert-danger" role="alert">@_error</div>
+        <div class="alert alert-danger mt-3" role="alert">@_error</div>
     }
+
+    <div class="hos-results-head">
+        <h2 class="hos-results-head__title">Liste patients hospitalisés</h2>
+        <span class="hos-results-head__count">@_rows.Count patient(s)</span>
+    </div>
 
     @if (_loading)
     {
-        <p class="text-muted">Chargement…</p>
+        <p class="text-muted mt-3">Chargement…</p>
     }
     else if (_rows.Count == 0)
     {
-        <div class="hos-empty">Aucun séjour ne correspond aux critères.</div>
+        <div class="hos-empty mt-3">Aucun patient hospitalisé ne correspond aux critères.</div>
     }
     else
     {
-        <div class="hos-grid">
+        <div class="hos-patient-list">
             @foreach (var r in _rows)
             {
-                <article class="hos-card">
-                    <div class="hos-card__head">
-                        <div>
-                            <h2 class="hos-card__title">@r.PatientName</h2>
-                            <p class="hos-card__meta">IPP @(r.Ipp ?? "—") · Admission @r.AdmissionNumber</p>
+                <article class="hos-patient-row">
+                    <div class="hos-patient-row__avatar" aria-hidden="true">@Initials(r.PatientName)</div>
+                    <div class="hos-patient-row__main">
+                        <div class="hos-patient-row__title">
+                            <strong>@r.PatientName</strong>
+                            <span class="hos-patient-row__meta">@GenderSymbol(r.Gender) @r.AgeYears ans · @(r.Organisme ?? "—")</span>
                         </div>
-                        <span class="hos-badge hos-badge--@StatusCss(r.Status)">@r.Status</span>
+                        <div class="hos-patient-row__sub">
+                            <span>🛏 @BedLabel(r)</span>
+                            <span>📅 @r.EntryDateUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                            <span>⏱ @r.LengthOfStayDays jour(s)</span>
+                            <span class="text-muted">@r.ServiceName</span>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(r.HospitalizationType))
+                        {
+                            <span class="hos-tag">@r.HospitalizationType</span>
+                        }
                     </div>
-                    <dl class="hos-card__dl">
-                        <div><dt>Service</dt><dd>@r.ServiceName</dd></div>
-                        <div><dt>Unité</dt><dd>@r.UnitName</dd></div>
-                        <div><dt>Chambre / Lit</dt><dd>@r.RoomCode / @r.BedCode</dd></div>
-                        <div><dt>Durée</dt><dd>@r.LengthOfStayDays jour(s)</dd></div>
-                    </dl>
-                    <div class="hos-card__actions">
+                    <div class="hos-patient-row__side">
+                        <span class="hos-badge hos-badge--@StatusCss(r.Status)">@StatusLabel(r.Status)</span>
                         <a class="btn btn-sm btn-primary" href="@($"/mod/hospitalisations/{r.StayId}")">Ouvrir le dossier</a>
                     </div>
                 </article>
@@ -80,8 +125,20 @@
     private bool _loading = true;
     private string? _error;
     private string _statusFilter = "Active";
-    private string _search = string.Empty;
+    private string _searchName = string.Empty;
+    private string _searchDossier = string.Empty;
+    private string _typeFilter = "Tous";
+    private string _organismeFilter = "Tous";
     private List<HospitalStayListItemDto> _rows = new();
+
+    private static readonly string[] _hosTypes =
+    [
+        "Médical",
+        "Chirurgical",
+        "Dialyse aiguë",
+        "Observation",
+        "Réanimation",
+    ];
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthState { get; set; }
@@ -109,7 +166,14 @@
         try
         {
             var auth = await AuthState;
-            _rows = (await Hospitalisation.ListStaysAsync(auth.User, _statusFilter, _search)).ToList();
+            var search = string.Join(' ',
+                new[] { _searchName.Trim(), _searchDossier.Trim() }.Where(s => !string.IsNullOrWhiteSpace(s)));
+            _rows = (await Hospitalisation.ListStaysAsync(
+                auth.User,
+                _statusFilter,
+                string.IsNullOrWhiteSpace(search) ? null : search,
+                _typeFilter,
+                _organismeFilter)).ToList();
         }
         catch (Exception ex)
         {
@@ -122,10 +186,41 @@
         }
     }
 
+    private async Task ResetFiltersAsync()
+    {
+        _searchName = string.Empty;
+        _searchDossier = string.Empty;
+        _typeFilter = "Tous";
+        _organismeFilter = "Tous";
+        _statusFilter = "Active";
+        await ReloadAsync();
+    }
+
+    private static string Initials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return string.Concat(parts.Take(2).Select(p => char.ToUpperInvariant(p[0])));
+    }
+
+    private static string GenderSymbol(string gender) =>
+        gender.StartsWith("F", StringComparison.OrdinalIgnoreCase) ? "♀" : "♂";
+
+    private static string BedLabel(HospitalStayListItemDto r) =>
+        string.IsNullOrWhiteSpace(r.RoomCode) && string.IsNullOrWhiteSpace(r.BedCode)
+            ? "Lit non renseigné"
+            : $"Ch. {r.RoomCode} / Lit {r.BedCode}";
+
     private static string StatusCss(string s) => s.ToLowerInvariant() switch
     {
         "active" => "ok",
         "discharged" => "muted",
         _ => "warn",
+    };
+
+    private static string StatusLabel(string s) => s switch
+    {
+        "Active" => "Admis",
+        "Discharged" => "Sorti",
+        _ => s,
     };
 }
