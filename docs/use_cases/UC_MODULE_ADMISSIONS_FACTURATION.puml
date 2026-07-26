@@ -1,0 +1,76 @@
+@startuml UC_MODULE_ADMISSIONS_FACTURATION
+
+left to right direction
+skinparam shadowing false
+skinparam defaultFontSize 10
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor #FFFFFF
+  BorderColor #1E293B
+}
+skinparam actor {
+  BorderColor #1E293B
+}
+
+title Module Admissions et Facturation - eSante Maroc
+
+actor "Agent d Admission" as AA
+
+rectangle "Module Admissions & Facturation" {
+
+  package "Gestion des Admissions" #FEF9C3 {
+    usecase "Creer une admission" as A1
+    usecase "Generer le n d admission\nautomatiquement" as A1a
+    usecase "Affecter le patient au\nmedecin choisi" as A1b
+    usecase "Filtrer les medecins\npar service" as A1c
+    usecase "Consulter la liste\ndes admissions" as A2
+    usecase "Cloturer un dossier\nd admission" as A3
+    usecase "Rouvrir un dossier\nd admission" as A4
+
+    A1 ..> A1a : <<include>>
+    A1 ..> A1b : <<include>>
+    A1 ..> A1c : <<include>>
+  }
+
+  package "Gestion des Patients" #DCFCE7 {
+    usecase "Rechercher un patient\n(intra-etablissement)" as P1
+    usecase "Rechercher un patient\n(inter-etablissements)" as P2
+    usecase "Modifier une identite patient" as P3
+    usecase "Consulter le dossier\nadministratif patient" as P4
+    usecase "Creer une identite patient" as P5
+    usecase "Generer l IPP\nautomatiquement" as P5a
+
+    P5 .> P1 : <<extend>>\n[patient inexistant]
+    P5 .> P2 : <<extend>>\n[patient inexistant]
+    P5 ..> P5a : <<include>>
+    P4 --> P5
+  }
+
+  package "Gestion de la Facturation" #DBEAFE {
+    usecase "Generer un devis" as F1
+    usecase "Creer une facture brouillon" as F2
+    usecase "Generer une facture\ndefinitive" as F3
+    usecase "Telecharger une facture PDF" as F4
+    usecase "Consulter l historique\ndes factures" as F5
+    usecase "Suivre l etat de paiement" as F6
+
+    F3 .> F2 : <<extend>>\n[validation finale]
+    F4 .> F3 : <<extend>>
+    F2 --> F3
+  }
+}
+
+AA --> A1
+AA --> A2
+AA --> A3
+AA --> A4
+AA --> P1
+AA --> P2
+AA --> P3
+AA --> P4
+AA --> F1
+AA --> F2
+AA --> F5
+AA --> F6
+
+@enduml

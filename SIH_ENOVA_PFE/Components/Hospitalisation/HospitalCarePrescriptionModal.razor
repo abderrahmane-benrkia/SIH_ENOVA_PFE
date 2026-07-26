@@ -1,4 +1,4 @@
-@if (Visible)
+﻿@if (Visible)
 {
     <div class="app-modal-overlay hos-care-rx-modal-root" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="hos-care-rx-title">
         <button type="button" class="app-modal-backdrop" @onclick="Close" aria-label="Fermer"></button>
@@ -11,14 +11,14 @@
             <div class="app-modal-body">
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label class="form-label">Type de soins <span class="text-danger">*</span></label>
+                        <label class="form-label">Type de soins <FormRequiredMark /></label>
                         <select class="form-select form-select-sm" @bind="_model.CareType" @bind:after="OnCareTypeChanged">
                             <option value="Soins propre">Soins propre</option>
                             <option value="Soins de support">Soins de support</option>
                         </select>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Action <span class="text-danger">*</span></label>
+                        <label class="form-label">Action <FormRequiredMark /></label>
                         <select class="form-select form-select-sm" @bind="_model.Action">
                             @foreach (var action in ActionsForType)
                             {
@@ -27,7 +27,7 @@
                         </select>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Fréquence administration <span class="text-danger">*</span></label>
+                        <label class="form-label">Fréquence administration <FormRequiredMark /></label>
                         <select class="form-select form-select-sm" @bind="_model.FrequencyMode">
                             <option value="Ponctuelle">Ponctuelle</option>
                             <option value="Recurrente">Récurrente</option>

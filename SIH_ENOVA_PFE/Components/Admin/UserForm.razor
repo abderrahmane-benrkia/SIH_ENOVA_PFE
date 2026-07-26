@@ -50,17 +50,17 @@
                             <h2 class="pat-section__title" id="um-sec-personal">A. Informations personnelles</h2>
                             <div class="row g-3">
                                 <div class="col-md-6">
-                                    <label class="form-label" for="um-fn">Prénom</label>
+                                    <label class="form-label" for="um-fn">Prénom <FormRequiredMark /></label>
                                     <InputText id="um-fn" class="form-control" @bind-Value="Model.FirstName" autocomplete="given-name" placeholder="Ex. Samira" />
                                     <ValidationMessage For="() => Model.FirstName" class="um-drawer__validation-field" />
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label" for="um-ln">Nom</label>
+                                    <label class="form-label" for="um-ln">Nom <FormRequiredMark /></label>
                                     <InputText id="um-ln" class="form-control" @bind-Value="Model.LastName" autocomplete="family-name" placeholder="Ex. Alaoui" />
                                     <ValidationMessage For="() => Model.LastName" class="um-drawer__validation-field" />
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label" for="um-un">Nom d’utilisateur</label>
+                                    <label class="form-label" for="um-un">Nom d’utilisateur <FormRequiredMark /></label>
                                     <InputText id="um-un" class="form-control" @bind-Value="Model.Username" @bind-Value:after="ScheduleAssignmentFromUsernameAsync" autocomplete="username" placeholder="Identifiant de connexion" disabled="@Saving" />
                                     <ValidationMessage For="() => Model.Username" class="um-drawer__validation-field" />
                                 </div>
@@ -80,68 +80,38 @@
                             </div>
                         </section>
 
-                        @if (Model.RequirePassword)
-                        {
                         <section class="pat-section" aria-labelledby="um-sec-security">
                             <h2 class="pat-section__title" id="um-sec-security">B. Sécurité</h2>
-                            <div class="row g-3">
-                                    <div class="col-md-6">
-                                        <label class="form-label" for="um-pw">Mot de passe</label>
-                                        <div class="um-drawer__field-wrap">
-                                            <InputText id="um-pw" type="@(_revealPasswords ? "text" : "password")" class="form-control--with-toggle" @bind-Value="Model.Password" @bind-Value:after="OnPasswordChanged" autocomplete="new-password" placeholder="••••••••" />
-                                            <button type="button" class="um-drawer__eye" @onclick="ToggleRevealPasswords" aria-label="@(_revealPasswords ? "Masquer les mots de passe" : "Afficher les mots de passe")" tabindex="-1">
-                                                @if (_revealPasswords)
-                                                {
-                                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
-                                                }
-                                                else
-                                                {
-                                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
-                                                }
-                                            </button>
-                                        </div>
-                                        <ValidationMessage For="() => Model.Password" class="um-drawer__validation-field" />
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label" for="um-pw2">Confirmation mot de passe</label>
-                                        <div class="um-drawer__field-wrap">
-                                            <InputText id="um-pw2" type="@(_revealPasswords ? "text" : "password")" class="form-control--with-toggle" @bind-Value="Model.ConfirmPassword" @bind-Value:after="OnPasswordChanged" autocomplete="new-password" placeholder="Répétez le mot de passe" />
-                                            <button type="button" class="um-drawer__eye" @onclick="ToggleRevealPasswords" aria-label="@(_revealPasswords ? "Masquer les mots de passe" : "Afficher les mots de passe")" tabindex="-1">
-                                                @if (_revealPasswords)
-                                                {
-                                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
-                                                }
-                                                else
-                                                {
-                                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
-                                                }
-                                            </button>
-                                        </div>
-                                        <ValidationMessage For="() => Model.ConfirmPassword" class="um-drawer__validation-field" />
-                                    </div>
-                                    <div class="um-grid__full">
-                                        <div class="um-drawer__strength" aria-hidden="true">
-                                            <div class="um-drawer__strength-track">
-                                                <div class="um-drawer__strength-fill um-drawer__strength-fill--@PasswordStrengthTier" style="width: @(PasswordStrengthPercent)%"></div>
-                                            </div>
-                                            <span class="um-drawer__strength-label">@PasswordStrengthLabel</span>
-                                        </div>
-                                        <p class="um-drawer__hint">@PasswordRules.RequirementsHint</p>
-                                    </div>
+                            @if (IsCreateMode)
+                            {
+                                <div class="alert alert-info border-0 mb-0">
+                                    <strong>Aucune saisie requise.</strong>
+                                    Le mot de passe est attribué automatiquement :
+                                    <code>@AuthSeedDefaults.DefaultNewUserPassword</code>.
+                                    L'utilisateur devra le changer à sa <strong>première connexion</strong>,
+                                    puis le renouveler tous les <strong>3 mois</strong> (rappel 10 jours avant expiration).
                                 </div>
-                            </section>
-                        }
+                            }
+                            else
+                            {
+                                <div class="alert alert-secondary border-0 mb-0">
+                                    Le mot de passe n'est pas modifié ici.
+                                    Utilisez l'action <strong>Réinitialiser le mot de passe</strong> dans la liste
+                                    (remise à <code>@AuthSeedDefaults.DefaultNewUserPassword</code> + changement obligatoire à la connexion).
+                                </div>
+                            }
+                        </section>
 
                         <section class="pat-section" aria-labelledby="um-sec-org">
                             <h2 class="pat-section__title" id="um-sec-org">C. Organisation</h2>
                             <div class="row g-3">
                                 <div class="col-md-6">
-                                    <label class="form-label" for="um-role">Rôle</label>
-                                    <InputSelect id="um-role" class="form-select" @bind-Value="Model.RoleId">
+                                    <label class="form-label" for="um-role">Rôle <FormRequiredMark /></label>
+                                    <InputSelect id="um-role" class="form-select" @bind-Value="Model.RoleId" @bind-Value:after="OnRoleChanged">
                                         <option value="0">— Sélectionner —</option>
                                         @foreach (var r in Roles)
                                         {
-                                            <option value="@r.Id">@r.Name</option>
+                                            <option value="@r.Id">@HospitalOrgLabels.FormatRoleDisplayName(r.Name)</option>
                                         }
                                     </InputSelect>
                                 </div>
@@ -161,7 +131,7 @@
                                         <option value="">— Aucune —</option>
                                         @foreach (var u in FilteredUnits)
                                         {
-                                            <option value="@u.Id">@u.Name</option>
+                                            <option value="@u.Id">@UserServiceUnitCatalog.GetDisplayUnitName(u, SelectedServiceName)</option>
                                         }
                                     </InputSelect>
                                 </div>
@@ -185,8 +155,8 @@
                             <div class="um-drawer__panel-head">
                                 <span class="um-drawer__panel-badge um-drawer__panel-badge--modules" aria-hidden="true"></span>
                                 <div>
-                                    <h3 class="um-drawer__panel-title" id="um-sec-modules">Modules autorisés</h3>
-                                    <p class="um-drawer__panel-desc">Même périmètre que la navigation VitaCore pour les administrateurs : tous les modules officiels sont listés ; seuls ceux compatibles avec le service choisi peuvent être cochés.</p>
+                                    <h3 class="um-drawer__panel-title" id="um-sec-modules">Modules autorisés <FormRequiredMark /></h3>
+                                    <p class="um-drawer__panel-desc">Liste des modules officiels du SIH. Seuls ceux compatibles avec le service choisi peuvent être cochés.</p>
                                 </div>
                             </div>
                             <div class="um-module-grid">
@@ -257,10 +227,12 @@
 
     private ElementReference _overlayRef;
     private ElementReference _modalRootRef;
-    private bool _revealPasswords;
     private bool _prevVisible;
+
+    private bool IsCreateMode => !Model.Id.HasValue || Model.Id.Value <= 0;
     private int? _prevModelId;
     private bool _closing;
+    private bool _modalJsBound;
     private bool _usernameAssigning;
     private readonly object _usernameAssignLock = new();
     private CancellationTokenSource? _usernameAssignCts;
@@ -290,16 +262,18 @@
             {
                 await ModalDrag.PrepareOpenAsync(_overlayRef, _modalRootRef);
                 await ModalDrag.BindAsync(_modalRootRef);
+                _modalJsBound = true;
             }
             else
             {
                 await ModalDrag.RelayoutAsync(_overlayRef, _modalRootRef);
             }
         }
-        else
+        else if (_modalJsBound)
         {
             await ModalDrag.TeardownOverlayAsync(_overlayRef);
             await ModalDrag.ResetAsync(_modalRootRef);
+            _modalJsBound = false;
         }
     }
 
@@ -319,6 +293,12 @@
             _usernameAssignCts = null;
         }
 
+        if (!_modalJsBound)
+        {
+            return;
+        }
+
+        _modalJsBound = false;
         await ModalDrag.TeardownOverlayAsync(_overlayRef);
         await ModalDrag.ResetAsync(_modalRootRef);
     }
@@ -415,6 +395,11 @@
             ? "form-select--loading"
             : "form-select";
 
+    private string? SelectedServiceName =>
+        Model.ServiceHospitalId is int sid
+            ? Services.FirstOrDefault(s => s.Id == sid)?.Name
+            : null;
+
     private IEnumerable<HospitalUnit> FilteredUnits
     {
         get
@@ -424,9 +409,8 @@
                 return Array.Empty<HospitalUnit>();
             }
 
-            var svc = Services.FirstOrDefault(s => s.Id == sid);
             return UserServiceUnitCatalog.FilterUnitsForService(
-                svc?.Name,
+                SelectedServiceName,
                 Units.Where(x => x.ServiceHospitalId == sid));
         }
     }
@@ -443,88 +427,68 @@
         return HospitalServiceModulePolicy.GetAllowedModuleIds(svc, official).Contains(m.Id);
     }
 
-    /// <summary>0–100 pour la barre de force (affichage uniquement).</summary>
-    private int PasswordStrengthPercent
-    {
-        get
-        {
-            var p = Model.Password ?? string.Empty;
-            if (p.Length == 0)
-            {
-                return 0;
-            }
-
-            var score = 0;
-            if (p.Length >= 8)
-            {
-                score += 20;
-            }
-
-            if (p.Length >= 12)
-            {
-                score += 10;
-            }
-
-            var upper = p.Any(char.IsUpper);
-            var lower = p.Any(char.IsLower);
-            var digit = p.Any(char.IsDigit);
-            var special = p.Any(c => !char.IsLetterOrDigit(c) && !char.IsWhiteSpace(c));
-            if (upper)
-            {
-                score += 18;
-            }
-
-            if (lower)
-            {
-                score += 18;
-            }
-
-            if (digit)
-            {
-                score += 17;
-            }
-
-            if (special)
-            {
-                score += 17;
-            }
-
-            return Math.Min(100, score);
-        }
-    }
-
-    private string PasswordStrengthTier => PasswordStrengthPercent switch
-    {
-        0 => "none",
-        < 40 => "weak",
-        < 70 => "medium",
-        _ => "strong",
-    };
-
-    private string PasswordStrengthLabel => PasswordStrengthPercent switch
-    {
-        0 => "Force du mot de passe",
-        < 40 => "Faible",
-        < 70 => "Moyen",
-        _ => "Robuste",
-    };
-
-    private void ToggleRevealPasswords() => _revealPasswords = !_revealPasswords;
-
-    private void OnPasswordChanged()
-    {
-        StateHasChanged();
-    }
-
     private void OnServiceHospitalChanged()
     {
-        var svc = Services.FirstOrDefault(s => s.Id == Model.ServiceHospitalId);
         var filtered = FilteredUnits.ToList();
-        Model.HospitalUnitId = UserServiceUnitCatalog.PickDefaultUnitId(svc?.Name, filtered);
+        Model.HospitalUnitId = PickUnitForRole(Model.RoleId, filtered)
+            ?? UserServiceUnitCatalog.PickDefaultUnitId(SelectedServiceName, filtered);
 
         var official = OfficialModuleCatalog.FilterAndOrder(Modules).ToList();
-        var allowed = HospitalServiceModulePolicy.GetAllowedModuleIds(svc?.Name, official);
+        var allowed = HospitalServiceModulePolicy.GetAllowedModuleIds(SelectedServiceName, official);
         Model.ModuleIds = Model.ModuleIds.Where(allowed.Contains).ToList();
+        ApplyDefaultModulesForRole(Model.RoleId, allowed);
+    }
+
+    private void OnRoleChanged()
+    {
+        if (Model.RoleId == RegisseurRoleId)
+        {
+            var saa = Services.FirstOrDefault(s => HospitalOrgLabels.IsSaaService(s.Name));
+            if (saa is not null)
+            {
+                Model.ServiceHospitalId = saa.Id;
+            }
+        }
+
+        var filtered = FilteredUnits.ToList();
+        Model.HospitalUnitId = PickUnitForRole(Model.RoleId, filtered)
+            ?? UserServiceUnitCatalog.PickDefaultUnitId(SelectedServiceName, filtered);
+
+        var official = OfficialModuleCatalog.FilterAndOrder(Modules).ToList();
+        var allowed = HospitalServiceModulePolicy.GetAllowedModuleIds(SelectedServiceName, official);
+        Model.ModuleIds = Model.ModuleIds.Where(allowed.Contains).ToList();
+        ApplyDefaultModulesForRole(Model.RoleId, allowed);
+    }
+
+    private const int RegisseurRoleId = 8;
+
+    private static readonly int[] RegisseurDefaultModuleIds = [1, 4, 2, 3];
+
+    private static int? PickUnitForRole(int roleId, IReadOnlyList<HospitalUnit> filteredUnits)
+    {
+        if (roleId != RegisseurRoleId || filteredUnits.Count == 0)
+        {
+            return null;
+        }
+
+        var regie = filteredUnits.FirstOrDefault(u => HospitalOrgLabels.IsSaaGuichetUnit(u.Name));
+        return regie?.Id;
+    }
+
+    private void ApplyDefaultModulesForRole(int roleId, IReadOnlySet<int> allowed)
+    {
+        if (roleId != RegisseurRoleId)
+        {
+            return;
+        }
+
+        foreach (var moduleId in RegisseurDefaultModuleIds.Where(allowed.Contains))
+        {
+            if (!Model.ModuleIds.Contains(moduleId))
+            {
+                Model.ModuleIds.Add(moduleId);
+            }
+        }
     }
 
     private void ToggleModule(Module module, bool assignable, ChangeEventArgs e)

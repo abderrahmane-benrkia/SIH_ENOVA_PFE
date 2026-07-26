@@ -22,6 +22,7 @@ public sealed class AdmissionBillingCandidateDto
     public string PaymentStatus { get; init; } = string.Empty;
     public bool HasActiveFacture { get; init; }
     public int? LatestFactureId { get; init; }
+    public string LatestFactureStatus { get; init; } = string.Empty;
 }
 
 public sealed class FactureListItemDto
@@ -73,10 +74,33 @@ public sealed class FactureDetailDto
     public int AdmissionId { get; init; }
     public string AdmissionNumber { get; init; } = string.Empty;
     public DateOnly AdmissionDate { get; init; }
+    public DateTime? AdmissionClosedAtUtc { get; init; }
+    public string TypeAdmission { get; init; } = string.Empty;
+    public string PaymentStatus { get; init; } = string.Empty;
     public string DebtorSummary { get; init; } = string.Empty;
     public string? Organisme { get; init; }
+    public string? PatientIpp { get; init; }
+    public string? EtablissementAddress { get; init; }
 
     public IReadOnlyList<FactureLineSnapshotDto> Lines { get; init; } = Array.Empty<FactureLineSnapshotDto>();
+}
+
+public sealed class RegieEncaissementSummaryDto
+{
+    public int Id { get; init; }
+    public string? ReceiptNumber { get; init; }
+    public DateTime? DateUtc { get; init; }
+    public string PaymentMethod { get; init; } = string.Empty;
+    public decimal Amount { get; init; }
+    public string Status { get; init; } = string.Empty;
+    public string OperatorName { get; init; } = string.Empty;
+    public bool HasReceipt => !string.IsNullOrWhiteSpace(ReceiptNumber);
+}
+
+public sealed class RegieFactureConsultationDto
+{
+    public FactureDetailDto Facture { get; init; } = null!;
+    public RegieEncaissementSummaryDto? Encaissement { get; init; }
 }
 
 public sealed class RegieFactureRowDto

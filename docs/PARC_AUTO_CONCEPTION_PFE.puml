@@ -1,0 +1,608 @@
+@startuml PARC_AUTO_UC
+' Cas d utilisation - Module Parc Automobile (code reel)
+left to right direction
+skinparam shadowing false
+skinparam defaultFontSize 10
+
+title Cas d utilisation - Parc Automobile\n(SIH_ENOVA_PFE - routes /mod/park-auto)
+
+actor "Gestionnaire Parc Auto\n(AdminLocal, AdminNational, Administratif)" as GEST
+actor "Agent SAA\n(Administratif lecture)" as AGENT
+actor "Personnel hospitalisation\n(lecture missions sejour)" as HOSP
+actor "Medecin\n(prescription transfert)" as MED
+
+rectangle "Module Parc Automobile" as PA_MOD {
+  usecase "Consulter tableau de bord\n(/mod/park-auto)" as UC1
+  usecase "Gerer vehicules\n(CRUD)" as UC2
+  usecase "Gerer missions ambulance\n(creer, demarrer, terminer, annuler)" as UC3
+  usecase "Gerer maintenance" as UC4
+  usecase "Gerer carburant" as UC5
+  usecase "Voir inbox transferts\n(actions en attente)" as UC6
+  usecase "Traiter transferts prescrits" as UC7
+  usecase "Initier transfert inter-etab" as UC8
+  usecase "Consulter historique transferts" as UC9
+  usecase "Affecter ambulance\n(AssignAmbulanceAndDispatch)" as UC10
+  usecase "Confirmer passation logistique\n(ConfirmLogisticHandoff)" as UC11
+}
+
+actor "HP destination\n(notification)" as DEST
+
+GEST --> UC1
+GEST --> UC2
+GEST --> UC3
+GEST --> UC4
+GEST --> UC5
+GEST --> UC6
+GEST --> UC7
+GEST --> UC8
+GEST --> UC9
+GEST --> UC10
+GEST --> UC11
+
+AGENT --> UC1
+AGENT --> UC6
+AGENT --> UC7
+
+HOSP ..> UC3 : <<extend>>\nListForHospitalStayAsync
+
+MED ..> UC7 : <<include>>\nPrescription transfert\n(hors module UI direct)
+
+UC10 ..> DEST : notification\nTransferDispatched
+
+note bottom of PA_MOD
+  Controle acces (code)
+  Policy AuthPolicies.ParkAutoModuleAccess
+  Lecture Rbac.ParkAutoModule OU claim module
+  Gestion Rbac.ParkAutoManageRoles
+  Perimetre etablissement via PatientService
+end note
+
+@enduml
+
+@startuml PARC_AUTO_MCD_CORE
+' MCD coeur : 4 tables Parc Auto - voir docs/parc_auto/PARC_AUTO_MCD_CORE.puml
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 10
+skinparam entity {
+  BackgroundColor #FEFEFE
+  BorderColor #2C3E50
+}
+skinparam ArrowColor #2C3E50
+
+title MCD Parc Auto - Coeur du module\n(tables Vehicles, VehicleMissions, VehicleMaintenances, FuelLogs)
+
+entity "ETABLISSEMENT" as ETAB <<externe>> {
+  * Id : entier
+  --
+  Module Organisation, table Etablissements
+}
+
+entity "VEHICULE" as VEH {
+  * Id : entier
+  --
+  Matricule, Type, Marque, Modele
+  Annee, Kilometrage, Statut, Carburant
+  table Vehicles
+}
+
+entity "MISSION_VEHICULE" as MIS {
+  * Id : entier
+  --
+  Chauffeur, Destination, Priorite, Statut
+  FK nullable HospitalStayId PatientId
+  table VehicleMissions
+}
+
+entity "MAINTENANCE" as MNT {
+  * Id : entier
+  --
+  Type, Cout, Dates, Statut
+  table VehicleMaintenances
+}
+
+entity "CARNET_CARBURANT" as CAR {
+  * Id : entier
+  --
+  Quantite, Prix, Station, Date
+  table FuelLogs
+}
+
+ETAB ||--o{ VEH : posseder (1,1)-(0,n)
+VEH ||--o{ MIS : effectuer (1,1)-(0,n)
+VEH ||--o{ MNT : entretenir (1,1)-(0,n)
+VEH ||--o{ CAR : approvisionner (1,1)-(0,n)
+
+note bottom of MIS
+  FK nullable vers modules externes
+  Voir PARC_AUTO_MCD_INTEGRATION
+end note
+
+@enduml
+
+@startuml PARC_AUTO_MCD_INTEGRATION
+' Integrations inter-modules - voir docs/parc_auto/PARC_AUTO_MCD_INTEGRATION.puml
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 10
+skinparam entity {
+  BackgroundColor #FEFEFE
+  BorderColor #2C3E50
+}
+skinparam ArrowColor #2C3E50
+
+title MCD Parc Auto - Integrations inter-modules
+
+entity "SEJOUR_HOSPITALISATION" as SEJ <<externe>> {
+  * Id : entier
+  --
+  table HospitalStays
+}
+
+entity "PATIENT" as PAT <<externe>> {
+  * Id : entier
+  --
+  table Patients
+}
+
+entity "TRANSFERT_INTER_ETAB" as TRT <<externe>> {
+  * Id : entier
+  --
+  table PatientInterEtabTransfers
+}
+
+entity "VEHICULE" as VEH {
+  * Id : entier
+}
+
+entity "MISSION_VEHICULE" as MIS {
+  * Id : entier
+  --
+  HospitalStayId PatientId FK nullable
+}
+
+entity "FICHE_AMBULANCIER" as FAM <<externe>> {
+  * Id : entier
+}
+
+PAT ||--o{ MIS : transporter (0,1)-(0,n)
+SEJ ||--o{ MIS : lier (0,1)-(0,n)
+TRT ||--o| MIS : assigner (0,1)-(0,1)
+VEH ||--o{ MIS : effectuer (1,1)-(0,n)
+VEH ||--o{ FAM : utiliser (0,1)-(0,n)
+TRT ||--o| FAM : documenter (1,1)-(0,1)
+SEJ ||--o{ TRT : provenir (0,1)-(0,n)
+
+note bottom of SEJ
+  Entite externe module Hospitalisation
+  Parc Auto ne gere pas les sejours
+end note
+
+@enduml
+
+@startuml PARC_AUTO_MLD
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam class {
+  HeaderBackgroundColor #D5F5E3
+  FontSize 9
+}
+
+title MLD - Tables SQL Server du Parc Auto
+
+class "Vehicles" as T1 <<Table>> {
+  **Id** INT PK IDENTITY
+  EtablissementId INT FK NOT NULL
+  Matricule NVARCHAR(20) NOT NULL
+  Type NVARCHAR(40) NOT NULL
+  Brand NVARCHAR(60) NOT NULL
+  Model NVARCHAR(60) NOT NULL
+  Year INT DEFAULT 2020
+  Kilometrage INT DEFAULT 0
+  Status NVARCHAR(40) NOT NULL
+  FuelType NVARCHAR(30) NOT NULL
+  LastMaintenanceDate DATE NULL
+  InsuranceExpiration DATE NULL
+  TechnicalVisitExpiration DATE NULL
+  Notes NVARCHAR(2000) NULL
+  CreatedAt DATETIME2 NOT NULL
+  --
+  UK (EtablissementId, Matricule)
+}
+
+class "VehicleMissions" as T2 <<Table>> {
+  **Id** INT PK IDENTITY
+  VehicleId INT FK NOT NULL
+  HospitalStayId INT FK NULL
+  PatientId INT FK NULL
+  OriginEtablissementId INT FK NULL
+  DestinationEtablissementId INT FK NULL
+  TransferReason NVARCHAR(500) NULL
+  DriverName NVARCHAR(120) NOT NULL
+  PatientName NVARCHAR(160) NULL
+  Destination NVARCHAR(200) NOT NULL
+  DepartureDate DATETIME2 NOT NULL
+  ReturnDate DATETIME2 NULL
+  DepartureKm INT NOT NULL
+  ReturnKm INT NULL
+  Priority NVARCHAR(20) NOT NULL
+  Status NVARCHAR(20) NOT NULL
+  Notes NVARCHAR(2000) NULL
+  --
+  IDX HospitalStayId, PatientId
+  IDX DestinationEtablissementId
+}
+
+class "VehicleMaintenances" as T3 <<Table>> {
+  **Id** INT PK IDENTITY
+  VehicleId INT FK NOT NULL CASCADE
+  MaintenanceType NVARCHAR(80) NOT NULL
+  Description NVARCHAR(500) NOT NULL
+  Cost DECIMAL(18,2) NOT NULL
+  MaintenanceDate DATE NOT NULL
+  NextMaintenanceDate DATE NULL
+  ProviderName NVARCHAR(120) NULL
+  Status NVARCHAR(20) NOT NULL
+}
+
+class "FuelLogs" as T4 <<Table>> {
+  **Id** INT PK IDENTITY
+  VehicleId INT FK NOT NULL CASCADE
+  Quantity DECIMAL(18,2) NOT NULL
+  Price DECIMAL(18,2) NOT NULL
+  Station NVARCHAR(120) NOT NULL
+  DriverName NVARCHAR(120) NOT NULL
+  Date DATETIME2 NOT NULL
+  Kilometrage INT NOT NULL
+}
+
+class "Etablissements" as TE
+class "HospitalStays" as HS
+class "Patients" as TP
+class "PatientInterEtabTransfers" as TRT
+class "InterEtabTransferAmbulanceSheets" as FAM
+
+TE "1" -- "0..*" T1
+T1 "1" -- "0..*" T2
+T1 "1" -- "0..*" T3
+T1 "1" -- "0..*" T4
+HS "0..1" -- "0..*" T2
+TP "0..1" -- "0..*" T2
+TRT "0..1" -- "0..1" T2
+TRT "1" -- "0..1" FAM
+T1 "0..1" -- "0..*" FAM
+
+@enduml
+
+@startuml PARC_AUTO_CLASSES
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam defaultFontSize 9
+
+title Diagramme de classes - Parc Automobile (code C#)
+
+package "SIH_ENOVA_PFE.Models" #E8F4FD {
+  class Vehicle {
+    +Id : int
+    +EtablissementId : int
+    +Matricule : string
+    +Type : string
+    +Brand : string
+    +Model : string
+    +Year : int
+    +Kilometrage : int
+    +Status : string
+    +FuelType : string
+    +LastMaintenanceDate : DateOnly?
+    +InsuranceExpiration : DateOnly?
+    +TechnicalVisitExpiration : DateOnly?
+    +Notes : string?
+    +CreatedAt : DateTime
+    +Missions : ICollection<VehicleMission>
+    +Maintenances : ICollection<VehicleMaintenance>
+    +FuelLogs : ICollection<FuelLog>
+  }
+
+  class VehicleMission {
+    +Id : int
+    +VehicleId : int
+    +HospitalStayId : int?
+    +PatientId : int?
+    +OriginEtablissementId : int?
+    +DestinationEtablissementId : int?
+    +TransferReason : string?
+    +DriverName : string
+    +PatientName : string?
+    +Destination : string
+    +DepartureDate : DateTime
+    +ReturnDate : DateTime?
+    +DepartureKm : int
+    +ReturnKm : int?
+    +Priority : string
+    +Status : string
+    +Notes : string?
+  }
+
+  class VehicleMaintenance {
+    +Id, VehicleId, MaintenanceType
+    +Description, Cost, MaintenanceDate
+    +NextMaintenanceDate, ProviderName, Status
+  }
+
+  class FuelLog {
+    +Id, VehicleId, Quantity, Price
+    +Station, DriverName, Date, Kilometrage
+  }
+
+  class VehicleTypes <<static>> {
+    +Ambulance, Administratif, Utilitaire
+  }
+  class VehicleStatuses <<static>> {
+    +Disponible, EnMission, Maintenance, HorsService
+  }
+  class VehicleMissionStatuses <<static>> {
+    +Planifiee, EnCours, Terminee, Annulee
+  }
+  class VehicleMissionPriorities <<static>> {
+    +Normale, Urgente
+  }
+}
+
+package "SIH_ENOVA_PFE.Services.ParkAuto" #E8FDF5 {
+  class VehicleService {
+    -_dbFactory : IDbContextFactory
+    -_patients : PatientService
+    +GetDashboardAsync() : ParkAutoDashboardDto?
+    +ListAsync() : IReadOnlyList<VehicleListDto>
+    +GetAsync() : VehicleDetailDto?
+    +SaveAsync() : (bool, string?, int?)
+    +DeleteAsync() : (bool, string?)
+    +GetVehicleOptionsAsync() : IReadOnlyList
+  }
+
+  class VehicleMissionService {
+    +ListAsync()
+    +ListForHospitalStayAsync()
+    +SaveAsync()
+    +StartMissionAsync()
+    +EndMissionAsync()
+    +CancelMissionAsync()
+  }
+
+  class MaintenanceService {
+    +ListAsync()
+    +SaveAsync()
+    +DeleteAsync()
+  }
+
+  class FuelService {
+    +ListAsync()
+    +GetMonthlyStatsAsync()
+    +SaveAsync()
+    +DeleteAsync()
+  }
+
+  class ParkAutoScope <<static>> {
+    +CanAccess(user) : bool
+    +CanManage(user) : bool
+    +ResolveAsync() : (UserId, EtabId, Role)
+  }
+
+  class ParkAutoDataBootstrap <<static>> {
+    +ParkAutoModuleId = 12
+    +EnsureAsync()
+  }
+
+  class VehicleFormModel
+  class VehicleMissionFormModel
+  class VehicleMaintenanceFormModel
+  class FuelLogFormModel
+  class ParkAutoDashboardDto <<record>>
+  class VehicleListDto <<record>>
+  class VehicleMissionListDto <<record>>
+}
+
+package "SIH_ENOVA_PFE.Services.Transfers" #FFF8E8 {
+  class ConsultationInterEtabTransferService {
+    +CountParkAutoInboxAsync()
+    +ListParkAutoInboxAsync()
+    +ListParkAutoHistoryAsync()
+    +ListAmbulancesAsync()
+    +AssignAmbulanceAndDispatchAsync()
+    +ConfirmLogisticHandoffAsync()
+  }
+}
+
+package "SIH_ENOVA_PFE.Security" #FCF3CF {
+  class ModuleAccessAuthorization <<static>> {
+    +ParkAutoModuleDatabaseId = 12
+    +ParkAutoRoute = "/mod/park-auto"
+    +CanAccessParkAutoModule()
+  }
+  class Rbac <<static>> {
+    +ParkAutoModule
+    +ParkAutoManageRoles
+    +CanShowParkAuto()
+    +CanManageParkAuto()
+  }
+}
+
+Vehicle "1" *-- "0..*" VehicleMission
+Vehicle "1" *-- "0..*" VehicleMaintenance
+Vehicle "1" *-- "0..*" FuelLog
+
+VehicleService ..> Vehicle : EF Core
+VehicleService ..> ParkAutoScope
+VehicleService ..> PatientService
+VehicleMissionService ..> ParkAutoScope
+ConsultationInterEtabTransferService ..> Vehicle : ListAmbulances
+
+@enduml
+
+@startuml PARC_AUTO_ARCHI
+skinparam shadowing false
+skinparam componentStyle rectangle
+
+title Architecture 3 tiers - Module Parc Automobile
+
+package "Presentation (Blazor Server)" {
+  [Index.razor\n/mod/park-auto] as P1
+  [Vehicles.razor] as P2
+  [Missions.razor] as P3
+  [Maintenance.razor] as P4
+  [Fuel.razor] as P5
+  [Transferts.razor] as P6
+  [NotificationsEntrantes.razor] as P7
+  [InitierTransfert.razor] as P8
+  [HistoriqueTransferts.razor] as P9
+  [ParkAutoSidebar.razor] as SB
+  [ParkAutoBarChart.razor] as CH
+}
+
+package "Services metier" {
+  [VehicleService] as VS
+  [VehicleMissionService] as VMS
+  [MaintenanceService] as MS
+  [FuelService] as FS
+  [ConsultationInterEtabTransferService] as TS
+  [ParkAutoScope] as SC
+}
+
+package "Persistance" {
+  database "SQL Server SIH_ENOVA_PFE_DB" as DB
+  component [Vehicles] as TBL1
+  component [VehicleMissions] as TBL2
+  component [VehicleMaintenances] as TBL3
+  component [FuelLogs] as TBL4
+  component [PatientInterEtabTransfers] as TBL5
+  component [InterEtabTransferAmbulanceSheets] as TBL6
+  component [EtablissementNotifications] as TBL7
+  DB --> TBL1
+  DB --> TBL2
+  DB --> TBL3
+  DB --> TBL4
+  DB --> TBL5
+  DB --> TBL6
+  DB --> TBL7
+}
+
+P1 --> VS
+P1 --> TS
+P2 --> VS
+P3 --> VMS
+P4 --> MS
+P5 --> FS
+P6 --> TS
+P7 --> TS
+P8 --> TS
+P9 --> TS
+SB --> TS
+CH --> P1
+
+VS --> SC
+VMS --> SC
+MS --> SC
+FS --> SC
+VS --> DB
+VMS --> DB
+MS --> DB
+FS --> DB
+TS --> DB
+
+note right of SC
+  Authorize Policy:
+  ParkAutoModuleAccess
+  Perimetre multi-etablissement
+end note
+
+@enduml
+
+@startuml PARC_AUTO_SEQ_MISSION
+skinparam shadowing false
+skinparam defaultFontSize 10
+
+title Sequence - Cycle de vie mission ambulance\n(VehicleMissionService)
+
+actor Gestionnaire as U
+participant "Missions.razor" as UI
+participant "VehicleMissionService" as SVC
+participant "ParkAutoScope" as SC
+participant "PatientService" as PS
+participant "ApplicationDbContext" as DB
+
+== Creation mission ==
+U -> UI : Creer mission (vehicule, chauffeur, destination)
+UI -> SVC : SaveAsync(form, user)
+SVC -> SC : ResolveMissionScope(requireManage=true)
+SC -> PS : ResolveEffectiveEstablishmentIdAsync
+SVC -> DB : Verifier vehicule Disponible/EnMission
+SVC -> DB : Insert VehicleMission Status=EnCours
+SVC -> DB : Vehicle.Status = En mission
+SVC --> UI : (Ok, Id)
+
+== Cloture mission ==
+U -> UI : Terminer (km retour, date)
+UI -> SVC : EndMissionAsync(id, returnKm, date)
+SVC -> DB : ReturnKm, ReturnDate, Status=Terminee
+SVC -> DB : Vehicle.Kilometrage = returnKm
+SVC -> DB : Vehicle.Status = Disponible
+SVC --> UI : Ok
+
+@enduml
+
+@startuml PARC_AUTO_SEQ_TRANSFERT
+skinparam shadowing false
+skinparam defaultFontSize 10
+
+title Sequence - Affectation ambulance transfert inter-etab\n(ConsultationInterEtabTransferService)
+
+actor Gestionnaire as U
+participant "Transferts.razor" as UI
+participant "ConsultationInterEtabTransferService" as TS
+participant "ApplicationDbContext" as DB
+participant "EstablishmentNotificationService" as NOT
+
+U -> UI : Affecter ambulance + equipage
+UI -> TS : AssignAmbulanceAndDispatchAsync(cmd)
+TS -> TS : CanManageParkAuto(role)
+TS -> DB : Load PatientInterEtabTransfer
+TS -> TS : Status in Accepted/Initiated
+TS -> DB : Upsert InterEtabTransferAmbulanceSheet\n(VehicleId, Driver, ETA...)
+TS -> TS : DispatchTransferInternalAsync
+TS -> DB : Status=InTransit, DispatchedAtUtc
+TS -> NOT : QueueTransferDispatched
+TS -> DB : MissionCreatedByUserId
+TS --> UI : Ok
+
+note over DB
+  Lie aussi VehicleMission optionnel
+  via PatientInterEtabTransfer.VehicleMissionId
+  lors du dispatch interne
+end note
+
+@enduml
+
+@startuml PARC_AUTO_ETATS_VEHICULE
+skinparam shadowing false
+
+title Machine a etats - Statut vehicule\n(synchronise par services)
+
+[*] --> Disponible : creation vehicule
+
+Disponible --> EnMission : SaveAsync mission\nou StartMissionAsync
+EnMission --> Disponible : EndMissionAsync\nou CancelMissionAsync
+Disponible --> Maintenance : Maintenance planifiee\n(date <= aujourd hui)
+Maintenance --> Disponible : Maintenance terminee
+Disponible --> HorsService : saisie manuelle
+EnMission --> Disponible : fin mission
+
+note right of EnMission
+  Suppression vehicule interdite
+  si mission EnCours active
+  (VehicleService.DeleteAsync)
+end note
+
+@enduml

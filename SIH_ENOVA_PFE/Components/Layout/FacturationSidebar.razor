@@ -1,6 +1,11 @@
 @implements IDisposable
-@inject NavigationManager Nav
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
 @using SIH_ENOVA_PFE.Components.Facturation
+@using SIH_ENOVA_PFE.Security
+
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider AuthState
 
 <aside class="ds-sidebar fact-module-sidebar" aria-label="Dossier facturation">
     <ModuleSidebarBrand CssClass="fact-module-sidebar__brand" Variant="AppLogoVariant.OnDark" />
@@ -106,14 +111,17 @@
                 <span class="fact-module-nav__text">Générer facture</span>
             </a>
 
-            <a class="@TopLinkClass(FacturationNav.Regie)" href="@FacturationNav.Regie" title="Régie / encaissements">
-                <span class="fact-module-nav__ico" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                        <rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>
-                    </svg>
-                </span>
-                <span class="fact-module-nav__text">Régie</span>
-            </a>
+            @if (_showRegieNav)
+            {
+                <a class="@TopLinkClass(FacturationNav.Regie)" href="@FacturationNav.Regie" title="Régie / encaissements">
+                    <span class="fact-module-nav__ico" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>
+                        </svg>
+                    </span>
+                    <span class="fact-module-nav__text">Régie</span>
+                </a>
+            }
         </nav>
 
         <div class="fact-module-sidebar__foot">
@@ -128,17 +136,30 @@
     private bool _admissionsOpen = true;
     private bool _patientsOpen = true;
     private bool _pecOpen;
+    private bool _showRegieNav;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         Nav.LocationChanged += OnLocationChanged;
+        await RefreshNavAccessAsync();
         SyncExpandState();
+    }
+
+    private async Task RefreshNavAccessAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var role = state.User.FindFirstValue(ClaimTypes.Role);
+        _showRegieNav = Rbac.CanPerformRegieEncaissement(role);
     }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         SyncExpandState();
-        _ = InvokeAsync(StateHasChanged);
+        _ = InvokeAsync(async () =>
+        {
+            await RefreshNavAccessAsync();
+            StateHasChanged();
+        });
     }
 
     private void SyncExpandState()

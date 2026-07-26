@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("SIH_ENOVA_PFE")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+2656769d8929e80587d16a3ce4160709ef1a5456")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+2efd5bd483741a23bb393f16e5ebdf293d81ee4b")]
 [assembly: System.Reflection.AssemblyProductAttribute("SIH_ENOVA_PFE")]
 [assembly: System.Reflection.AssemblyTitleAttribute("SIH_ENOVA_PFE")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

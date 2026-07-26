@@ -8,6 +8,7 @@
 @using SIH_ENOVA_PFE.Components.Admin
 @using SIH_ENOVA_PFE.Models
 @using SIH_ENOVA_PFE.Services.Admin
+@using SIH_ENOVA_PFE.Services.Auth
 
 @inject UserManagementService UserManagement
 @inject AuthenticationStateProvider AuthState
@@ -186,15 +187,11 @@
                     <button type="button" class="btn-close" @onclick="CloseReset" aria-label="Fermer"></button>
                 </header>
                 <div class="app-modal-body um-modal__body um-modal__body--reset">
-                    <div class="um-reset-field">
-                        <label class="form-label" for="um-reset-pw">Nouveau mot de passe</label>
-                        <input id="um-reset-pw" type="password" class="form-control um-input" @bind="_resetPw" @bind:event="oninput" autocomplete="new-password" />
-                    </div>
-                    <div class="um-reset-field">
-                        <label class="form-label" for="um-reset-pw2">Confirmer</label>
-                        <input id="um-reset-pw2" type="password" class="form-control um-input" @bind="_resetPw2" @bind:event="oninput" autocomplete="new-password" />
-                    </div>
-                    <p class="form-text um-reset-hint">@PasswordRules.RequirementsHint</p>
+                    <p class="mb-0">
+                        Le mot de passe sera réinitialisé à
+                        <strong><code>@AuthSeedDefaults.DefaultNewUserPassword</code></strong>.
+                        L'utilisateur devra le modifier à sa prochaine connexion.
+                    </p>
                 </div>
                 <footer class="app-modal-footer um-modal__foot um-modal__foot--reset">
                     <button type="button" class="btn btn-outline-secondary" @onclick="CloseReset">Annuler</button>
@@ -227,8 +224,6 @@
 
     private bool _showReset;
     private int _resetUserId;
-    private string _resetPw = "";
-    private string _resetPw2 = "";
     private bool _resetSaving;
 
     private bool _isNationalAdmin;
@@ -345,7 +340,6 @@
 
     private async Task OpenCreateAsync()
     {
-        _form.RequirePassword = true;
         _form.Id = null;
         _form.FirstName = "";
         _form.LastName = "";
@@ -353,8 +347,6 @@
         _form.Email = null;
         _form.Phone = null;
         _form.Cin = null;
-        _form.Password = "";
-        _form.ConfirmPassword = "";
         _form.RoleId = 0;
         var administration = _services.FirstOrDefault(s =>
             string.Equals((s.Name ?? string.Empty).Trim(), "Administration", StringComparison.OrdinalIgnoreCase));
@@ -375,7 +367,7 @@
         _form.ModuleIds = HospitalServiceModulePolicy.GetAllowedModuleIds(svc?.Name, official).ToList();
 
         _formTitle = "Nouvel utilisateur";
-        _formSubtitle = "Créez un compte local rattaché à votre établissement.";
+        _formSubtitle = "Créez un compte local rattaché à votre établissement. Mot de passe attribué automatiquement.";
         _formSaveError = null;
         _showForm = true;
         await Task.CompletedTask;
@@ -391,7 +383,6 @@
             return;
         }
 
-        _form.RequirePassword = false;
         _form.Id = u.Id;
         _form.FirstName = u.FirstName;
         _form.LastName = u.LastName;
@@ -399,8 +390,6 @@
         _form.Email = u.Email;
         _form.Phone = u.Phone;
         _form.Cin = u.Cin;
-        _form.Password = "";
-        _form.ConfirmPassword = "";
         _form.RoleId = u.RoleId;
         _form.ServiceHospitalId = u.ServiceHospitalId;
         _form.HospitalUnitId = u.HospitalUnitId;
@@ -463,7 +452,7 @@
             }
 
             _bannerSuccess = _form.Id is null
-                ? "Utilisateur créé avec succès."
+                ? $"Utilisateur créé. Mot de passe initial : {AuthSeedDefaults.DefaultNewUserPassword} (à changer à la première connexion)."
                 : "Opération effectuée avec succès.";
             CloseForm();
             await RefreshAsync();
@@ -507,13 +496,11 @@
         }
     }
 
-    private async Task OpenResetAsync(int userId)
+    private Task OpenResetAsync(int userId)
     {
         _resetUserId = userId;
-        _resetPw = "";
-        _resetPw2 = "";
         _showReset = true;
-        await Task.CompletedTask;
+        return Task.CompletedTask;
     }
 
     private void CloseReset()
@@ -524,24 +511,18 @@
 
     private async Task SaveResetAsync()
     {
-        if (!string.Equals(_resetPw, _resetPw2, StringComparison.Ordinal))
-        {
-            _bannerError = "Les mots de passe ne correspondent pas.";
-            return;
-        }
-
         _resetSaving = true;
         ClearBanners();
         try
         {
-            var res = await UserManagement.ResetPasswordAsync(MakeScope(), _resetUserId, _resetPw);
+            var res = await UserManagement.ResetPasswordAsync(MakeScope(), _resetUserId);
             if (!res.Ok)
             {
                 _bannerError = res.Error ?? "Échec.";
                 return;
             }
 
-            _bannerSuccess = "Mot de passe réinitialisé.";
+            _bannerSuccess = $"Mot de passe réinitialisé à {AuthSeedDefaults.DefaultNewUserPassword}. L'utilisateur devra le changer à la connexion.";
             CloseReset();
         }
         finally

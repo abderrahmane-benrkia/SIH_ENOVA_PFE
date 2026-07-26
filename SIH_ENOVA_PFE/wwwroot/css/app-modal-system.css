@@ -1,5 +1,5 @@
 /*
- * SIH / VitaCore — unified ERP modal shell
+ * eSanté Maroc — modales applicatives
  * .app-modal-overlay > button.app-modal-backdrop + .app-modal-root > header + .app-modal-body + footer
  */
 
@@ -56,7 +56,7 @@
     z-index: var(--app-modal-z);
 
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: center;
 
     padding: var(--app-modal-pad);
@@ -66,6 +66,12 @@
     overflow-y: auto;
     overscroll-behavior: none;
     touch-action: none;
+}
+
+/* Formulaires hauts (UserForm) : ancrage haut après téléport JS */
+.um-user-drawer-scope.app-modal-overlay {
+    align-items: flex-start;
+    justify-content: center;
 }
 
 .app-modal-overlay:not(.app-modal-overlay--closing) .app-modal-backdrop {
@@ -88,9 +94,10 @@ body:has(.app-modal-overlay) {
     overscroll-behavior: none;
 }
 
-#sih-ds-shell:has(.app-modal-overlay),
-#sih-ds-shell:has(.app-modal-overlay) .ds-shell__main,
-#sih-ds-shell:has(.app-modal-overlay) .ds-content {
+/* Modales admin : téléportées hors du shell — ne pas verrouiller la sidebar */
+#sih-ds-shell:has(.app-modal-overlay:not(.admin-modal-scope)),
+#sih-ds-shell:has(.app-modal-overlay:not(.admin-modal-scope)) .ds-shell__main,
+#sih-ds-shell:has(.app-modal-overlay:not(.admin-modal-scope)) .ds-content {
     overflow: hidden !important;
     overscroll-behavior: none;
 }
@@ -269,6 +276,14 @@ body.app-modal-drag-active .app-modal-body {
     min-width: 0;
 }
 
+@media (max-width: 991.98px) {
+    .app-modal-root--user-form,
+    .um-user-drawer-scope.app-modal-overlay .app-modal-root--user-form {
+        width: min(52rem, calc(100vw - 2 * var(--app-modal-pad, 1rem)));
+        max-width: calc(100vw - 2 * var(--app-modal-pad, 1rem));
+    }
+}
+
 @media (max-width: 575.98px) {
     .app-modal-overlay {
         padding: max(0.5rem, env(safe-area-inset-top, 0px))
@@ -283,7 +298,10 @@ body.app-modal-drag-active .app-modal-body {
         border-radius: 1rem;
     }
 
-    .app-modal-root--narrow {
+    .app-modal-root--narrow,
+    .app-modal-root--user-form,
+    .um-user-drawer-scope.app-modal-overlay .app-modal-root--user-form {
         width: 100%;
+        max-width: 100%;
     }
 }

@@ -68,7 +68,7 @@ public sealed class PatientService
         var currentEtabId = await ResolveEffectiveEstablishmentIdAsync(user, ct);
         var inter = filters.InterEtablissement;
 
-        if (!inter && currentEtabId is null)
+        if (currentEtabId is null)
         {
             return new PatientSearchPageResult
             {
@@ -82,17 +82,34 @@ public sealed class PatientService
             };
         }
 
+        if (inter && !HasIdentityCriteria(filters))
+        {
+            return new PatientSearchPageResult
+            {
+                Page = page,
+                PageSize = pageSize,
+                TotalCount = 0,
+                Items = Array.Empty<PatientListItemDto>(),
+                ContextMessage = "La recherche inter-établissements nécessite au moins un critère (CIN, IPP, nom, prénom, téléphone, ville…).",
+            };
+        }
+
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
 
         var q = db.Patients.AsNoTracking()
             .Include(p => p.Etablissement)
             .AsQueryable();
 
-        if (!inter && currentEtabId is int ce)
+        var ce = currentEtabId.Value;
+        if (inter)
         {
             q = q.Where(p =>
-                p.EtablissementId == ce
-                || db.PatientEstablishmentShares.Any(s => s.PatientId == p.Id && s.EtablissementId == ce));
+                p.EtablissementId != ce
+                && !db.PatientEstablishmentShares.Any(s => s.PatientId == p.Id && s.EtablissementId == ce));
+        }
+        else
+        {
+            q = q.Where(p => p.EtablissementId == ce);
         }
 
         if (IsDoctor(user))
@@ -170,6 +187,7 @@ public sealed class PatientService
             var hasShare = sharedIds?.Contains(r.Id) == true;
             var visible = isOwner || hasShare;
             var showForeign = inter && ceId is int c3 && r.EtablissementId != c3 && !hasShare;
+            var showImported = !inter && !isOwner && hasShare;
 
             items.Add(new PatientListItemDto
             {
@@ -186,7 +204,8 @@ public sealed class PatientService
                 IsPrimaryOwner = r.EtablissementId == ceId,
                 IsVisibleLocally = visible,
                 ShowForeignBadge = showForeign,
-                ForeignEtablissementName = showForeign ? r.EtabName : null,
+                ShowImportedBadge = showImported,
+                ForeignEtablissementName = showForeign ? r.EtabName : (showImported ? r.EtabName : null),
             });
         }
 
@@ -199,6 +218,16 @@ public sealed class PatientService
         };
     }
 
+    private static bool HasIdentityCriteria(PatientSearchFilters f) =>
+        !string.IsNullOrWhiteSpace(f.Ipp)
+        || !string.IsNullOrWhiteSpace(f.Cin)
+        || !string.IsNullOrWhiteSpace(f.Nom)
+        || !string.IsNullOrWhiteSpace(f.Prenom)
+        || !string.IsNullOrWhiteSpace(f.Telephone)
+        || !string.IsNullOrWhiteSpace(f.Ville)
+        || f.DateNaissance is not null
+        || !string.IsNullOrWhiteSpace(f.Sexe);
+
     private static IQueryable<Patient> ApplyFilters(IQueryable<Patient> q, PatientSearchFilters f)
     {
         if (!string.IsNullOrWhiteSpace(f.Ipp))
@@ -210,7 +239,9 @@ public sealed class PatientService
         if (!string.IsNullOrWhiteSpace(f.Cin))
         {
             var t = f.Cin.Trim();
-            q = q.Where(p => EF.Functions.Like(p.Cin, $"%{t}%"));
+            q = q.Where(p =>
+                (p.Cin != null && EF.Functions.Like(p.Cin, $"%{t}%"))
+                || (p.IdentityReference != null && EF.Functions.Like(p.IdentityReference, $"%{t}%")));
         }
 
         if (!string.IsNullOrWhiteSpace(f.Nom))
@@ -287,12 +318,7 @@ public sealed class PatientService
         }
 
         var currentEtab = await ResolveEffectiveEstablishmentIdAsync(user, ct);
-        var hasShare = currentEtab is int ce
-            && await db.PatientEstablishmentShares.AsNoTracking()
-                .AnyAsync(s => s.PatientId == id && s.EtablissementId == ce, ct);
-        var showImport = currentEtab is int ce2
-                         && p.EtablissementId != ce2
-                         && !hasShare;
+        var showImport = currentEtab is int ce2 && p.EtablissementId != ce2;
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var age = CalculateAgeYears(p.BirthDate, today);
@@ -305,6 +331,9 @@ public sealed class PatientService
             LastName = p.LastName,
             FullName = $"{p.FirstName} {p.LastName}".Trim(),
             Cin = p.Cin,
+            IdentityType = p.IdentityType,
+            IdentityReference = p.IdentityReference,
+            IdentityDisplay = PatientIdentityRules.FormatDisplay(p),
             Gender = p.Gender,
             BirthDate = p.BirthDate,
             AgeYears = age,
@@ -421,13 +450,18 @@ public sealed class PatientService
             return new PatientCinCheckResult();
         }
 
+        var normalized = PatientIdentityRules.NormalizeCin(cin);
+        if (normalized is null)
+        {
+            return new PatientCinCheckResult();
+        }
+
         var etabId = await ResolveEffectiveEstablishmentIdAsync(user, ct);
         if (etabId is null)
         {
             return new PatientCinCheckResult();
         }
 
-        var normalized = cin.Trim();
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var query = db.Patients.AsNoTracking()
             .Where(p => p.EtablissementId == etabId.Value && p.Cin == normalized);
@@ -465,13 +499,16 @@ public sealed class PatientService
                 : "Votre compte n’est pas rattaché à un établissement.");
         }
 
+        if (PatientIdentityRules.ValidateForm(model) is { } identityErr)
+        {
+            return (0, identityErr);
+        }
+
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
 
-        var cinTaken = await db.Patients.AnyAsync(
-            p => p.EtablissementId == etabId.Value && p.Cin == model.Cin.Trim(), ct);
-        if (cinTaken)
+        if (await IdentityConflictAsync(db, etabId.Value, model, excludePatientId: null, ct) is { } dupErr)
         {
-            return (0, "Une identité avec cette CIN existe déjà dans cet établissement.");
+            return (0, dupErr);
         }
 
         AdmissionDebtorRules.ApplyCategoryDefaults(model);
@@ -484,7 +521,6 @@ public sealed class PatientService
         {
             FirstName = model.FirstName.Trim(),
             LastName = model.LastName.Trim(),
-            Cin = model.Cin.Trim(),
             Gender = model.Gender.Trim(),
             BirthDate = model.BirthDate ?? default,
             Nationality = NullIfEmpty(model.Nationality),
@@ -508,6 +544,8 @@ public sealed class PatientService
             EtablissementId = etabId.Value,
             CreatedAt = DateTime.UtcNow,
         };
+
+        PatientIdentityRules.ApplyToEntity(model, entity);
 
         db.Patients.Add(entity);
         await db.SaveChangesAsync(ct);
@@ -538,12 +576,14 @@ public sealed class PatientService
             return "Accès refusé.";
         }
 
-        var etabId = entity.EtablissementId;
-        var cinTaken = await db.Patients.AnyAsync(
-            p => p.EtablissementId == etabId && p.Cin == model.Cin.Trim() && p.Id != id, ct);
-        if (cinTaken)
+        if (PatientIdentityRules.ValidateForm(model) is { } identityErr)
         {
-            return "Une autre identité utilise déjà cette CIN dans cet établissement.";
+            return identityErr;
+        }
+
+        if (await IdentityConflictAsync(db, entity.EtablissementId, model, excludePatientId: id, ct) is { } dupErr)
+        {
+            return dupErr;
         }
 
         AdmissionDebtorRules.ApplyCategoryDefaults(model);
@@ -554,9 +594,9 @@ public sealed class PatientService
 
         entity.FirstName = model.FirstName.Trim();
         entity.LastName = model.LastName.Trim();
-        entity.Cin = model.Cin.Trim();
         entity.Gender = model.Gender.Trim();
         entity.BirthDate = model.BirthDate ?? entity.BirthDate;
+        PatientIdentityRules.ApplyToEntity(model, entity);
         entity.Nationality = NullIfEmpty(model.Nationality);
         entity.Address = NullIfEmpty(model.Address);
         entity.City = NullIfEmpty(model.City);
@@ -600,24 +640,23 @@ public sealed class PatientService
             return (true, "Le dossier est déjà rattaché à cet établissement.");
         }
 
-        var exists = await db.PatientEstablishmentShares
-            .AnyAsync(s => s.PatientId == patientId && s.EtablissementId == currentEtab.Value, ct);
-        if (exists)
+        if (await ImportIdentityConflictAsync(db, currentEtab.Value, patient, ct) is { } conflict)
         {
-            return (true, "Le dossier est déjà importé dans votre périmètre.");
+            return (false, conflict);
         }
 
-        var uid = GetUserId(user);
-        db.PatientEstablishmentShares.Add(new PatientEstablishmentShare
+        var sharesAtDestination = await db.PatientEstablishmentShares
+            .Where(s => s.PatientId == patientId && s.EtablissementId == currentEtab.Value)
+            .ToListAsync(ct);
+        if (sharesAtDestination.Count > 0)
         {
-            PatientId = patientId,
-            EtablissementId = currentEtab.Value,
-            LinkedAt = DateTime.UtcNow,
-            LinkedByUserId = uid,
-        });
+            db.PatientEstablishmentShares.RemoveRange(sharesAtDestination);
+        }
+
+        patient.EtablissementId = currentEtab.Value;
 
         await db.SaveChangesAsync(ct);
-        return (true, "Dossier rendu disponible localement. Une seule identité est conservée au niveau national.");
+        return (true, "Dossier importé : votre établissement est désormais propriétaire du dossier national (aucune duplication).");
     }
 
     public async Task<string?> SavePhotoAsync(int patientId, Stream content, string extension, ClaimsPrincipal user, CancellationToken ct = default)
@@ -648,6 +687,98 @@ public sealed class PatientService
         p.PhotoPath = relative;
         await db.SaveChangesAsync(ct);
         return relative;
+    }
+
+    private static async Task<string?> ImportIdentityConflictAsync(
+        ApplicationDbContext db,
+        int targetEtabId,
+        Patient patient,
+        CancellationToken ct)
+    {
+        var type = PatientIdentityTypes.Normalize(patient.IdentityType);
+
+        if (type == PatientIdentityTypes.CinMarocaine && !string.IsNullOrWhiteSpace(patient.Cin))
+        {
+            var cin = PatientIdentityRules.NormalizeCin(patient.Cin);
+            if (cin is not null
+                && await db.Patients.AsNoTracking().AnyAsync(
+                    p => p.EtablissementId == targetEtabId && p.Cin == cin && p.Id != patient.Id,
+                    ct))
+            {
+                return "Une identité avec cette CIN existe déjà dans cet établissement.";
+            }
+        }
+        else if (type == PatientIdentityTypes.Passport && !string.IsNullOrWhiteSpace(patient.IdentityReference))
+        {
+            var reference = PatientIdentityRules.NormalizeReference(patient.IdentityReference);
+            if (reference is not null
+                && await db.Patients.AsNoTracking().AnyAsync(
+                    p => p.EtablissementId == targetEtabId
+                         && p.IdentityType == PatientIdentityTypes.Passport
+                         && p.IdentityReference == reference
+                         && p.Id != patient.Id,
+                    ct))
+            {
+                return "Un patient avec ce numéro de passeport existe déjà dans cet établissement.";
+            }
+        }
+
+        return null;
+    }
+
+    private static async Task<string?> IdentityConflictAsync(
+        ApplicationDbContext db,
+        int etabId,
+        PatientFormModel model,
+        int? excludePatientId,
+        CancellationToken ct)
+    {
+        var type = PatientIdentityTypes.Normalize(model.IdentityType);
+
+        if (type == PatientIdentityTypes.CinMarocaine)
+        {
+            var cin = PatientIdentityRules.NormalizeCin(model.Cin);
+            if (cin is null)
+            {
+                return null;
+            }
+
+            var q = db.Patients.AsNoTracking()
+                .Where(p => p.EtablissementId == etabId && p.Cin == cin);
+            if (excludePatientId is int pid)
+            {
+                q = q.Where(p => p.Id != pid);
+            }
+
+            if (await q.AnyAsync(ct))
+            {
+                return "Une identité avec cette CIN existe déjà dans cet établissement.";
+            }
+        }
+        else if (type == PatientIdentityTypes.Passport)
+        {
+            var reference = PatientIdentityRules.NormalizeReference(model.IdentityReference);
+            if (reference is null)
+            {
+                return null;
+            }
+
+            var q = db.Patients.AsNoTracking()
+                .Where(p => p.EtablissementId == etabId
+                            && p.IdentityType == PatientIdentityTypes.Passport
+                            && p.IdentityReference == reference);
+            if (excludePatientId is int pid)
+            {
+                q = q.Where(p => p.Id != pid);
+            }
+
+            if (await q.AnyAsync(ct))
+            {
+                return "Un patient avec ce numéro de passeport existe déjà dans cet établissement.";
+            }
+        }
+
+        return null;
     }
 
     private static string? NullIfEmpty(string? s) =>

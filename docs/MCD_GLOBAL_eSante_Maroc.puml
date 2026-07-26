@@ -1,0 +1,98 @@
+' =============================================================================
+' MCD GLOBAL - eSante Maroc
+' =============================================================================
+' PLANTTEXT / plantuml.com : coller UN SEUL fichier a la fois (pas tout ce dossier)
+'
+' Fichiers separes (1 diagramme = 1 copier-coller) :
+'   docs/mcd_global/00_VUE_GLOBALE.puml          <- commencer par celui-ci
+'   docs/mcd_global/01_Organisation_Securite.puml
+'   docs/mcd_global/02_Patient_Dossier.puml
+'   docs/mcd_global/03_Admission_Facturation.puml
+'   docs/mcd_global/04_Consultation.puml
+'   docs/mcd_global/05_Hospitalisation.puml
+'   docs/mcd_global/06_Transferts.puml
+'   docs/mcd_global/07_Parc_Auto.puml
+' =============================================================================
+
+@startuml
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 11
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+
+title MCD Global - Vue synthetique\nSIH eSante Maroc
+
+package Referentiel {
+  entity ETABLISSEMENT
+  entity SERVICE_HOSPITALIER
+  entity UNITE_HOSPITALIERE
+  entity ROLE
+  entity MODULE
+  entity UTILISATEUR
+  entity MEDECIN
+}
+
+package Patient {
+  entity PATIENT
+  entity PARTAGE_ETABLISSEMENT
+  entity ANTECEDENT_MEDICAL
+  entity DOSSIER_CLINIQUE
+}
+
+package Parcours {
+  entity ADMISSION
+  entity CONSULTATION
+  entity SEJOUR_HOSPITALISATION
+  entity TRANSFERT_INTER_ETABL
+}
+
+package Facturation {
+  entity FACTURE
+  entity ENCAISSEMENT
+  entity CATALOGUE_PRESTATION
+}
+
+package Logistique {
+  entity VEHICULE
+  entity MISSION_VEHICULE
+  entity NOTIFICATION_ETABLISSEMENT
+}
+
+ETABLISSEMENT ||--o{ SERVICE_HOSPITALIER : possede
+SERVICE_HOSPITALIER ||--o{ UNITE_HOSPITALIERE : comporte
+ETABLISSEMENT ||--o{ UTILISATEUR : emploie
+ROLE ||--o{ UTILISATEUR : possede
+UTILISATEUR ||--|| MEDECIN : est
+SERVICE_HOSPITALIER ||--o{ MEDECIN : exerce
+
+ETABLISSEMENT ||--o{ PATIENT : heberge
+PATIENT ||--o{ PARTAGE_ETABLISSEMENT : partage
+ETABLISSEMENT ||--o{ PARTAGE_ETABLISSEMENT : recoit
+PATIENT ||--o{ ANTECEDENT_MEDICAL : possede
+PATIENT ||--o{ DOSSIER_CLINIQUE : documente
+
+PATIENT ||--o{ ADMISSION : subit
+ETABLISSEMENT ||--o{ ADMISSION : enregistre
+SERVICE_HOSPITALIER ||--o{ ADMISSION : oriente
+ADMISSION ||--o{ CONSULTATION : comporte
+MEDECIN ||--o{ CONSULTATION : realise
+ADMISSION ||--o{ SEJOUR_HOSPITALISATION : hospitalise
+PATIENT ||--o{ TRANSFERT_INTER_ETABL : concerne
+ETABLISSEMENT ||--o{ TRANSFERT_INTER_ETABL : origine
+ETABLISSEMENT ||--o{ TRANSFERT_INTER_ETABL : destination
+
+ADMISSION ||--o{ FACTURE : produit
+FACTURE ||--o{ ENCAISSEMENT : regle
+ETABLISSEMENT ||--o{ CATALOGUE_PRESTATION : tarifie
+ADMISSION ||--o{ CATALOGUE_PRESTATION : compose
+
+ETABLISSEMENT ||--o{ VEHICULE : equipe
+VEHICULE ||--o{ MISSION_VEHICULE : effectue
+TRANSFERT_INTER_ETABL ||--o| MISSION_VEHICULE : assigne
+MISSION_VEHICULE ||--o{ NOTIFICATION_ETABLISSEMENT : notifie
+
+@enduml

@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SIH_ENOVA_PFE.Data;
 using SIH_ENOVA_PFE.Models;
+using SIH_ENOVA_PFE.Security;
 using SIH_ENOVA_PFE.Services.Admissions;
 using SIH_ENOVA_PFE.Services.Billing;
 using SIH_ENOVA_PFE.Services.Consultations;
@@ -66,7 +67,7 @@ public static class MoroccanHospitalWorkflowSimulation
             return await WriteReportAsync(report, logger, ct);
         }
 
-        var agentTetClaims = WorkflowSimulationClaims.ForUser(agentTet, "Administratif");
+        var agentTetClaims = WorkflowSimulationClaims.ForUser(agentTet, agentTet.Role?.Name ?? "AgentDeSaisie");
         var medTetClaims = WorkflowSimulationClaims.ForUser(medTet, "Medecin");
         var medCardioClaims = medCardio is not null
             ? WorkflowSimulationClaims.ForUser(medCardio, "Medecin")
@@ -76,9 +77,9 @@ public static class MoroccanHospitalWorkflowSimulation
             : WorkflowSimulationClaims.ForUser(adminTet, "AdminLocal");
         var factClaims = WorkflowSimulationClaims.ForUser(pharmaTet, pharmaTet.Role?.Name ?? "Pharmacien");
         var adminClaims = WorkflowSimulationClaims.ForUser(adminTet, adminTet.Role?.Name ?? "AdminLocal");
-        var regieClaims = WorkflowSimulationClaims.ForUser(regieTet, "Administratif");
-        var chauffClaims = WorkflowSimulationClaims.ForUser(chauffTet, "Administratif");
-        var agentFesClaims = WorkflowSimulationClaims.ForUser(agentFes, "Administratif");
+        var regieClaims = WorkflowSimulationClaims.ForUser(regieTet, regieTet.Role?.Name ?? "Regisseur");
+        var chauffClaims = WorkflowSimulationClaims.ForUser(chauffTet, chauffTet.Role?.Name ?? "AgentDeSaisie");
+        var agentFesClaims = WorkflowSimulationClaims.ForUser(agentFes, agentFes.Role?.Name ?? "AgentDeSaisie");
         var medFesClaims = medFes is not null
             ? WorkflowSimulationClaims.ForUser(medFes, "Medecin")
             : agentFesClaims;
@@ -158,7 +159,7 @@ public static class MoroccanHospitalWorkflowSimulation
             .FirstOrDefaultAsync(ct);
         if (treatingDoctorId is null)
         {
-            var doctors = await admissions.GetDoctorsForServiceAsync(medService.Id, ct);
+            var doctors = await admissions.GetDoctorsForServiceAsync(medService.Id, originEtab.Id, ct);
             treatingDoctorId = doctors.FirstOrDefault()?.Id;
         }
 
@@ -301,7 +302,7 @@ public static class MoroccanHospitalWorkflowSimulation
             .OrderBy(u => u.Id)
             .FirstAsync(ct);
 
-        var cardioDoctors = await admissions.GetDoctorsForServiceAsync(cardioService.Id, ct);
+        var cardioDoctors = await admissions.GetDoctorsForServiceAsync(cardioService.Id, originEtab.Id, ct);
         var cardioDoctorId = cardioDoctors.FirstOrDefault()?.Id ?? treatingDoctorId;
 
         var stayId = await db.HospitalStays.AsNoTracking()
@@ -368,7 +369,7 @@ public static class MoroccanHospitalWorkflowSimulation
                 SimulationMarker = WorkflowSimulationConstants.Marker,
             };
 
-            var (tOk, tErr, tRes) = await transfers.InitiateUrgentTransferAsync(transferCmd, infchefClaims, ct);
+            var (tOk, tErr, tRes) = await transfers.InitiateUrgentTransferAsync(transferCmd, adminClaims, ct);
             report.Add("Étape 6–7 — Transfert + ambulance", tOk ? "✅ Working" : "❌ Broken",
                 tOk
                     ? $"Transfert #{tRes!.TransferId}, mission #{tRes.VehicleMissionId} → {destEtab.Name}."
@@ -378,48 +379,33 @@ public static class MoroccanHospitalWorkflowSimulation
             {
                 report.Metrics["TransferId"] = tRes.TransferId;
 
-                // —— Étape 8 : Réception Fès ——
-                var fesMedService = await db.ServiceHospitals.AsNoTracking()
-                        .FirstOrDefaultAsync(s => s.Name == "Cardiologie", ct)
-                    ?? await db.ServiceHospitals.AsNoTracking()
-                        .FirstAsync(s => s.Name == "Médecine", ct);
+                // —— Étape 8 : Clôture logistique Parc Auto Fès (alerte service, sans admission) ——
+                var consultationTransfers = sp.GetRequiredService<ConsultationInterEtabTransferService>();
 
-                var fesUnit = await db.HospitalUnits.AsNoTracking()
-                    .Where(u => u.ServiceHospitalId == fesMedService.Id)
+                var parkAutoFes = await db.Users.AsNoTracking()
+                    .Include(u => u.Role)
+                    .Where(u => u.IsActive && u.EtablissementId == destEtab.Id && u.Role != null
+                                && Rbac.CanManageParkAuto(u.Role.Name))
                     .OrderBy(u => u.Id)
-                    .FirstAsync(ct);
-                var fesDocs = await admissions.GetDoctorsForServiceAsync(fesMedService.Id, ct);
+                    .FirstOrDefaultAsync(ct);
+                var handoffClaims = parkAutoFes is not null
+                    ? WorkflowSimulationClaims.ForUser(parkAutoFes, parkAutoFes.Role!.Name)
+                    : adminClaims;
 
-                var recvCmd = new ReceiveInterEtabTransferCommand
+                var (hOk, hErr) = await consultationTransfers.ConfirmLogisticHandoffAsync(
+                    new ConfirmLogisticHandoffCommand { TransferId = tRes.TransferId },
+                    handoffClaims,
+                    ct);
+                report.Add("Étape 8 — Clôture logistique CHU Fès (Parc Auto → alerte service)",
+                    hOk ? "✅ Working" : "❌ Broken",
+                    hOk
+                        ? "Circuit logistique clos ; réception clinique hors système."
+                        : hErr ?? "échec");
+
+                if (hOk)
                 {
-                    TransferId = tRes.TransferId,
-                    ServiceHospitalId = fesMedService.Id,
-                    HospitalUnitId = fesUnit.Id,
-                    TreatingDoctorId = fesDocs.FirstOrDefault()?.Id,
-                    MotifReception = "Réception transfert urgent — coroscanner / UIC CHU Fès",
-                };
-
-                var (rOk, rErr, rRes) = await transfers.ReceiveAtDestinationAsync(recvCmd, agentFesClaims, ct);
-                report.Add("Étape 8 — Réception CHU Fès", rOk ? "✅ Working" : "❌ Broken",
-                    rOk
-                        ? $"Admission réception #{rRes!.DestinationAdmissionId} ; partage dossier national."
-                        : rErr ?? "échec");
-
-                if (rOk && rRes?.DestinationAdmissionId is int destAdmId)
-                {
-                    report.Metrics["DestinationAdmissionId"] = destAdmId;
-
-                    var fesConsult = new ConsultationSaveRequest
-                    {
-                        AdmissionId = destAdmId,
-                        Motif = "Bilan post-transfert SCA",
-                        Diagnostic = "Confirmation lésion coronaire — indication coronarographie",
-                        DecisionCode = "Suivi",
-                        Observation = "Dossier Tétouan consulté — continuité assurée via partage national.",
-                    };
-                    var (fcOk, fcErr) = await consultations.SaveConsultationAsync(fesConsult, medFesClaims, ct);
-                    report.Add("Étape 8b — Consultation réception", fcOk ? "✅ Working" : "⚠ Needs improvement",
-                        fcOk ? "Consultation CHU Fès enregistrée." : fcErr ?? "médecin non assigné");
+                    report.Add("Étape 8b — Consultation réception", "⚠ Needs improvement",
+                        "Réception clinique manuelle par le service — admission/consultation non simulées dans le SIH.");
                 }
             }
         }
@@ -444,10 +430,10 @@ public static class MoroccanHospitalWorkflowSimulation
         report.Add("QA — Unicité patient", cinCount <= 1 ? "✅ Working" : "❌ Broken",
             $"CIN {WorkflowSimulationConstants.PatientCin} : {cinCount} occurrence(s).");
 
-        var share = await db.PatientEstablishmentShares.AnyAsync(
-            s => s.PatientId == patientId && s.EtablissementId == destEtabId, ct);
-        report.Add("QA — Partage inter-étab", share ? "✅ Working" : "❌ Broken",
-            share ? "Dossier visible au CHU Fès sans duplication." : "Partage manquant.");
+        var ownerAtDest = await db.Patients.AnyAsync(
+            p => p.Id == patientId && p.EtablissementId == destEtabId, ct);
+        report.Add("QA — Propriété inter-étab", ownerAtDest ? "✅ Working" : "❌ Broken",
+            ownerAtDest ? "Dossier propriétaire au CHU Fès sans duplication." : "Propriétaire non transféré.");
 
         var transfer = await db.PatientInterEtabTransfers.AsNoTracking()
             .FirstOrDefaultAsync(t => t.SimulationMarker == WorkflowSimulationConstants.Marker, ct);
@@ -474,7 +460,7 @@ public static class MoroccanHospitalWorkflowSimulation
             $"{consultCount} consultation(s) liée(s) au patient.");
 
         report.Metrics["ConsultationCount"] = consultCount;
-        report.Metrics["ShareAtDestination"] = share;
+        report.Metrics["OwnerAtDestination"] = ownerAtDest;
 
         report.Add("Interopérabilité nationale", "⚠ Needs improvement",
             "Recherche inter-étab opérationnelle ; workflow réception automatisé partiel (import + admission).");

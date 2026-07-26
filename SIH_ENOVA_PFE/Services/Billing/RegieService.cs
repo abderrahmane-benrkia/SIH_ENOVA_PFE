@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using SIH_ENOVA_PFE.Data;
 using SIH_ENOVA_PFE.Models;
 using SIH_ENOVA_PFE.Security;
+using SIH_ENOVA_PFE.Services.Admissions;
 using SIH_ENOVA_PFE.Services.Patients;
 
 namespace SIH_ENOVA_PFE.Services.Billing;
@@ -23,15 +24,18 @@ public sealed class RegieService
         _facturation = facturation;
     }
 
-    private static bool CanRegie(ClaimsPrincipal user) =>
-        Rbac.IsIn(user.FindFirstValue(ClaimTypes.Role), Rbac.RegieModule);
+    private static bool CanAccessRegieModule(ClaimsPrincipal user) =>
+        ModuleAccessAuthorization.CanAccessRegieModule(user);
+
+    private static bool CanEncaisser(ClaimsPrincipal user) =>
+        Rbac.CanPerformRegieEncaissement(user.FindFirstValue(ClaimTypes.Role));
 
     public async Task<IReadOnlyList<RegieFactureRowDto>> ListEncaissementsCandidatesAsync(
         ClaimsPrincipal user,
         bool onlyAwaitingPayment,
         CancellationToken ct = default)
     {
-        if (!CanRegie(user))
+        if (!CanAccessRegieModule(user))
         {
             return Array.Empty<RegieFactureRowDto>();
         }
@@ -127,7 +131,7 @@ public sealed class RegieService
         int take = 200,
         CancellationToken ct = default)
     {
-        if (!CanRegie(user))
+        if (!CanAccessRegieModule(user))
         {
             return Array.Empty<EncaissementListItemDto>();
         }
@@ -167,9 +171,9 @@ public sealed class RegieService
         ClaimsPrincipal user,
         CancellationToken ct = default)
     {
-        if (!CanRegie(user))
+        if (!CanEncaisser(user))
         {
-            return (false, "Accès régie refusé.", null);
+            return (false, "Encaissement réservé au régisseur.", null);
         }
 
         var uid = PatientService.GetUserId(user);
@@ -286,7 +290,7 @@ public sealed class RegieService
 
     public async Task<FactureDetailDto?> GetFactureForRegieAsync(int factureId, ClaimsPrincipal user, CancellationToken ct = default)
     {
-        if (!CanRegie(user))
+        if (!CanEncaisser(user))
         {
             return null;
         }
@@ -300,12 +304,137 @@ public sealed class RegieService
         return detail;
     }
 
+    public async Task<RegieFactureConsultationDto?> GetFactureConsultationAsync(
+        int factureId,
+        int? encaissementId,
+        ClaimsPrincipal user,
+        CancellationToken ct = default)
+    {
+        if (!CanAccessRegieModule(user))
+        {
+            return null;
+        }
+
+        var facture = await _facturation.GetFactureDetailForRegieConsultationAsync(factureId, user, ct);
+        if (facture is null)
+        {
+            return null;
+        }
+
+        var etabId = await _patientService.ResolveEffectiveEstablishmentIdAsync(user, ct);
+        if (etabId is null)
+        {
+            return null;
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var encQ = db.Encaissements.AsNoTracking()
+            .Where(e =>
+                e.FactureId == factureId
+                && !e.IsDeleted
+                && e.Patient!.EtablissementId == etabId.Value);
+
+        if (encaissementId is int eid)
+        {
+            encQ = encQ.Where(e => e.Id == eid);
+        }
+
+        var enc = await encQ
+            .OrderByDescending(e => e.Date)
+            .ThenByDescending(e => e.Id)
+            .Select(e => new RegieEncaissementSummaryDto
+            {
+                Id = e.Id,
+                ReceiptNumber = e.ReceiptNumber,
+                DateUtc = e.Date,
+                PaymentMethod = e.PaymentMethod,
+                Amount = e.Amount,
+                Status = e.Status,
+                OperatorName = (e.CreatedByUser!.FirstName + " " + e.CreatedByUser.LastName).Trim(),
+            })
+            .FirstOrDefaultAsync(ct);
+
+        return new RegieFactureConsultationDto
+        {
+            Facture = facture,
+            Encaissement = enc,
+        };
+    }
+
+    public async Task<(bool Ok, byte[]? Pdf, string? FileName, string? Error)> TryGetQuittancePdfAsync(
+        int encaissementId,
+        ClaimsPrincipal user,
+        CancellationToken ct = default)
+    {
+        if (!CanAccessRegieModule(user))
+        {
+            return (false, null, null, "Accès refusé.");
+        }
+
+        var etabId = await _patientService.ResolveEffectiveEstablishmentIdAsync(user, ct);
+        if (etabId is null)
+        {
+            return (false, null, null, "Établissement non défini.");
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var enc = await db.Encaissements.AsNoTracking()
+            .Where(e => e.Id == encaissementId && !e.IsDeleted)
+            .Select(e => new
+            {
+                e.Id,
+                e.ReceiptNumber,
+                e.Date,
+                e.Amount,
+                e.PaymentMethod,
+                e.Status,
+                e.FactureId,
+                FactureNumber = e.Facture!.FactureNumber,
+                PatientName = (e.Patient!.FirstName + " " + e.Patient.LastName).Trim(),
+                AdmissionNumber = e.PatientAdmission!.AdmissionNumber,
+                EtabName = e.Patient.Etablissement!.Name,
+                EtabCity = e.Patient.Etablissement.City,
+                EtabPhone = e.Patient.Etablissement.Phone,
+                EtabAddress = e.Patient.Etablissement.Address,
+                OperatorName = (e.CreatedByUser!.FirstName + " " + e.CreatedByUser.LastName).Trim(),
+            })
+            .FirstOrDefaultAsync(ct);
+
+        if (enc is null)
+        {
+            return (false, null, null, "Encaissement introuvable.");
+        }
+
+        if (string.IsNullOrWhiteSpace(enc.ReceiptNumber))
+        {
+            return (false, null, null, "Aucune quittance disponible.");
+        }
+
+        var vm = new QuittancePrintVm(
+            enc.ReceiptNumber!,
+            enc.Date,
+            enc.PatientName,
+            enc.FactureNumber,
+            enc.AdmissionNumber,
+            enc.Amount,
+            enc.PaymentMethod,
+            enc.OperatorName,
+            enc.EtabName,
+            enc.EtabCity ?? string.Empty,
+            enc.EtabPhone,
+            enc.EtabAddress);
+
+        var bytes = QuittancePdfRenderer.Render(vm);
+        var fileName = $"Quittance_{enc.ReceiptNumber!.Replace(' ', '_')}.pdf";
+        return (true, bytes, fileName, null);
+    }
+
     public async Task<IReadOnlyList<RegieEncaissementRowDto>> SearchEncaissementsAsync(
         RegieEncaissementSearchFilter filter,
         ClaimsPrincipal user,
         CancellationToken ct = default)
     {
-        if (!CanRegie(user))
+        if (!CanAccessRegieModule(user))
         {
             return Array.Empty<RegieEncaissementRowDto>();
         }
@@ -433,6 +562,8 @@ public sealed class RegieService
             {
                 EncaissementId = e.Id,
                 FactureId = e.FactureId ?? 0,
+                AdmissionId = e.PatientAdmissionId,
+                PatientId = e.PatientId,
                 EncaissementDateUtc = e.Date,
                 AdmissionDateUtc = e.PatientAdmission!.RealAdmissionDate.ToDateTime(TimeOnly.MinValue),
                 OperatorName = (e.CreatedByUser!.FirstName + " " + e.CreatedByUser.LastName).Trim(),
@@ -504,10 +635,12 @@ public sealed class RegieService
             {
                 EncaissementId = null,
                 FactureId = c.FactureId,
+                AdmissionId = c.AdmissionId,
+                PatientId = c.PatientId,
                 EncaissementDateUtc = null,
                 AdmissionDateUtc = c.DateCreation,
                 OperatorName = "—",
-                Organisme = null,
+                Organisme = "PAYANT",
                 AdmissionNumber = c.AdmissionNumber,
                 AdmissionType = "—",
                 FactureNumber = c.FactureNumber,
@@ -521,9 +654,155 @@ public sealed class RegieService
             });
         }
 
+        var awaitingFacture = await ListPayantDirectAwaitingFactureAsync(filter, user, ct);
+        var existingAdmissionIds = encRows.Select(r => r.AdmissionId).Where(id => id > 0).ToHashSet();
+        foreach (var row in awaitingFacture)
+        {
+            if (row.AdmissionId > 0 && existingAdmissionIds.Contains(row.AdmissionId))
+            {
+                continue;
+            }
+
+            encRows.Add(row);
+        }
+
         return encRows
             .OrderByDescending(r => r.EncaissementDateUtc ?? r.AdmissionDateUtc)
             .ToList();
+    }
+
+    public async Task<(bool Ok, string? Error, int? FactureId)> EnsureFactureForRowAsync(
+        RegieEncaissementRowDto row,
+        ClaimsPrincipal user,
+        CancellationToken ct = default)
+    {
+        if (row.FactureId > 0)
+        {
+            return (true, null, row.FactureId);
+        }
+
+        if (!row.AwaitingFacture || row.AdmissionId <= 0 || row.PatientId <= 0)
+        {
+            return (false, "Facture introuvable pour cet encaissement.", null);
+        }
+
+        var (prepOk, prepErr) = await _facturation.PreparePayantDirectAdmissionForRegieAsync(
+            row.AdmissionId,
+            row.PatientId,
+            user,
+            ct);
+        if (!prepOk)
+        {
+            return (false, prepErr ?? "Impossible de préparer la facture.", null);
+        }
+
+        var factureId = await _facturation.GetActiveFactureIdForAdmissionAsync(row.AdmissionId, user, ct);
+        if (factureId is null or <= 0)
+        {
+            return (false, "Facture non générée après préparation.", null);
+        }
+
+        return (true, null, factureId);
+    }
+
+    private async Task<IReadOnlyList<RegieEncaissementRowDto>> ListPayantDirectAwaitingFactureAsync(
+        RegieEncaissementSearchFilter filter,
+        ClaimsPrincipal user,
+        CancellationToken ct)
+    {
+        if (!CanAccessRegieModule(user))
+        {
+            return Array.Empty<RegieEncaissementRowDto>();
+        }
+
+        var etabId = await _patientService.ResolveEffectiveEstablishmentIdAsync(user, ct);
+        if (etabId is null)
+        {
+            return Array.Empty<RegieEncaissementRowDto>();
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var activeFactureAdmissionIds = await db.Factures.AsNoTracking()
+            .Where(f =>
+                f.EtablissementId == etabId.Value
+                && (f.Status == FactureStatuses.Generee
+                    || f.Status == FactureStatuses.PayeePartiellement
+                    || f.Status == FactureStatuses.Payee))
+            .Select(f => f.PatientAdmissionId)
+            .Distinct()
+            .ToListAsync(ct);
+        var activeSet = activeFactureAdmissionIds.ToHashSet();
+
+        var q = db.PatientAdmissions.AsNoTracking()
+            .Where(a =>
+                a.EtablissementId == etabId.Value
+                && a.DebtorType == AdmissionDebtorCategories.PayantDirect
+                && a.AdmissionStatus != AdmissionWorkflowStatuses.Annulee
+                && !activeSet.Contains(a.Id));
+
+        if (!string.IsNullOrWhiteSpace(filter.AdmissionNumber))
+        {
+            var t = filter.AdmissionNumber.Trim();
+            q = q.Where(a => a.AdmissionNumber.Contains(t));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.PatientIpp))
+        {
+            var t = filter.PatientIpp.Trim();
+            q = q.Where(a => a.Patient!.Ipp != null && a.Patient.Ipp.Contains(t));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.PatientLastName))
+        {
+            var t = filter.PatientLastName.Trim();
+            q = q.Where(a => a.Patient!.LastName.Contains(t));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.PatientFirstName))
+        {
+            var t = filter.PatientFirstName.Trim();
+            q = q.Where(a => a.Patient!.FirstName.Contains(t));
+        }
+
+        if (filter.AdmissionFromUtc is not null)
+        {
+            var d = DateOnly.FromDateTime(filter.AdmissionFromUtc.Value);
+            q = q.Where(a => a.RealAdmissionDate >= d);
+        }
+
+        if (filter.AdmissionToUtc is not null)
+        {
+            var d = DateOnly.FromDateTime(filter.AdmissionToUtc.Value);
+            q = q.Where(a => a.RealAdmissionDate <= d);
+        }
+
+        return await q
+            .OrderByDescending(a => a.RealAdmissionDate)
+            .ThenByDescending(a => a.Id)
+            .Select(a => new RegieEncaissementRowDto
+            {
+                EncaissementId = null,
+                FactureId = 0,
+                AdmissionId = a.Id,
+                PatientId = a.PatientId,
+                AwaitingFacture = true,
+                EncaissementDateUtc = null,
+                AdmissionDateUtc = a.RealAdmissionDate.ToDateTime(TimeOnly.MinValue),
+                OperatorName = "—",
+                Organisme = "PAYANT",
+                AdmissionNumber = a.AdmissionNumber,
+                AdmissionType = a.TypeAdmission,
+                FactureNumber = "—",
+                PatientLastName = a.Patient!.LastName,
+                PatientFirstName = a.Patient.FirstName,
+                PaymentMethod = PaymentMethods.Especes,
+                CollectionType = EncaissementCollectionTypes.Reglement,
+                Amount = a.TotalPatient > 0 ? a.TotalPatient : 0m,
+                Status = EncaissementStatuses.EnAttente,
+                IsPendingCreation = true,
+            })
+            .Take(200)
+            .ToListAsync(ct);
     }
 
     public async Task<(bool Ok, string? Error, int? EncaissementId)> CreatePendingEncaissementAsync(
@@ -553,9 +832,9 @@ public sealed class RegieService
         ClaimsPrincipal user,
         CancellationToken ct = default)
     {
-        if (!CanRegie(user))
+        if (!CanEncaisser(user))
         {
-            return (false, "Accès régie refusé.", null);
+            return (false, "Encaissement réservé au régisseur.", null);
         }
 
         var uid = PatientService.GetUserId(user);
@@ -661,9 +940,9 @@ public sealed class RegieService
         ClaimsPrincipal user,
         CancellationToken ct = default)
     {
-        if (!CanRegie(user))
+        if (!CanEncaisser(user))
         {
-            return (false, "Accès refusé.");
+            return (false, "Annulation réservée au régisseur.");
         }
 
         var etabId = await _patientService.ResolveEffectiveEstablishmentIdAsync(user, ct);
@@ -682,15 +961,34 @@ public sealed class RegieService
             return (false, "Encaissement introuvable.");
         }
 
-        if (enc.Status != EncaissementStatuses.EnAttente)
+        if (enc.Status is not (EncaissementStatuses.EnAttente or EncaissementStatuses.Valide))
         {
-            return (false, "Seuls les encaissements en attente peuvent être annulés.");
+            return (false, "Cet encaissement ne peut pas être annulé.");
         }
+
+        if (enc.TransferId is not null)
+        {
+            return (false, "Encaissement déjà transféré — annulation impossible.");
+        }
+
+        if (enc.VersementId is not null)
+        {
+            return (false, "Encaissement déjà versé — annulation impossible.");
+        }
+
+        var factureId = enc.FactureId;
+        var wasValidated = enc.Status == EncaissementStatuses.Valide;
 
         enc.Status = EncaissementStatuses.Annule;
         enc.IsDeleted = true;
         enc.DeletedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
+
+        if (wasValidated && factureId is > 0)
+        {
+            await FacturePaymentSync.SyncFactureAndAdmissionAsync(db, factureId.Value, ct);
+        }
+
         return (true, null);
     }
 
@@ -733,7 +1031,7 @@ public sealed class RegieService
         ClaimsPrincipal user,
         CancellationToken ct = default)
     {
-        if (!CanRegie(user) || encaissementIds.Count == 0)
+        if (!CanEncaisser(user) || encaissementIds.Count == 0)
         {
             return (false, "Sélection vide.", null);
         }
@@ -798,7 +1096,7 @@ public sealed class RegieService
         ClaimsPrincipal user,
         CancellationToken ct = default)
     {
-        if (!CanRegie(user))
+        if (!CanAccessRegieModule(user))
         {
             return Array.Empty<RegieTransferRowDto>();
         }
@@ -866,7 +1164,7 @@ public sealed class RegieService
         ClaimsPrincipal user,
         CancellationToken ct = default)
     {
-        if (!CanRegie(user))
+        if (!CanAccessRegieModule(user))
         {
             return (false, "Accès refusé.");
         }
@@ -911,7 +1209,7 @@ public sealed class RegieService
         ClaimsPrincipal user,
         CancellationToken ct = default)
     {
-        if (!CanRegie(user))
+        if (!CanAccessRegieModule(user))
         {
             return null;
         }
@@ -947,7 +1245,7 @@ public sealed class RegieService
         ClaimsPrincipal user,
         CancellationToken ct = default)
     {
-        if (!CanRegie(user))
+        if (!CanAccessRegieModule(user))
         {
             return Array.Empty<RegieRefundRowDto>();
         }
@@ -1043,7 +1341,7 @@ public sealed class RegieService
         ClaimsPrincipal user,
         CancellationToken ct = default)
     {
-        if (!CanRegie(user))
+        if (!CanAccessRegieModule(user))
         {
             return (false, "Accès refusé.");
         }
@@ -1142,7 +1440,7 @@ public sealed class RegieService
         ClaimsPrincipal user,
         CancellationToken ct = default)
     {
-        if (!CanRegie(user))
+        if (!CanAccessRegieModule(user))
         {
             return Array.Empty<RegieVersementRowDto>();
         }
@@ -1195,7 +1493,7 @@ public sealed class RegieService
         ClaimsPrincipal user,
         CancellationToken ct = default)
     {
-        if (!CanRegie(user) || cmd.EncaissementIds.Count == 0)
+        if (!CanEncaisser(user) || cmd.EncaissementIds.Count == 0)
         {
             return (false, "Sélectionnez au moins un encaissement.", null);
         }

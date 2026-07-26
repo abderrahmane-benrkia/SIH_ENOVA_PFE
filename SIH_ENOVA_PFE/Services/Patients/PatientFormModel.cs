@@ -1,9 +1,10 @@
 using System.ComponentModel.DataAnnotations;
+using SIH_ENOVA_PFE.Models;
 using SIH_ENOVA_PFE.Services.Admissions;
 
 namespace SIH_ENOVA_PFE.Services.Patients;
 
-public sealed class PatientFormModel
+public sealed class PatientFormModel : IValidatableObject
 {
     public int? Id { get; set; }
 
@@ -15,9 +16,14 @@ public sealed class PatientFormModel
     [MaxLength(80)]
     public string FirstName { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "La CIN est obligatoire.")]
+    [MaxLength(30)]
+    public string IdentityType { get; set; } = PatientIdentityTypes.CinMarocaine;
+
     [MaxLength(20)]
-    public string Cin { get; set; } = string.Empty;
+    public string? Cin { get; set; }
+
+    [MaxLength(40)]
+    public string? IdentityReference { get; set; }
 
     [Required(ErrorMessage = "Le sexe est obligatoire.")]
     [MaxLength(20)]
@@ -87,7 +93,9 @@ public sealed class PatientFormModel
             Id = p.Id,
             LastName = p.LastName,
             FirstName = p.FirstName,
+            IdentityType = p.IdentityType,
             Cin = p.Cin,
+            IdentityReference = p.IdentityReference,
             Gender = p.Gender,
             BirthDate = p.BirthDate,
             Nationality = p.Nationality,
@@ -135,5 +143,20 @@ public sealed class PatientFormModel
         }
 
         return m;
+    }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        var err = PatientIdentityRules.ValidateForm(this);
+        if (err is not null)
+        {
+            var member = PatientIdentityTypes.Normalize(IdentityType) switch
+            {
+                PatientIdentityTypes.CinMarocaine => nameof(Cin),
+                PatientIdentityTypes.Passport or PatientIdentityTypes.TutorCin => nameof(IdentityReference),
+                _ => nameof(IdentityType),
+            };
+            yield return new ValidationResult(err, [member]);
+        }
     }
 }

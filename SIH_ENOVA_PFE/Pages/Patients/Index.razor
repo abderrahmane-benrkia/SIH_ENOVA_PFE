@@ -6,9 +6,13 @@
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Forms
+@using SIH_ENOVA_PFE.Services.Admin
 @using SIH_ENOVA_PFE.Services.Patients
 
+@implements IDisposable
+
 @inject PatientService PatientService
+@inject CurrentEstablishmentService CurrentEtab
 @inject AuthenticationStateProvider AuthState
 
 <PageTitle>Patients — Esanté Maroc</PageTitle>
@@ -142,6 +146,10 @@
                                     {
                                         <span class="pat-badge-foreign d-block" title="Dossier principal">Existe dans @row.ForeignEtablissementName</span>
                                     }
+                                    else if (row.ShowImportedBadge && !string.IsNullOrEmpty(row.ForeignEtablissementName))
+                                    {
+                                        <span class="pat-badge-imported d-block" title="Dossier importé">Importé — propriétaire @row.ForeignEtablissementName</span>
+                                    }
                                 </td>
                                 <td>@row.FullName</td>
                                 <td>@row.Gender</td>
@@ -203,33 +211,82 @@
     {
         var state = await AuthState.GetAuthenticationStateAsync();
         _user = state.User;
-        _canImport = await PatientService.ResolveEffectiveEstablishmentIdAsync(_user) is not null;
+        CurrentEtab.SelectionChanged += OnEtabSelectionChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await CurrentEtab.HydrateAsync();
+        await CurrentEtab.ValidateOrClearAsync();
+        _canImport = await PatientService.ResolveEffectiveEstablishmentIdAsync(_user!) is not null;
+        await SearchAsync();
+        StateHasChanged();
+    }
+
+    private void OnEtabSelectionChanged()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            _page = 1;
+            _intraOnly = true;
+            _interNetwork = false;
+            _canImport = await PatientService.ResolveEffectiveEstablishmentIdAsync(_user!) is not null;
+            await SearchAsync();
+            StateHasChanged();
+        });
+    }
+
+    private async Task IntraChanged(ChangeEventArgs e)
+    {
+        var on = e.Value is bool b && b;
+        if (on)
+        {
+            _intraOnly = true;
+            _interNetwork = false;
+        }
+        else
+        {
+            _intraOnly = false;
+            _interNetwork = true;
+        }
+
+        _page = 1;
         await SearchAsync();
     }
 
-    private void IntraChanged(ChangeEventArgs e)
+    private async Task InterChanged(ChangeEventArgs e)
     {
-        _intraOnly = e.Value is bool b && b;
-        if (_intraOnly)
+        var on = e.Value is bool b && b;
+        if (on)
         {
-            _interNetwork = false;
-        }
-    }
-
-    private void InterChanged(ChangeEventArgs e)
-    {
-        _interNetwork = e.Value is bool b && b;
-        if (_interNetwork)
-        {
+            _interNetwork = true;
             _intraOnly = false;
         }
+        else
+        {
+            _interNetwork = false;
+            _intraOnly = true;
+        }
+
+        _page = 1;
+        await SearchAsync();
     }
 
     private void ApplyScopeToFilters()
     {
         _filters.InterEtablissement = _interNetwork;
-        _filters.IntraEtablissement = !_interNetwork;
+        _filters.IntraEtablissement = _intraOnly && !_interNetwork;
         _filters.DateNaissance = _birthDateFilter;
+    }
+
+    public void Dispose()
+    {
+        CurrentEtab.SelectionChanged -= OnEtabSelectionChanged;
     }
 
     private async Task SearchAsync()

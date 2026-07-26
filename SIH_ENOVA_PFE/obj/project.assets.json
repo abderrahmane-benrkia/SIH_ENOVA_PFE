@@ -4191,11 +4191,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Users\\hp\\Desktop\\SIH\\SIH_ENOVA_PFE\\SIH_ENOVA_PFE\\SIH_ENOVA_PFE.csproj",
+      "projectUniqueName": "c:\\Users\\hp\\Desktop\\SIH\\SIH_ENOVA_PFE\\SIH_ENOVA_PFE\\SIH_ENOVA_PFE.csproj",
       "projectName": "SIH_ENOVA_PFE",
-      "projectPath": "C:\\Users\\hp\\Desktop\\SIH\\SIH_ENOVA_PFE\\SIH_ENOVA_PFE\\SIH_ENOVA_PFE.csproj",
+      "projectPath": "c:\\Users\\hp\\Desktop\\SIH\\SIH_ENOVA_PFE\\SIH_ENOVA_PFE\\SIH_ENOVA_PFE.csproj",
       "packagesPath": "C:\\Users\\hp\\.nuget\\packages\\",
-      "outputPath": "C:\\Users\\hp\\Desktop\\SIH\\SIH_ENOVA_PFE\\SIH_ENOVA_PFE\\obj\\",
+      "outputPath": "c:\\Users\\hp\\Desktop\\SIH\\SIH_ENOVA_PFE\\SIH_ENOVA_PFE\\obj\\",
       "projectStyle": "PackageReference",
       "fallbackFolders": [
         "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
@@ -4224,7 +4224,7 @@
         ]
       },
       "restoreAuditProperties": {
-        "enableAudit": "true",
+        "enableAudit": "false",
         "auditLevel": "low",
         "auditMode": "direct"
       },

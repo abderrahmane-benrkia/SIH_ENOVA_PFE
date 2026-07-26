@@ -6,10 +6,13 @@
 @using SIH_ENOVA_PFE.Components.Admin
 @using SIH_ENOVA_PFE.Models
 @using SIH_ENOVA_PFE.Services.Admin
+@using SIH_ENOVA_PFE.Services.Ui
 
 @inject LocalAdminService LocalAdminService
 @inject EtablissementService EtabService
 @inject IJSRuntime Js
+@inject ModalDragInterop ModalPortal
+@implements IAsyncDisposable
 
 <PageTitle>Administrateurs locaux</PageTitle>
 
@@ -18,7 +21,7 @@
         <div class="la-hero__text">
             <p class="la-kicker">Super administration</p>
             <h1 class="la-title">Gestion des Administrateurs Locaux</h1>
-            <p class="la-sub">Pilotez les responsables informatiques des établissements de santé.</p>
+            <p class="la-sub">Gestion des administrateurs locaux des établissements de santé.</p>
         </div>
         <button type="button" class="btn la-btn-primary btn-lg" @onclick="OpenCreateAsync">
             <span class="me-1">+</span> Nouvel Administrateur
@@ -94,9 +97,9 @@
 
 @if (_detail is not null)
 {
-    <div class="app-modal-overlay" tabindex="-1" role="dialog" aria-modal="true">
+    <div @ref="_detailOverlayRef" class="app-modal-overlay admin-modal-scope" tabindex="-1" role="dialog" aria-modal="true">
         <button type="button" class="app-modal-backdrop la-backdrop" @onclick="() => _detail = null" aria-label="Fermer"></button>
-        <div class="app-modal-root la-modal" @onclick:stopPropagation="true">
+        <div @ref="_detailModalRootRef" class="app-modal-root admin-modal-content app-modal-root--admin-detail la-modal" @onclick:stopPropagation="true">
                 <header class="app-modal-header la-modal__head">
                     <div>
                         <h2 class="la-modal__title">@_detail.DisplayName</h2>
@@ -129,20 +132,20 @@
 
 @if (_showReset)
 {
-    <div class="app-modal-overlay la-reset-overlay" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="la-reset-title">
+    <div @ref="_resetOverlayRef" class="app-modal-overlay admin-modal-scope" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="la-reset-title">
         <button type="button" class="app-modal-backdrop la-backdrop" @onclick="CloseReset" aria-label="Fermer"></button>
-        <div class="app-modal-root app-modal-root--narrow la-modal la-modal--reset" @onclick:stopPropagation="true">
+        <div @ref="_resetModalRootRef" class="app-modal-root admin-modal-content app-modal-root--admin-detail la-modal la-modal--reset" @onclick:stopPropagation="true">
                 <header class="app-modal-header la-modal__head">
                     <h2 id="la-reset-title" class="la-modal__title">Réinitialiser le mot de passe</h2>
                     <button type="button" class="btn-close" @onclick="CloseReset" aria-label="Fermer"></button>
                 </header>
                 <div class="app-modal-body la-modal__body la-modal__body--reset">
                     <div class="la-reset-field">
-                        <label class="form-label" for="la-reset-pw">Nouveau mot de passe</label>
+                        <label class="form-label" for="la-reset-pw">Nouveau mot de passe <FormRequiredMark /></label>
                         <input id="la-reset-pw" type="password" class="form-control la-input" @bind="_resetPw" @bind:event="oninput" autocomplete="new-password" />
                     </div>
                     <div class="la-reset-field">
-                        <label class="form-label" for="la-reset-pw2">Confirmer</label>
+                        <label class="form-label" for="la-reset-pw2">Confirmer <FormRequiredMark /></label>
                         <input id="la-reset-pw2" type="password" class="form-control la-input" @bind="_resetPw2" @bind:event="oninput" autocomplete="new-password" />
                     </div>
                     <p class="form-text la-reset-hint">@PasswordRules.RequirementsHint</p>
@@ -177,11 +180,56 @@
     private string _resetPw = "";
     private string _resetPw2 = "";
     private bool _resetSaving;
+    private ElementReference _detailOverlayRef;
+    private ElementReference _detailModalRootRef;
+    private bool _detailPortaled;
+    private ElementReference _resetOverlayRef;
+    private ElementReference _resetModalRootRef;
+    private bool _resetPortaled;
 
     protected override async Task OnInitializedAsync()
     {
         await LoadEtabsAsync();
         await RefreshAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var detailOpen = _detail is not null;
+        if (detailOpen)
+        {
+            await ModalPortal.PrepareCenteredOpenAsync(_detailOverlayRef, _detailModalRootRef);
+            _detailPortaled = true;
+        }
+        else if (_detailPortaled)
+        {
+            await ModalPortal.TeardownAdminModalAsync(_detailOverlayRef, _detailModalRootRef);
+            _detailPortaled = false;
+        }
+
+        if (_showReset)
+        {
+            await ModalPortal.PrepareCenteredOpenAsync(_resetOverlayRef, _resetModalRootRef);
+            _resetPortaled = true;
+        }
+        else if (_resetPortaled)
+        {
+            await ModalPortal.TeardownAdminModalAsync(_resetOverlayRef, _resetModalRootRef);
+            _resetPortaled = false;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_detailPortaled)
+        {
+            await ModalPortal.TeardownAdminModalAsync(_detailOverlayRef, _detailModalRootRef);
+        }
+
+        if (_resetPortaled)
+        {
+            await ModalPortal.TeardownAdminModalAsync(_resetOverlayRef, _resetModalRootRef);
+        }
     }
 
     private async Task LoadEtabsAsync()

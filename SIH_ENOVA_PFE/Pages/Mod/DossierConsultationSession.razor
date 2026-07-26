@@ -10,7 +10,9 @@
 @using SIH_ENOVA_PFE.Services.Admissions
 @using SIH_ENOVA_PFE.Services.Consultations
 @using SIH_ENOVA_PFE.Services.Patients
+@using SIH_ENOVA_PFE.Components.Patients
 @using SIH_ENOVA_PFE.Services.Ui
+@using SIH_ENOVA_PFE.Components.Consultation
 
 @inject DoctorConsultationService ConsultationService
 @inject AdmissionService AdmissionService
@@ -19,7 +21,7 @@
 @inject AuthenticationStateProvider AuthState
 @inject ConsultationPrintInterop ConsultationPrint
 
-<PageTitle>Workspace consultation — Esanté Maroc</PageTitle>
+<PageTitle>Consultation patient — @AppBranding.AppName</PageTitle>
 
 @if (_loadError is not null)
 {
@@ -43,7 +45,7 @@ else
             </div>
             <dl class="patient-kv">
                 <div><dt>IPP</dt><dd>@Display(_session.Patient.Ipp)</dd></div>
-                <div><dt>CIN</dt><dd>@_session.Patient.Cin</dd></div>
+                <div><dt>Identité</dt><dd>@Display(_session.Patient.IdentityDisplay)</dd></div>
                 <div><dt>Admission</dt><dd>@_session.AdmissionNumber</dd></div>
                 <div><dt>Service</dt><dd>@Display(_session.ServiceName)</dd></div>
                 <div><dt>Unité</dt><dd>@Display(_session.UnitName)</dd></div>
@@ -55,10 +57,9 @@ else
             <header class="workspace-hero">
                 <div>
                     <p class="workspace-hero__kicker">Dossier de consultation</p>
-                    <h1>Workspace patient</h1>
-                    <p>Parcours, antécédents, diagnostic, bilans, ordonnance et avis spécialisés sur un seul écran clinique.</p>
+                    <h1>Consultation du patient</h1>
+                    <p>Parcours, antécédents, diagnostics, bilans, ordonnances et avis spécialisés.</p>
                 </div>
-                <div class="workspace-hero__badge">SQL Server connecté</div>
             </header>
 
             @if (!string.IsNullOrEmpty(_saveError))
@@ -97,7 +98,7 @@ else
                                         <div class="timeline-card">
                                             <div class="d-flex flex-wrap justify-content-between gap-2">
                                                 <strong>@item.Type — @item.Title</strong>
-                                                <span class="badge text-bg-light border">@item.Status</span>
+                                                <span class="badge text-bg-light border text-dark">@item.Status</span>
                                             </div>
                                             <p>@Display(item.Description)</p>
                                             <small>@item.EventDateUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</small>
@@ -110,16 +111,12 @@ else
 
                     case "antecedents":
                         <div class="section-head">
-                            <div><h2>Antécédents médicaux</h2><p>Les modifications sont sauvegardées sur le dossier patient SQL Server.</p></div>
-                            <button type="button" class="btn btn-primary" @onclick="SaveAntecedentsAsync" disabled="@_savingAntecedents">@(_savingAntecedents ? "Sauvegarde…" : "Sauvegarder")</button>
+                            <div><h2>Antécédents médicaux</h2><p>Historique permanent du patient — modifiable à chaque consultation.</p></div>
                         </div>
-                        <div class="row g-3">
-                            <div class="col-md-6"><label class="form-label">Allergies</label><InputTextArea class="form-control" rows="3" @bind-Value="_allergies" /></div>
-                            <div class="col-md-6"><label class="form-label">Maladies chroniques</label><InputTextArea class="form-control" rows="3" @bind-Value="_chronicDiseases" /></div>
-                            <div class="col-md-6"><label class="form-label">Chirurgies</label><InputTextArea class="form-control" rows="3" @bind-Value="_surgicalHistory" /></div>
-                            <div class="col-md-6"><label class="form-label">Traitements en cours</label><InputTextArea class="form-control" rows="3" @bind-Value="_currentTreatments" /></div>
-                            <div class="col-12"><label class="form-label">Observations médicales</label><InputTextArea class="form-control" rows="4" @bind-Value="_medicalObservations" /></div>
-                        </div>
+                        <PatientMedicalHistoryPanel PatientId="_session.Patient.Id"
+                                                  SourceAdmissionId="AdmissionId"
+                                                  Editable="true"
+                                                  ShowClinicalRecords="true" />
                         break;
 
                     case "diagnostics":
@@ -128,9 +125,9 @@ else
                             <button type="button" class="btn btn-primary" @onclick="SaveAsync" disabled="@_saving">@(_saving ? "Enregistrement…" : "Enregistrer la consultation")</button>
                         </div>
                         <div class="row g-3">
-                            <div class="col-md-6"><label class="form-label">Motif</label><InputTextArea class="form-control" rows="3" @bind-Value="_motif" /></div>
+                            <div class="col-md-6"><label class="form-label">Motif <FormRequiredMark /></label><InputTextArea class="form-control" rows="3" @bind-Value="_motif" /></div>
                             <div class="col-md-6"><label class="form-label">Symptômes</label><InputTextArea class="form-control" rows="3" @bind-Value="_symptoms" /></div>
-                            <div class="col-md-8"><label class="form-label">Diagnostic</label><InputTextArea class="form-control" rows="3" @bind-Value="_diagnostic" /></div>
+                            <div class="col-md-8"><label class="form-label">Diagnostic <FormRequiredMark /></label><InputTextArea class="form-control" rows="3" @bind-Value="_diagnostic" /></div>
                             <div class="col-md-4">
                                 <label class="form-label">Sévérité</label>
                                 <select class="form-select" @bind="_diagnosticSeverity">
@@ -143,7 +140,7 @@ else
                             </div>
                             <div class="col-12"><label class="form-label">Observations cliniques</label><InputTextArea class="form-control" rows="4" @bind-Value="_observation" /></div>
                             <div class="col-md-4">
-                                <label class="form-label">Décision</label>
+                                <label class="form-label">Décision <FormRequiredMark /></label>
                                 <select class="form-select" @bind="_decisionCode">
                                     <option>Domicile</option>
                                     <option>Suivi</option>
@@ -224,9 +221,9 @@ else
                             <article class="rx-sheet" aria-label="Ordonnance médicale">
                                 <header class="rx-sheet__header">
                                     <div class="rx-sheet__brand">
-                                        <div class="rx-sheet__logo" aria-hidden="true">VC</div>
+                                        <img class="rx-sheet__logo-img" src="@($"/{AppBranding.LogoMainSvg}")" alt="@AppBranding.AppName" />
                                         <div>
-                                            <h1 class="rx-sheet__clinic">@(_etablissement?.Name ?? "VitaCore")</h1>
+                                            <h1 class="rx-sheet__clinic">@(_etablissement?.Name ?? AppBranding.AppName)</h1>
                                             <p class="rx-sheet__clinic-meta">@EtablissementHeaderLine()</p>
                                         </div>
                                     </div>
@@ -260,8 +257,8 @@ else
                                             <dd>@Display(_session.Patient.Gender)</dd>
                                         </div>
                                         <div>
-                                            <dt>CIN</dt>
-                                            <dd>@Display(_session.Patient.Cin)</dd>
+                                            <dt>CIN / identité</dt>
+                                            <dd>@Display(_session.Patient.IdentityDisplay)</dd>
                                         </div>
                                         <div>
                                             <dt>IPP</dt>
@@ -370,6 +367,16 @@ else
                             <article class="result-card"><strong>@Display(a.RequestedServiceName) @Display(a.RequestedDoctorName)</strong><span class="badge text-bg-light border">@a.Status</span><p>@a.DecisionNotes</p><small>@Display(a.Response)</small></article>
                         }
                         break;
+
+                    case "transfert":
+                        <div class="section-head mb-3">
+                            <div>
+                                <h2>Transfert inter-établissement</h2>
+                                <p class="text-muted mb-0">Destination, motif et accompagnant clinique — le Parc Automobile gère véhicule et ambulancier.</p>
+                            </div>
+                        </div>
+                        <ConsultationInterEtabTransferPanel AdmissionId="AdmissionId" PatientId="_session.Patient.Id" />
+                        break;
                 }
             </section>
 
@@ -398,7 +405,6 @@ else
     .workspace-hero h1 { margin: 0; font-size: 1.7rem; font-weight: 850; color: #0f172a; }
     .workspace-hero p { margin: .25rem 0 0; color: #475569; }
     .workspace-hero__kicker { margin: 0; color: #0f766e; font-weight: 900; text-transform: uppercase; letter-spacing: .1em; font-size: .72rem; }
-    .workspace-hero__badge { align-self: start; border-radius: 999px; background: #ccfbf1; color: #115e59; padding: .45rem .75rem; font-weight: 800; font-size: .8rem; }
     .medical-tabs { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .85rem; }
     .medical-tab { border: 1px solid #dbeafe; background: #fff; color: #0f172a; border-radius: 999px; padding: .52rem .82rem; font-weight: 800; font-size: .86rem; }
     .medical-tab.is-active { background: #0f766e; border-color: #0f766e; color: #fff; }
@@ -410,59 +416,11 @@ else
     .timeline-item { position: relative; display: grid; grid-template-columns: 22px 1fr; gap: .75rem; }
     .timeline-dot { width: 14px; height: 14px; margin-top: .55rem; border: 3px solid #99f6e4; border-radius: 999px; background: #0f766e; }
     .timeline-card, .history-card, .result-card, .line-card { border: 1px solid #e2e8f0; border-radius: 16px; background: #f8fafc; padding: .9rem; }
+    .timeline-card .badge, .history-card .badge, .result-card .badge { color: #0f172a; font-weight: 700; }
     .timeline-card p, .history-card p, .result-card p { margin: .45rem 0; color: #334155; }
     .history-grid { display: grid; gap: .8rem; }
     .subsection-title { margin: 1.2rem 0 .6rem; color: #0f766e; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; font-size: .74rem; }
-    @@media print {
-        body.vc-print-rx #sih-ds-shell,
-        body.vc-print-rx #sih-ds-shell .ds-shell__main,
-        body.vc-print-rx #sih-ds-shell .ds-content,
-        body.vc-print-rx .medical-workspace,
-        body.vc-print-rx .medical-workspace__main {
-            min-height: 0 !important;
-            height: auto !important;
-        }
-        body.vc-print-rx .workspace-panel > *:not(.prescription-preview) {
-            display: none !important;
-        }
-        body.vc-print-rx #sih-ds-shell .ds-sidebar,
-        body.vc-print-rx #sih-ds-shell .ds-topbar,
-        body.vc-print-rx #sih-ds-shell .ds-breadcrumb-bar,
-        body.vc-print-rx #sih-ds-shell .ds-footer,
-        body.vc-print-rx .medical-workspace__rail,
-        body.vc-print-rx .workspace-hero,
-        body.vc-print-rx .medical-tabs,
-        body.vc-print-rx .line-card,
-        body.vc-print-rx .section-head,
-        body.vc-print-rx .subsection-title,
-        body.vc-print-rx .result-card,
-        body.vc-print-rx .workspace-actions,
-        body.vc-print-rx .no-print,
-        body.vc-print-rx .alert {
-            display: none !important;
-        }
-        body.vc-print-rx .medical-workspace {
-            display: block !important;
-        }
-        body.vc-print-rx .medical-workspace__main,
-        body.vc-print-rx .workspace-panel {
-            padding: 0 !important;
-            border: none !important;
-            box-shadow: none !important;
-            min-height: auto !important;
-            background: #fff !important;
-        }
-        body.vc-print-rx .prescription-preview.vc-print-area {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-            margin: 0;
-            padding: 1.25rem 1.5rem !important;
-            border: none !important;
-            box-shadow: none !important;
-        }
-    }
+    /* Impression ordonnance : voir consultation-rx-print.css (body.vc-print-rx) */
     .workspace-actions { position: sticky; bottom: .75rem; display: flex; justify-content: space-between; gap: .75rem; margin-top: 1rem; padding: .75rem; border-radius: 18px; background: rgba(255,255,255,.92); box-shadow: 0 16px 40px rgba(15,23,42,.12); backdrop-filter: blur(8px); }
     .status-pill { display: inline-flex; border-radius: 999px; padding: .36rem .72rem; font-size: .78rem; font-weight: 900; }
     .status-wait { background: #fef3c7; color: #92400e; }
@@ -485,7 +443,6 @@ else
     private string? _saveError;
     private string? _saveMessage;
     private bool _saving;
-    private bool _savingAntecedents;
     private string _tab = "parcours";
 
     private readonly (string Key, string Label)[] _tabs =
@@ -497,13 +454,8 @@ else
         ("bilans", "Bilans"),
         ("ordonnances", "Ordonnances"),
         ("avis", "Avis spécialisés"),
+        ("transfert", "Transfert inter-HP"),
     ];
-
-    private string? _allergies;
-    private string? _chronicDiseases;
-    private string? _surgicalHistory;
-    private string? _currentTreatments;
-    private string? _medicalObservations;
 
     private string _motif = string.Empty;
     private string? _symptoms;
@@ -561,57 +513,10 @@ else
             {
                 _etablissement = await EtablissementService.GetByIdAsync(etabId.Value);
             }
-
-            LoadAntecedents();
         }
         catch (Exception ex)
         {
             _loadError = ex.Message;
-        }
-    }
-
-    private void LoadAntecedents()
-    {
-        if (_session is null)
-        {
-            return;
-        }
-
-        _allergies = _session.Antecedents.Allergies;
-        _chronicDiseases = _session.Antecedents.ChronicDiseases;
-        _surgicalHistory = _session.Antecedents.SurgicalHistory;
-        _currentTreatments = _session.Antecedents.CurrentTreatments;
-        _medicalObservations = _session.Antecedents.MedicalObservations;
-    }
-
-    private async Task SaveAntecedentsAsync()
-    {
-        _saveError = null;
-        _saveMessage = null;
-        _savingAntecedents = true;
-        try
-        {
-            var state = await AuthState.GetAuthenticationStateAsync();
-            var (ok, err) = await ConsultationService.SaveAntecedentsAsync(new AntecedentsSaveRequest
-            {
-                AdmissionId = AdmissionId,
-                Allergies = _allergies,
-                ChronicDiseases = _chronicDiseases,
-                SurgicalHistory = _surgicalHistory,
-                CurrentTreatments = _currentTreatments,
-                MedicalObservations = _medicalObservations,
-            }, state.User);
-
-            _saveMessage = ok ? "Antécédents sauvegardés." : null;
-            _saveError = ok ? null : err;
-        }
-        catch (Exception ex)
-        {
-            _saveError = ex.Message;
-        }
-        finally
-        {
-            _savingAntecedents = false;
         }
     }
 
@@ -667,7 +572,6 @@ else
 
             _saveMessage = "Consultation enregistrée et patient marqué terminé.";
             _session = await ConsultationService.GetConsultationSessionAsync(AdmissionId, state.User);
-            LoadAntecedents();
         }
         catch (Exception ex)
         {
@@ -685,7 +589,17 @@ else
     private void RemoveExamLine(int idx) { if (_examLines.Count > 1) { _examLines.RemoveAt(idx); } }
     private void AddAvisLine() => _avisLines.Add(new AvisLine());
     private void RemoveAvisLine(int idx) { if (_avisLines.Count > 1) { _avisLines.RemoveAt(idx); } }
-    private async Task PrintAsync() => await ConsultationPrint.PrintPrescriptionAsync();
+    private async Task PrintAsync()
+    {
+        if (!FilledRxLines().Any())
+        {
+            _saveError = "Ajoutez au moins un médicament avant d'imprimer l'ordonnance.";
+            return;
+        }
+
+        _saveError = null;
+        await ConsultationPrint.PrintPrescriptionAsync();
+    }
 
     private async Task OnAvisServiceChanged(int idx, ChangeEventArgs e)
     {
@@ -696,7 +610,9 @@ else
 
         _avisLines[idx].RequestedServiceHospitalId = int.TryParse(e.Value?.ToString(), out var serviceId) ? serviceId : null;
         _avisLines[idx].RequestedDoctorId = null;
-        _avisDoctors = serviceId > 0 ? await AdmissionService.GetDoctorsForServiceAsync(serviceId) : Array.Empty<DoctorOptionDto>();
+        _avisDoctors = serviceId > 0
+            ? await AdmissionService.GetDoctorsForServiceAsync(serviceId, (await AuthState.GetAuthenticationStateAsync()).User)
+            : Array.Empty<DoctorOptionDto>();
     }
 
     private static MarkupString SeverityBadge(string? severity) =>
@@ -722,7 +638,7 @@ else
     {
         if (_etablissement is null)
         {
-            return "Plateforme hospitalière Esanté Maroc";
+            return AppBranding.AppName;
         }
 
         var parts = new List<string>();

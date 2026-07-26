@@ -1,0 +1,84 @@
+@startuml PARC_AUTO_MCD_CORE
+' MCD Merise - Perimetre strict Parc Auto (4 tables persistees)
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 10
+skinparam entity {
+  BackgroundColor #FEFEFE
+  BorderColor #2C3E50
+}
+skinparam ArrowColor #2C3E50
+
+title MCD Parc Auto - Coeur du module\n(tables Vehicles, VehicleMissions, VehicleMaintenances, FuelLogs)
+
+entity "ETABLISSEMENT" as ETAB <<externe>> {
+  * Id : entier
+  --
+  Module Organisation
+  table Etablissements
+}
+
+entity "VEHICULE" as VEH {
+  * Id : entier
+  --
+  Matricule, Type, Marque, Modele
+  Annee, Kilometrage, Statut, Carburant
+  Dates assurance visite entretien
+  Notes, DateCreation
+  --
+  table Vehicles
+}
+
+entity "MISSION_VEHICULE" as MIS {
+  * Id : entier
+  --
+  Chauffeur, PatientName texte libre
+  Destination, Dates, Km depart retour
+  Priorite, Statut, Motif transfert
+  --
+  FK optionnelles vers modules externes
+  HospitalStayId, PatientId
+  OriginEtablissementId
+  DestinationEtablissementId
+  --
+  table VehicleMissions
+}
+
+entity "MAINTENANCE" as MNT {
+  * Id : entier
+  --
+  Type, Description, Cout, Dates
+  Prestataire, Statut
+  --
+  table VehicleMaintenances
+}
+
+entity "CARNET_CARBURANT" as CAR {
+  * Id : entier
+  --
+  Quantite, Prix, Station
+  Chauffeur, Date, Kilometrage
+  --
+  table FuelLogs
+}
+
+ETAB ||--o{ VEH : posseder (1,1)-(0,n)
+VEH ||--o{ MIS : effectuer (1,1)-(0,n)
+VEH ||--o{ MNT : entretenir (1,1)-(0,n)
+VEH ||--o{ CAR : approvisionner (1,1)-(0,n)
+
+note bottom of MIS
+  Liens inter-modules FK nullable non geres par Parc Auto
+  HospitalStayId vers HospitalStays Hospitalisation
+  PatientId vers Patients
+  Origin et Destination EtablissementId vers Transferts
+  Voir PARC_AUTO_MCD_INTEGRATION.puml
+end note
+
+note right of VEH
+  UK EtablissementId Matricule
+  CASCADE DELETE vers MIS MNT CAR
+end note
+
+@enduml

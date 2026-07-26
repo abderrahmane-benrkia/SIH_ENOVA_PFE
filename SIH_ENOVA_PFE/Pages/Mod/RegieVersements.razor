@@ -1,5 +1,5 @@
 @page "/mod/regie/versements"
-@attribute [Authorize(Roles = Rbac.RegieModule)]
+@attribute [Authorize(Policy = AuthPolicies.RegieModuleAccess)]
 @layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
 @rendermode InteractiveServer
 
@@ -131,7 +131,7 @@
 </RegiePageChrome>
 
 <RegieVersementModal IsOpen="_modalOpen"
-                     ServerError="_modalError"
+                     ServerError="@_modalError"
                      OnClose="CloseModal"
                      OnSave="SaveVersementAsync" />
 

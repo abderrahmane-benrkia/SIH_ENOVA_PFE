@@ -1,3 +1,5 @@
+using SIH_ENOVA_PFE.Models;
+
 namespace SIH_ENOVA_PFE.Services.Patients;
 
 public sealed class PatientSearchFilters
@@ -11,10 +13,10 @@ public sealed class PatientSearchFilters
     public string? Telephone { get; set; }
     public string? Ville { get; set; }
 
-    /// <summary>Limiter au périmètre de l’établissement courant (partage inclus).</summary>
+    /// <summary>Limiter au périmètre local : propriétaire HP courant + dossiers importés manuellement.</summary>
     public bool IntraEtablissement { get; set; } = true;
 
-    /// <summary>Recherche sur tous les établissements (résultats avec badge / import).</summary>
+    /// <summary>Recherche hors périmètre local (critères obligatoires, badge / import).</summary>
     public bool InterEtablissement { get; set; }
 }
 
@@ -40,6 +42,9 @@ public sealed class PatientListItemDto
     /// <summary>Patient principal dans un autre établissement et pas encore importé localement.</summary>
     public bool ShowForeignBadge { get; set; }
 
+    /// <summary>Dossier importé localement (partage manuel) — propriétaire dans un autre HP.</summary>
+    public bool ShowImportedBadge { get; set; }
+
     public string? ForeignEtablissementName { get; set; }
 }
 
@@ -59,7 +64,10 @@ public sealed class PatientDetailDto
     public string FirstName { get; set; } = string.Empty;
     public string LastName { get; set; } = string.Empty;
     public string FullName { get; set; } = string.Empty;
-    public string Cin { get; set; } = string.Empty;
+    public string? Cin { get; set; }
+    public string IdentityType { get; set; } = PatientIdentityTypes.CinMarocaine;
+    public string? IdentityReference { get; set; }
+    public string IdentityDisplay { get; set; } = string.Empty;
     public string Gender { get; set; } = string.Empty;
     public DateOnly BirthDate { get; set; }
     public int AgeYears { get; set; }

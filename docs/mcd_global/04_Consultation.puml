@@ -1,0 +1,104 @@
+@startuml
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 9
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+
+title MCD - Domaine 4 : Consultation ambulatoire (DMC)
+
+entity ADMISSION {
+  * Id : ENTIER <<PK>>
+  --
+  PatientId : ENTIER <<FK>>
+  EtablissementId : ENTIER <<FK>>
+  NumeroAdmission : TEXTE(32)
+  MotifAdmission : TEXTE(200)
+  DateAdmissionReelle : DATE
+  StatutAdmission : TEXTE(40)
+  StatutConsultation : TEXTE(40)
+  DateCreation : DATE_HEURE
+}
+
+entity MEDECIN {
+  * Id : ENTIER <<PK>>
+  --
+  UtilisateurId : ENTIER <<FK>>
+  Specialite : TEXTE(120)
+  o ServiceHospitalId : ENTIER <<FK>>
+}
+
+entity SERVICE_HOSPITALIER {
+  * Id : ENTIER <<PK>>
+  --
+  Nom : TEXTE(120)
+}
+
+entity CONSULTATION {
+  * Id : ENTIER <<PK>>
+  --
+  AdmissionId : ENTIER <<FK>>
+  MedecinId : ENTIER <<FK>>
+  DateConsultationUtc : DATE_HEURE
+  Motif : TEXTE(500)
+  Symptomes : TEXTE(1000)
+  Diagnostic : TEXTE(2000)
+  GraviteDiagnostic : TEXTE(40)
+  Observation : TEXTE(4000)
+  CodeDecision : TEXTE(40)
+  NotesDecision : TEXTE(500)
+}
+
+entity ORDONNANCE {
+  * Id : ENTIER <<PK>>
+  --
+  ConsultationId : ENTIER <<FK>>
+}
+
+entity LIGNE_ORDONNANCE {
+  * Id : ENTIER <<PK>>
+  --
+  OrdonnanceId : ENTIER <<FK>>
+  NomMedicament : TEXTE(200)
+  Posologie : TEXTE(120)
+  Frequence : TEXTE(120)
+  Duree : TEXTE(120)
+}
+
+entity EXAMEN_DEMANDE {
+  * Id : ENTIER <<PK>>
+  --
+  ConsultationId : ENTIER <<FK>>
+  Categorie : TEXTE(40)
+  Description : TEXTE(500)
+  Statut : TEXTE(40)
+  Resultat : TEXTE(2000)
+  DateResultatUtc : DATE_HEURE
+}
+
+entity AVIS_SPECIALISTE {
+  * Id : ENTIER <<PK>>
+  --
+  ConsultationId : ENTIER <<FK>>
+  o ServiceDemandeId : ENTIER <<FK>>
+  o MedecinDemandeId : ENTIER <<FK>>
+  Motif : TEXTE(500)
+  Statut : TEXTE(40)
+  Reponse : TEXTE(2000)
+  DateDemandeUtc : DATE_HEURE
+  DateReponseUtc : DATE_HEURE
+}
+
+ADMISSION ||--o{ CONSULTATION : comporte
+MEDECIN ||--o{ CONSULTATION : realise
+CONSULTATION ||--|| ORDONNANCE : prescrit
+ORDONNANCE ||--o{ LIGNE_ORDONNANCE : contient
+CONSULTATION ||--o{ EXAMEN_DEMANDE : demande
+CONSULTATION ||--o{ AVIS_SPECIALISTE : sollicite
+SERVICE_HOSPITALIER |o--o{ AVIS_SPECIALISTE : cible
+MEDECIN |o--o{ AVIS_SPECIALISTE : intervient
+
+@enduml

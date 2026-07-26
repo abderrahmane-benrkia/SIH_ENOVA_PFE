@@ -1,0 +1,184 @@
+@startuml UC_Global_eSante_Maroc_VALIDE
+' =============================================================================
+' SIH eSanté Maroc — Diagramme global HUMANISÉ (pour rapport PFE)
+' Langage métier uniquement — pas de noms techniques (routes, services, code C#)
+' 7 rôles : Admin national, Admin local, Agent de saisie, Régisseur,
+'           Médecin, Infirmier chef, Infirmier — sans pharmacie
+' =============================================================================
+
+title SIH eSanté Maroc — Fonctionnalités par rôle (vue lisible)
+
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+skinparam linetype ortho
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam defaultFontSize 12
+skinparam nodesep 35
+skinparam ranksep 12
+
+note as N0 #FFFDE7
+  **Tous les utilisateurs** : se connecter, accéder au menu,
+  gérer son profil et son mot de passe.
+  **Infirmier chef** hérite des droits de l'infirmier
+  et gère en plus les lits et les mouvements.
+  **Admin national** hérite de l'admin local
+  et gère tous les établissements du pays.
+end note
+
+' ── Ligne 1 ──────────────────────────────────────────────────────────────────
+together {
+  actor "Agent de\nsaisie" as SAA
+  rectangle "Accueil & facturation" as LSAA #DCFCE7 {
+    usecase "Enregistrer\nun patient" as SA1
+    usecase "Rechercher\nune fiche" as SA2
+    usecase "Retrouver un patient\nd'un autre hôpital" as SA3
+    usecase "Ouvrir ou créer\nune admission" as SA4
+    usecase "Saisir les\nprestations" as SA5
+    usecase "Suivre le dossier\nde facturation" as SA6
+    usecase "Préparer ou\ngénérer une facture" as SA7
+    usecase "Compléter l'administration\ndu transfert (sortie)" as SA8
+    SA1 -[hidden]down- SA2
+    SA2 -[hidden]down- SA3
+    SA3 -[hidden]down- SA4
+    SA4 -[hidden]down- SA5
+    SA5 -[hidden]down- SA6
+    SA6 -[hidden]down- SA7
+    SA7 -[hidden]down- SA8
+  }
+  SAA -right-> SA1
+}
+
+together {
+  actor "Médecin" as MED
+  rectangle "Dossier médical\nde consultation" as LMED #FEF9C3 {
+    usecase "Consulter les patients\ndu jour" as MD1
+    usecase "Ouvrir une session\nde consultation" as MD2
+    usecase "Saisir motif, diagnostic\net décision" as MD3
+    usecase "Consulter antécédents\net bilans" as MD4
+    usecase "Rédiger une\nordonnance" as MD5
+    usecase "Prescrire examens\nou avis spécialisé" as MD6
+    usecase "Prescrire un transfert\nvers un autre hôpital" as MD7
+    usecase "Imprimer ordonnance\nou fiche de transfert" as MD8
+    usecase "Rédiger le compte-rendu\nde sortie" as MD9
+    MD1 -[hidden]down- MD2
+    MD2 -[hidden]down- MD3
+    MD3 -[hidden]down- MD4
+    MD4 -[hidden]down- MD5
+    MD5 -[hidden]down- MD6
+    MD6 -[hidden]down- MD7
+    MD7 -[hidden]down- MD8
+    MD8 -[hidden]down- MD9
+  }
+  MED -right-> MD1
+}
+
+together {
+  actor "Régisseur" as REG
+  rectangle "Régie (guichet)" as LREG #FFEDD5 {
+    usecase "Encaisser une facture\nou une avance" as RG1
+    usecase "Transférer entre\ncaisses" as RG2
+    usecase "Gérer les\nremboursements" as RG3
+    usecase "Enregistrer un versement\nbancaire" as RG4
+    usecase "Consulter la\nfacturation" as RG5
+    RG1 -[hidden]down- RG2
+    RG2 -[hidden]down- RG3
+    RG3 -[hidden]down- RG4
+    RG4 -[hidden]down- RG5
+  }
+  REG -right-> RG1
+}
+
+together {
+  actor "Gestionnaire\ndu parc auto" as GPA
+  rectangle "Parc automobile" as LGPA #E2E8F0 {
+    usecase "Consulter le tableau\nde bord de la flotte" as GP1
+    usecase "Gérer les véhicules\net ambulances" as GP2
+    usecase "Organiser les missions\nde transport" as GP3
+    usecase "Suivre la maintenance" as GP4
+    usecase "Consulter les transferts\nprescrits" as GP5
+    usecase "Affecter un véhicule\nà une mission" as GP6
+    usecase "Clôturer une mission" as GP7
+    usecase "Traiter une notification\n(marquer comme lue)" as GP8
+    GP1 -[hidden]down- GP2
+    GP2 -[hidden]down- GP3
+    GP3 -[hidden]down- GP4
+    GP4 -[hidden]down- GP5
+    GP5 -[hidden]down- GP6
+    GP6 -[hidden]down- GP7
+    GP7 -[hidden]down- GP8
+  }
+  GPA -right-> GP1
+}
+
+LSAA -[hidden]right- LMED
+LMED -[hidden]right- LREG
+LREG -[hidden]right- LGPA
+
+' ── Ligne 2 ──────────────────────────────────────────────────────────────────
+together {
+  actor "Infirmier" as INF
+  rectangle "Soins au lit" as LINF #FCE7F3 {
+    usecase "Consulter le dossier\nd'un patient hospitalisé" as IF1
+    usecase "Tenir la pancarte\net les observations" as IF2
+    usecase "Réaliser les soins\ninfirmiers" as IF3
+    usecase "Accueillir un patient\ntransféré (urgences)" as IF4
+    IF1 -[hidden]down- IF2
+    IF2 -[hidden]down- IF3
+    IF3 -[hidden]down- IF4
+  }
+  INF -right-> IF1
+}
+
+together {
+  actor "Infirmier\nchef" as IC
+  rectangle "Organisation de\nl'hospitalisation" as LIC #EDE9FE {
+    usecase "Gérer les entrées\net sorties" as IC1
+    usecase "Affecter chambres\net lits" as IC2
+    usecase "Enregistrer les mouvements\nde séjour" as IC3
+    usecase "Réaliser la sortie\nadministrative" as IC4
+    IC1 -[hidden]down- IC2
+    IC2 -[hidden]down- IC3
+    IC3 -[hidden]down- IC4
+  }
+  IC -right-> IC1
+  IC -up-|> INF
+}
+
+together {
+  actor "Admin\nlocal" as AL
+  actor "Admin\nnational" as AN
+  rectangle "Administration\ndu système" as LADM #D1FAE5 {
+    usecase "Gérer les utilisateurs,\nrôles et accès" as AD1
+    usecase "Superviser les parcours\nmétier de l'hôpital" as AD2
+    usecase "Gérer le référentiel\ndes établissements" as AD3
+    usecase "Gérer les administrateurs\nlocaux" as AD4
+    usecase "Sélectionner l'établissement\net les utilisateurs" as AD5
+    AD1 -[hidden]down- AD2
+    AD2 -[hidden]down- AD3
+    AD3 -[hidden]down- AD4
+    AD4 -[hidden]down- AD5
+  }
+  AL -right-> AD1
+  AN -right-> AD3
+  AN -up-|> AL
+}
+
+LSAA -[hidden]down- LINF
+LINF -[hidden]right- LIC
+LIC -[hidden]right- LADM
+
+note as NTR #FEE2E2
+  **Circuit transfert inter-hôpital**
+  ① Médecin prescrit le transfert
+  ② Parc auto organise le transport
+  ③ Notification traitée (marquer lu)
+  ④ Agent de saisie complète l'administration à la sortie
+end note
+NTR .. MD7
+NTR .. GP5
+NTR .. SA8
+N0 .. LSAA
+
+@enduml

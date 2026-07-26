@@ -1,0 +1,544 @@
+@startuml DC_MODULES_ASSEMBLES_PFE
+
+left to right direction
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 14
+skinparam ranksep 18
+skinparam classAttributeIconSize 0
+skinparam defaultFontSize 7
+skinparam ClassFontSize 7
+skinparam PackageFontSize 9
+skinparam ArrowThickness 1.2
+skinparam ArrowColor #1E40AF
+skinparam ClassBorderColor #1E293B
+skinparam PackageBorderColor #475569
+skinparam minClassWidth 110
+
+title Diagramme de Classes - SIH eSante Maroc\n(4 modules - attributs complets EF Core - vue 4 colonnes)
+
+legend bottom
+  Lecture gauche vers droite : Administration -> Admissions -> Consultation -> Parc Auto
+  Fleche pointillee = flux patient (Etablissement vers Mission)
+  Age patient calcule depuis BirthDate (non stocke)
+endlegend
+
+' =============================================================================
+' COLONNE 1 — ADMINISTRATION
+' =============================================================================
+
+package "1. Administration" #DBEAFE {
+
+  class Etablissement <<flux>> {
+    +Id : int
+    +Name : string
+    +Code : string
+    +City : string
+    +Type : string
+    +Address : string
+    +Phone : string
+    +IsActive : bool
+    +IsDeleted : bool
+    +DeletedAt : DateTime
+  }
+
+  class ServiceHospital {
+    +Id : int
+    +Name : string
+  }
+
+  class User {
+    +Id : int
+    +Username : string
+    +PasswordHash : string
+    +FirstName : string
+    +LastName : string
+    +FullName : string
+    +Cin : string
+    +Email : string
+    +Phone : string
+    +RoleId : int
+    +ServiceHospitalId : int
+    +HospitalUnitId : int
+    +EtablissementId : int
+    +IsActive : bool
+    +MustChangePassword : bool
+    +PasswordChangedAt : DateTime
+    +ExpirationDate : DateTime
+    +CreatedAt : DateTime
+  }
+
+  class Role {
+    +Id : int
+    +Name : string
+  }
+
+  class Module {
+    +Id : int
+    +Name : string
+    +Route : string
+  }
+
+  class RoleModule {
+    +Id : int
+    +RoleId : int
+    +ModuleId : int
+  }
+
+  class UserModule {
+    +Id : int
+    +UserId : int
+    +ModuleId : int
+    +IsActive : bool
+    +AssignedAt : DateTime
+    +AssignedByUserId : int
+  }
+
+  class Doctor {
+    +Id : int
+    +UserId : int
+    +Specialty : string
+    +ServiceHospitalId : int
+  }
+
+  Etablissement -[hidden]down- ServiceHospital
+  ServiceHospital -[hidden]down- User
+  User -[hidden]down- Role
+  Role -[hidden]down- Module
+  Module -[hidden]down- RoleModule
+  RoleModule -[hidden]down- UserModule
+  UserModule -[hidden]down- Doctor
+}
+
+' =============================================================================
+' COLONNE 2 — ADMISSIONS ET FACTURATION
+' =============================================================================
+
+package "2. Admissions et Facturation" #FEF3C7 {
+
+  class Patient <<flux>> {
+    +Id : int
+    +Ipp : string
+    +FirstName : string
+    +LastName : string
+    +Cin : string
+    +BirthDate : DateOnly
+    +Gender : string
+    +Nationality : string
+    +Phone : string
+    +Address : string
+    +City : string
+    +Region : string
+    +Email : string
+    +Insurance : string
+    +Organisme : string
+    +DebtorType : string
+    +DefaultDebtorType : string
+    +DefaultConvention : string
+    +DefaultOrganisme : string
+    +DefaultNumeroImmatriculation : string
+    +DefaultAssureNom : string
+    +Notes : string
+    +Commentaire : string
+    +Allergies : string
+    +BloodGroup : string
+    +WeightKg : decimal
+    +HeightCm : decimal
+    +ChronicDiseases : string
+    +SurgicalHistory : string
+    +CurrentTreatments : string
+    +PhotoPath : string
+    +EtablissementId : int
+    +CreatedAt : DateTime
+  }
+
+  class PatientEstablishmentShare {
+    +Id : int
+    +PatientId : int
+    +EtablissementId : int
+    +LinkedAt : DateTime
+    +LinkedByUserId : int
+  }
+
+  class PatientAdmission <<flux>> {
+    +Id : int
+    +PatientId : int
+    +EtablissementId : int
+    +AdmissionNumber : string
+    +ServiceHospitalId : int
+    +HospitalUnitId : int
+    +MotifAdmission : string
+    +TypeAdmission : string
+    +RealAdmissionDate : DateOnly
+    +TreatingDoctorId : int
+    +PrescriberDoctorId : int
+    +DebtorType : string
+    +Convention : string
+    +Organisme : string
+    +NumeroImmatriculation : string
+    +AssureNom : string
+    +MontantPecDemande : decimal
+    +MontantPecAccorde : decimal
+    +TauxPecComplementaire : decimal
+    +DatePriseEnCharge : DateOnly
+    +ReferencePecExterne : string
+    +Commentaire : string
+    +TotalPatient : decimal
+    +TotalOrganisme : decimal
+    +TotalGlobal : decimal
+    +PaymentStatus : string
+    +AdmissionStatus : string
+    +ClosedAtUtc : DateTime
+    +ForfaitApplied : bool
+    +ForfaitAppliedAt : DateTime
+    +ConsultationStatus : string
+    +ConsultationStartedAtUtc : DateTime
+    +CreatedAt : DateTime
+    +CreatedByUserId : int
+  }
+
+  class PrestationCatalog {
+    +Id : int
+    +EtablissementId : int
+    +ServiceHospitalId : int
+    +Code : string
+    +Label : string
+    +UnitPrice : decimal
+    +IsActive : bool
+  }
+
+  class AdmissionPrestation {
+    +Id : int
+    +PatientAdmissionId : int
+    +PrestationCatalogId : int
+    +Quantity : int
+    +UnitPrice : decimal
+  }
+
+  class Facture {
+    +Id : int
+    +FactureNumber : string
+    +PatientAdmissionId : int
+    +PatientId : int
+    +EtablissementId : int
+    +DateCreation : DateTime
+    +TotalGlobal : decimal
+    +TotalPatient : decimal
+    +TotalOrganisme : decimal
+    +Status : string
+    +GeneratedByUserId : int
+    +IsPrinted : bool
+  }
+
+  class FactureLine {
+    +Id : int
+    +FactureId : int
+    +LineOrder : int
+    +Code : string
+    +Label : string
+    +Quantity : int
+    +UnitPrice : decimal
+    +LineTotal : decimal
+  }
+
+  Patient -[hidden]down- PatientEstablishmentShare
+  PatientEstablishmentShare -[hidden]down- PatientAdmission
+  PatientAdmission -[hidden]down- PrestationCatalog
+  PrestationCatalog -[hidden]down- AdmissionPrestation
+  AdmissionPrestation -[hidden]down- Facture
+  Facture -[hidden]down- FactureLine
+}
+
+' =============================================================================
+' COLONNE 3 — DOSSIER DE CONSULTATION
+' =============================================================================
+
+package "3. Dossier de consultation" #FCE7F3 {
+
+  class Consultation <<flux>> {
+    +Id : int
+    +PatientAdmissionId : int
+    +DoctorId : int
+    +ConsultedAtUtc : DateTime
+    +Motif : string
+    +Symptoms : string
+    +Diagnostic : string
+    +DiagnosticSeverity : string
+    +Observation : string
+    +DecisionCode : string
+    +DecisionNotes : string
+  }
+
+  class Prescription {
+    +Id : int
+    +ConsultationId : int
+  }
+
+  class PrescriptionItem {
+    +Id : int
+    +PrescriptionId : int
+    +MedicineName : string
+    +Dosage : string
+    +Frequency : string
+    +Duration : string
+  }
+
+  class RequestedExam {
+    +Id : int
+    +ConsultationId : int
+    +Category : string
+    +Description : string
+    +Status : string
+    +Result : string
+    +ResultUpdatedAtUtc : DateTime
+  }
+
+  class SpecialistOpinionRequest {
+    +Id : int
+    +ConsultationId : int
+    +RequestedServiceHospitalId : int
+    +RequestedDoctorId : int
+    +Reason : string
+    +Status : string
+    +Response : string
+    +RequestedAtUtc : DateTime
+    +RespondedAtUtc : DateTime
+  }
+
+  class PatientMedicalHistoryEntry {
+    +Id : int
+    +PatientId : int
+    +Category : string
+    +Title : string
+    +Details : string
+    +Status : string
+    +RecordedAtUtc : DateTime
+    +UpdatedAtUtc : DateTime
+    +ResolvedAtUtc : DateTime
+    +RecordedByUserId : int
+    +UpdatedByUserId : int
+    +SourceAdmissionId : int
+    +IsDeleted : bool
+  }
+
+  class PatientClinicalRecord {
+    +Id : int
+    +PatientId : int
+    +RecordType : string
+    +Title : string
+    +Content : string
+    +ResultText : string
+    +Status : string
+    +RecordDateUtc : DateTime
+    +SourceConsultationId : int
+    +SourceAdmissionId : int
+    +SourceHospitalStayId : int
+    +CreatedByUserId : int
+    +CreatedAtUtc : DateTime
+    +IsDeleted : bool
+  }
+
+  class PatientInterEtabTransfer <<flux>> {
+    +Id : int
+    +PatientId : int
+    +PatientDisplayName : string
+    +PatientCinSnapshot : string
+    +OriginEtablissementId : int
+    +DestinationEtablissementId : int
+    +DestinationServiceHospitalId : int
+    +OriginAdmissionId : int
+    +OriginHospitalStayId : int
+    +DestinationAdmissionId : int
+    +VehicleMissionId : int
+    +Reason : string
+    +ClinicalSummary : string
+    +UrgencyLevel : string
+    +Status : string
+    +InitiatedAtUtc : DateTime
+    +UpdatedAtUtc : DateTime
+    +InitiatedByUserId : int
+    +ValidationRequestedAtUtc : DateTime
+    +ValidationRequestedByUserId : int
+    +DecisionAtUtc : DateTime
+    +DecisionByUserId : int
+    +DecisionNotes : string
+    +RefusalReason : string
+    +MissionCreatedByUserId : int
+    +ReceivedAtUtc : DateTime
+    +ReceivedByUserId : int
+    +DestinationNotifiedAtUtc : DateTime
+    +DispatchedAtUtc : DateTime
+    +ExpectedArrivalAtUtc : DateTime
+    +SimulationMarker : string
+  }
+
+  class InterEtabTransferAttachment {
+    +Id : int
+    +TransferId : int
+    +Category : string
+    +Title : string
+    +FileName : string
+    +RelativePath : string
+    +CreatedAtUtc : DateTime
+    +CreatedByUserId : int
+  }
+
+  Consultation -[hidden]down- Prescription
+  Prescription -[hidden]down- PrescriptionItem
+  PrescriptionItem -[hidden]down- RequestedExam
+  RequestedExam -[hidden]down- SpecialistOpinionRequest
+  SpecialistOpinionRequest -[hidden]down- PatientMedicalHistoryEntry
+  PatientMedicalHistoryEntry -[hidden]down- PatientClinicalRecord
+  PatientClinicalRecord -[hidden]down- PatientInterEtabTransfer
+  PatientInterEtabTransfer -[hidden]down- InterEtabTransferAttachment
+}
+
+' =============================================================================
+' COLONNE 4 — PARC AUTOMOBILE
+' =============================================================================
+
+package "4. Parc Automobile" #E0F2FE {
+
+  class Vehicle {
+    +Id : int
+    +EtablissementId : int
+    +Matricule : string
+    +Type : string
+    +Brand : string
+    +Model : string
+    +Year : int
+    +Kilometrage : int
+    +Status : string
+    +FuelType : string
+    +LastMaintenanceDate : DateOnly
+    +InsuranceExpiration : DateOnly
+    +TechnicalVisitExpiration : DateOnly
+    +Notes : string
+    +CreatedAt : DateTime
+  }
+
+  class VehicleMission <<flux>> {
+    +Id : int
+    +VehicleId : int
+    +HospitalStayId : int
+    +PatientId : int
+    +OriginEtablissementId : int
+    +DestinationEtablissementId : int
+    +TransferReason : string
+    +DriverName : string
+    +PatientName : string
+    +Destination : string
+    +DepartureDate : DateTime
+    +ReturnDate : DateTime
+    +DepartureKm : int
+    +ReturnKm : int
+    +Priority : string
+    +Status : string
+    +Notes : string
+  }
+
+  class VehicleMaintenance {
+    +Id : int
+    +VehicleId : int
+    +MaintenanceType : string
+    +Description : string
+    +Cost : decimal
+    +MaintenanceDate : DateOnly
+    +NextMaintenanceDate : DateOnly
+    +ProviderName : string
+    +Status : string
+  }
+
+  class FuelLog {
+    +Id : int
+    +VehicleId : int
+    +Quantity : decimal
+    +Price : decimal
+    +Station : string
+    +DriverName : string
+    +Date : DateTime
+    +Kilometrage : int
+  }
+
+  class EtablissementNotification {
+    +Id : int
+    +DestinationEtablissementId : int
+    +OriginEtablissementId : int
+    +Type : string
+    +TargetModule : string
+    +TransferId : int
+    +VehicleMissionId : int
+    +Title : string
+    +Message : string
+    +DispatchedAtUtc : DateTime
+    +ExpectedArrivalAtUtc : DateTime
+    +CreatedAtUtc : DateTime
+    +ReadAtUtc : DateTime
+    +ReadByUserId : int
+  }
+
+  Vehicle -[hidden]down- VehicleMission
+  VehicleMission -[hidden]down- VehicleMaintenance
+  VehicleMaintenance -[hidden]down- FuelLog
+  FuelLog -[hidden]down- EtablissementNotification
+}
+
+' --- Flux patient horizontal (classes <<flux>>) ---
+Etablissement -[hidden]right- Patient
+Patient -[hidden]right- PatientAdmission
+PatientAdmission -[hidden]right- Consultation
+Consultation -[hidden]right- PatientInterEtabTransfer
+PatientInterEtabTransfer -[hidden]right- VehicleMission
+
+' --- Relations metier ---
+Etablissement "1" o-- "0..*" User
+Role "1" o-- "0..*" User
+Role "1" *-- "0..*" RoleModule
+Module "1" *-- "0..*" RoleModule
+User "1" *-- "0..*" UserModule
+Module "1" o-- "0..*" UserModule
+User "1" o-- "0..1" Doctor
+ServiceHospital "1" o-- "0..*" Doctor
+ServiceHospital "1" o-- "0..*" PatientAdmission
+
+Etablissement "1" o-- "0..*" Patient
+Patient "1" *-- "0..*" PatientEstablishmentShare
+Etablissement "1" o-- "0..*" PatientEstablishmentShare
+Patient "1" *-- "0..*" PatientAdmission
+Etablissement "1" o-- "0..*" PatientAdmission
+Etablissement "1" o-- "0..*" PrestationCatalog
+ServiceHospital "1" o-- "0..*" PrestationCatalog
+PrestationCatalog "1" o-- "0..*" AdmissionPrestation
+PatientAdmission "1" *-- "0..*" AdmissionPrestation
+PatientAdmission "1" o-- "0..*" Facture
+Patient "1" o-- "0..*" Facture
+Etablissement "1" o-- "0..*" Facture
+Facture "1" *-- "0..*" FactureLine
+
+PatientAdmission "1" *-- "0..*" Consultation
+Doctor "1" o-- "0..*" Consultation
+Doctor "0..1" o-- "0..*" PatientAdmission
+Consultation "1" *-- "0..1" Prescription
+Prescription "1" *-- "1..*" PrescriptionItem
+Consultation "1" *-- "0..*" RequestedExam
+Consultation "1" *-- "0..*" SpecialistOpinionRequest
+ServiceHospital "0..1" o-- "0..*" SpecialistOpinionRequest
+Patient "1" *-- "0..*" PatientMedicalHistoryEntry
+Patient "1" *-- "0..*" PatientClinicalRecord
+Consultation "0..1" o-- "0..*" PatientClinicalRecord
+PatientAdmission "0..1" o-- "0..*" PatientClinicalRecord
+Patient "1" *-- "0..*" PatientInterEtabTransfer
+PatientAdmission "0..1" o-- "0..*" PatientInterEtabTransfer
+Etablissement "1" o-- "0..*" PatientInterEtabTransfer
+PatientInterEtabTransfer "1" *-- "0..*" InterEtabTransferAttachment
+
+Etablissement "1" o-- "0..*" Vehicle
+Vehicle "1" *-- "0..*" VehicleMission
+Vehicle "1" *-- "0..*" VehicleMaintenance
+Vehicle "1" *-- "0..*" FuelLog
+Patient "0..1" o-- "0..*" VehicleMission
+PatientInterEtabTransfer "0..1" o-- "0..1" VehicleMission
+PatientInterEtabTransfer "1" o-- "0..*" EtablissementNotification
+Etablissement "1" o-- "0..*" EtablissementNotification
+
+@enduml

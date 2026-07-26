@@ -1,5 +1,5 @@
 @page "/menu"
-@attribute [Authorize(Roles = Rbac.AllStaff)]
+@attribute [Authorize]
 @layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
 @rendermode InteractiveServer
 @implements IDisposable
@@ -57,7 +57,7 @@
                         <p class="sa-hero__kicker">SIH national</p>
                         <h1 class="sa-hero__title">Administration Nationale</h1>
                         <p class="sa-hero__lead">
-                            Pilotez les établissements, utilisateurs et accès du système national de santé.
+                            Gestion des établissements, des utilisateurs et des droits d'accès au SIH national.
                         </p>
                     </section>
 
@@ -93,7 +93,7 @@
                                     </svg>
                                 </div>
                                 <h3 class="sa-gcard__title">Statistiques Globales</h3>
-                                <p class="sa-gcard__desc">Indicateurs consolidés multi-établissements.</p>
+                                <p class="sa-gcard__desc">Statistiques agrégées par établissement.</p>
                                 <span class="sa-gcard__btn sa-gcard__btn--disabled">Bientôt</span>
                             </article>
                             <article class="sa-gcard">
@@ -162,7 +162,7 @@
 }
 else
 {
-    <section class="menu-page" aria-labelledby="menu-heading">
+    <section class="menu-page @MenuPageClass()" aria-labelledby="menu-heading">
         <header class="menu-page__head">
             <h1 id="menu-heading" class="menu-page__title">Modules applicatifs</h1>
             <p class="menu-page__lead">
@@ -210,7 +210,7 @@ else
         }
         else if (_modules is not null)
         {
-            <div class="menu-grid @(_compactMenuGrid ? "menu-grid--balanced" : null)">
+            <div class="menu-grid @MenuGridClass()">
                 @foreach (var m in VisibleCenterModules)
                 {
                     <MenuCard Module="m" />
@@ -231,10 +231,13 @@ else
     private IReadOnlyList<MenuModuleDefinition>? _modules;
 
     private IReadOnlyList<MenuModuleDefinition> VisibleCenterModules =>
-        _modules ?? Array.Empty<MenuModuleDefinition>();
+        (_modules ?? Array.Empty<MenuModuleDefinition>())
+            .Where(m => MenuModuleAssignment.IsMenuTileRoute(m.Route))
+            .ToList();
 
-    /// <summary>Grille centrée pour les profils agent de saisie (peu de tuiles).</summary>
+    /// <summary>Grille centrée pour les profils avec peu de tuiles (parc auto, agent de saisie, etc.).</summary>
     private bool _compactMenuGrid;
+    private bool _parkAutoMenu;
 
     private Etablissement? _selectedEtab;
 
@@ -281,7 +284,17 @@ else
             else
             {
                 _modules = await MenuService.GetModulesForUserAsync(userId);
-                _compactMenuGrid = Rbac.IsAgentDeSaisieNavProfile(_role) && _modules is { Count: > 0 };
+                var visibleCount = (_modules ?? Array.Empty<MenuModuleDefinition>())
+                    .Count(m => MenuModuleAssignment.IsMenuTileRoute(m.Route));
+                _parkAutoMenu = visibleCount == 1
+                    && (_modules ?? Array.Empty<MenuModuleDefinition>()).Any(m =>
+                        string.Equals(
+                            OfficialModuleCatalog.NormalizeRoute(m.Route),
+                            "/mod/park-auto",
+                            StringComparison.OrdinalIgnoreCase));
+                _compactMenuGrid = _parkAutoMenu
+                    || visibleCount == 2
+                    || MenuModuleAssignment.IsMedecinRoleName(_role);
             }
         }
         catch (Exception ex)
@@ -317,6 +330,34 @@ else
         Rbac.IsNationalAdmin(role)
         || Rbac.IsLocalAdmin(role)
         || string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase);
+
+    private string? MenuGridClass()
+    {
+        if (_parkAutoMenu)
+        {
+            return "menu-grid--balanced menu-grid--count-1";
+        }
+
+        if (MenuModuleAssignment.IsMedecinRoleName(_role))
+        {
+            return "menu-grid--balanced menu-grid--count-2";
+        }
+
+        var count = VisibleCenterModules.Count;
+        return count is > 0 and <= 3
+            ? $"menu-grid--balanced menu-grid--count-{count}"
+            : null;
+    }
+
+    private string? MenuPageClass()
+    {
+        if (_parkAutoMenu)
+        {
+            return "menu-page--compact menu-page--park-auto";
+        }
+
+        return _compactMenuGrid ? "menu-page--compact" : null;
+    }
 
     public void Dispose()
     {

@@ -4,6 +4,7 @@ using SIH_ENOVA_PFE.Data;
 using SIH_ENOVA_PFE.Models;
 using SIH_ENOVA_PFE.Services.Admissions;
 using SIH_ENOVA_PFE.Services.ParkAuto;
+using SIH_ENOVA_PFE.Security;
 using SIH_ENOVA_PFE.Services.Patients;
 
 namespace SIH_ENOVA_PFE.Services.Transfers;
@@ -15,17 +16,20 @@ public sealed class InterEstablishmentTransferService
     private readonly PatientService _patients;
     private readonly AdmissionService _admissions;
     private readonly VehicleMissionService _missions;
+    private readonly EstablishmentNotificationService _notifications;
 
     public InterEstablishmentTransferService(
         IDbContextFactory<ApplicationDbContext> dbFactory,
         PatientService patients,
         AdmissionService admissions,
-        VehicleMissionService missions)
+        VehicleMissionService missions,
+        EstablishmentNotificationService notifications)
     {
         _dbFactory = dbFactory;
         _patients = patients;
         _admissions = admissions;
         _missions = missions;
+        _notifications = notifications;
     }
 
     public async Task<(bool Ok, string? Error, InterEtabTransferResultDto? Result)> InitiateUrgentTransferAsync(
@@ -122,6 +126,7 @@ public sealed class InterEstablishmentTransferService
         }
 
         var uid = PatientService.GetUserId(user);
+        var now = DateTime.UtcNow;
         var transfer = new PatientInterEtabTransfer
         {
             PatientId = cmd.PatientId,
@@ -133,10 +138,14 @@ public sealed class InterEstablishmentTransferService
             Reason = cmd.Reason.Trim(),
             ClinicalSummary = string.IsNullOrWhiteSpace(cmd.ClinicalSummary) ? null : cmd.ClinicalSummary.Trim(),
             Status = PatientInterEtabTransferStatuses.InTransit,
-            InitiatedAtUtc = DateTime.UtcNow,
+            InitiatedAtUtc = now,
             InitiatedByUserId = uid,
+            DestinationNotifiedAtUtc = now,
+            DispatchedAtUtc = now,
+            ExpectedArrivalAtUtc = now.AddMinutes(45),
             SimulationMarker = string.IsNullOrWhiteSpace(cmd.SimulationMarker) ? null : cmd.SimulationMarker.Trim(),
         };
+        InterEtabTransferPatientAccess.ApplyPatientSnapshot(transfer, stay.Patient);
 
         db.PatientInterEtabTransfers.Add(transfer);
 
@@ -167,6 +176,20 @@ public sealed class InterEstablishmentTransferService
 
         await db.SaveChangesAsync(ct);
 
+        var originEtab = await db.Etablissements.AsNoTracking()
+            .FirstAsync(e => e.Id == originEtabId.Value, ct);
+        _notifications.QueueTransferAnnounced(db, transfer, originEtab, destEtab, stay.Patient);
+        _notifications.QueueTransferDispatched(
+            db,
+            transfer,
+            originEtab,
+            destEtab,
+            stay.Patient,
+            missionId.Value,
+            transfer.DispatchedAtUtc!.Value,
+            transfer.ExpectedArrivalAtUtc);
+        await db.SaveChangesAsync(ct);
+
         return (true, null, new InterEtabTransferResultDto
         {
             TransferId = transfer.Id,
@@ -181,6 +204,12 @@ public sealed class InterEstablishmentTransferService
         ClaimsPrincipal user,
         CancellationToken ct = default)
     {
+        var role = user.FindFirstValue(ClaimTypes.Role);
+        if (!Rbac.CanReceiveInterEtabTransfer(role))
+        {
+            return (false, "La réception des transferts entrants est réservée à l'agent d'admission SAA (ou à un administrateur).", null);
+        }
+
         var destEtabId = await _patients.ResolveEffectiveEstablishmentIdAsync(user, ct);
         if (destEtabId is null)
         {
@@ -215,7 +244,8 @@ public sealed class InterEstablishmentTransferService
         }
 
         if (transfer.Status != PatientInterEtabTransferStatuses.InTransit
-            && transfer.Status != PatientInterEtabTransferStatuses.Initiated)
+            && transfer.Status != PatientInterEtabTransferStatuses.Initiated
+            && transfer.Status != PatientInterEtabTransferStatuses.Accepted)
         {
             return (false, "Statut de transfert incompatible avec la réception.", null);
         }

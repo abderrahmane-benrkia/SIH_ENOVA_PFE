@@ -1,4 +1,4 @@
-@using SIH_ENOVA_PFE.Models
+﻿@using SIH_ENOVA_PFE.Models
 @using SIH_ENOVA_PFE.Services.Billing
 
 @if (IsOpen)
@@ -17,11 +17,11 @@
                 }
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label class="form-label small">Date de versement <span class="text-danger">*</span></label>
+                        <label class="form-label small">Date de versement <FormRequiredMark /></label>
                         <input type="date" class="form-control form-control-sm" value="@_dateLocal" @onchange="OnDateChange" />
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label small">Numéro de reçu <span class="text-danger">*</span></label>
+                        <label class="form-label small">Numéro de reçu <FormRequiredMark /></label>
                         <input class="form-control form-control-sm" @bind="_receiptNumber" placeholder="xxxxxxxxxxxx" />
                     </div>
                     <div class="col-md-6">
@@ -29,7 +29,7 @@
                         <input class="form-control form-control-sm" readonly value="@_bankName" />
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label small">Compte bancaire <span class="text-danger">*</span></label>
+                        <label class="form-label small">Compte bancaire <FormRequiredMark /></label>
                         <select class="form-select form-select-sm" @bind="_bankAccount">
                             @foreach (var b in RegieBankAccounts.All)
                             {
@@ -38,7 +38,7 @@
                         </select>
                     </div>
                     <div class="col-12">
-                        <label class="form-label small">Fichier <span class="text-danger">*</span></label>
+                        <label class="form-label small">Fichier <FormRequiredMark /></label>
                         <InputFile class="form-control form-control-sm" OnChange="OnFileChange" />
                         @if (!string.IsNullOrEmpty(_attachmentName))
                         {

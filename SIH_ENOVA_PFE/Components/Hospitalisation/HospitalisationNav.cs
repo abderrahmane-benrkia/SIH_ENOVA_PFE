@@ -1,6 +1,6 @@
 namespace SIH_ENOVA_PFE.Components.Hospitalisation;
 
-/// <summary>Routes sidebar module hospitalisation (aligné Enova).</summary>
+/// <summary>Routes sidebar module hospitalisation.</summary>
 public static class HospitalisationNav
 {
     public const string Base = "/mod/hospitalisations";

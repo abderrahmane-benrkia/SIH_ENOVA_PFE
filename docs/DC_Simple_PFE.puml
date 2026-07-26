@@ -1,0 +1,182 @@
+@startuml DC_Simple_PFE
+' Diagramme de Classes — Vue rapport PFE (noyau + Régie + Parc Auto)
+' Source : Models/ EF Core — attributs métier principaux
+
+left to right direction
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontSize 10
+skinparam packageStyle rectangle
+
+title Diagramme de Classes — Vue simplifiée enrichie\n(Noyau médical · Module Régie · Module Parc Auto)
+
+package "Noyau médical" #E8F4FD {
+  class Patient {
+    +Id : int <<PK>>
+    --
+    +Ipp : string?
+    +Cin : string
+    +FirstName : string
+    +LastName : string
+    +BirthDate : DateOnly
+    +Gender : string
+    +Insurance : string?
+    +BloodGroup : string?
+    +EtablissementId : int
+  }
+
+  class PatientAdmission {
+    +Id : int <<PK>>
+    --
+    +PatientId : int <<FK>>
+    +AdmissionNumber : string
+    +TypeAdmission : string
+    +RealAdmissionDate : DateOnly
+    +AdmissionStatus : string
+    +ConsultationStatus : string
+    +DebtorType : string
+    +TotalGlobal : decimal
+    +TotalPatient : decimal
+    +TotalOrganisme : decimal
+    +PaymentStatus : string
+  }
+
+  class Consultation {
+    +Id : int <<PK>>
+    --
+    +PatientAdmissionId : int <<FK>>
+    +DoctorId : int <<FK>>
+    +ConsultedAtUtc : DateTime
+    +Motif : string
+    +Diagnostic : string
+    +DecisionCode : string
+  }
+
+  class HospitalStay {
+    +Id : int <<PK>>
+    --
+    +PatientId : int <<FK>>
+    +PatientAdmissionId : int <<FK>>
+    +RoomCode : string
+    +BedCode : string
+    +HospitalizationType : string
+    +EntryDateUtc : DateTime
+    +Status : string
+  }
+}
+
+package "Module Régie" #FFF8E8 {
+  class Facture {
+    +Id : int <<PK>>
+    --
+    +FactureNumber : string
+    +PatientAdmissionId : int <<FK>>
+    +TotalGlobal : decimal
+    +TotalPatient : decimal
+    +TotalOrganisme : decimal
+    +Status : string
+    +DateCreation : DateTime
+  }
+
+  class FactureLine {
+    +Id : int <<PK>>
+    --
+    +FactureId : int <<FK>>
+    +Code : string
+    +Label : string
+    +Quantity : int
+    +UnitPrice : decimal
+    +LineTotal : decimal
+  }
+
+  class Encaissement {
+    +Id : int <<PK>>
+    --
+    +FactureId : int? <<FK>>
+    +PatientAdmissionId : int <<FK>>
+    +Amount : decimal
+    +PaymentMethod : string
+    +CollectionType : string
+    +Status : string
+    +ReceiptNumber : string?
+    +CashRegister : string?
+    +Date : DateTime
+  }
+
+  class RegieVersement {
+    +Id : int <<PK>>
+    --
+    +EtablissementId : int <<FK>>
+    +PaymentDateUtc : DateTime
+    +AmountCash : decimal
+    +AmountCheque : decimal
+    +AmountTpe : decimal
+    +AmountVirement : decimal
+    +Status : string
+    +ReceiptNumber : string?
+  }
+}
+
+package "Module Parc Auto" #E8FDF5 {
+  class Vehicle {
+    +Id : int <<PK>>
+    --
+    +EtablissementId : int <<FK>>
+    +Matricule : string
+    +Type : string
+    +Brand : string
+    +Model : string
+    +Status : string
+    +Kilometrage : int
+    +FuelType : string
+  }
+
+  class VehicleMission {
+    +Id : int <<PK>>
+    --
+    +VehicleId : int <<FK>>
+    +HospitalStayId : int? <<FK>>
+    +PatientId : int? <<FK>>
+    +DriverName : string
+    +Destination : string
+    +DepartureDate : DateTime
+    +ReturnDate : DateTime?
+    +Priority : string
+    +Status : string
+    +TransferReason : string?
+  }
+}
+
+package "Transfert inter-étab." #F5E8FD {
+  class PatientInterEtabTransfer {
+    +Id : int <<PK>>
+    --
+    +PatientId : int <<FK>>
+    +OriginEtablissementId : int
+    +DestinationEtablissementId : int
+    +OriginAdmissionId : int? <<FK>>
+    +VehicleMissionId : int? <<FK>>
+    +Reason : string
+    +UrgencyLevel : string
+    +Status : string
+    +ClinicalSummary : string?
+  }
+}
+
+' ── Relations ────────────────────────────────────────────────────────────────
+Patient "1" --> "0..*" PatientAdmission
+PatientAdmission "1" --> "0..*" Consultation
+PatientAdmission "1" --> "0..*" HospitalStay
+PatientAdmission "1" --> "0..*" Facture
+Facture "1" *-- "1..*" FactureLine
+Facture "0..1" o-- "0..*" Encaissement
+PatientAdmission "1" o-- "0..*" Encaissement
+RegieVersement "1" o-- "0..*" Encaissement
+Vehicle "1" --> "0..*" VehicleMission
+HospitalStay "0..1" o-- "0..*" VehicleMission
+Patient "0..1" o-- "0..*" VehicleMission
+Patient "1" --> "0..*" PatientInterEtabTransfer
+PatientInterEtabTransfer "0..1" o-- "0..1" VehicleMission
+PatientInterEtabTransfer "0..1" o-- "0..1" PatientAdmission
+
+@enduml

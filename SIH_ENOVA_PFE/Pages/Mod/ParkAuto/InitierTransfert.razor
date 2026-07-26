@@ -1,0 +1,519 @@
+@page "/mod/park-auto/initier-transfert"
+@page "/mod/park-auto/validations-entrantes"
+@attribute [Authorize(Policy = AuthPolicies.ParkAutoModuleAccess)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.WebUtilities
+@using SIH_ENOVA_PFE.Components.ParkAuto
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Security
+@using SIH_ENOVA_PFE.Services.Admissions
+@using SIH_ENOVA_PFE.Services.Transfers
+
+@inject ConsultationInterEtabTransferService TransferSvc
+@inject AuthenticationStateProvider AuthState
+@inject NavigationManager Nav
+
+<PageTitle>Initier un transfert — Parc Auto</PageTitle>
+
+<section class="pa-page">
+    <header class="pa-banner mb-4">
+        <div>
+            <p class="pa-banner__kicker">Parc Automobile</p>
+            <h1 class="pa-banner__title">Initier un transfert</h1>
+            <p class="text-muted small mb-0">
+                Demandez la validation au HP destination, traitez les refus (changement d'établissement) ou acceptez/refusez les demandes entrantes.
+            </p>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <a class="btn btn-outline-warning btn-sm" href="@ParkAutoNav.Transferts">Transferts prescrits</a>
+            <a class="btn btn-outline-secondary btn-sm" href="@ParkAutoNav.HistoriqueTransferts">Historique</a>
+        </div>
+    </header>
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger border-0">@_error</div>
+    }
+    @if (!string.IsNullOrEmpty(_message))
+    {
+        <div class="alert alert-success border-0">@_message</div>
+    }
+
+    @if (_loading)
+    {
+        <p class="text-muted">Chargement…</p>
+    }
+    else
+    {
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <div class="pa-card p-3">
+                    <h2 class="h6 pa-card__title">HP émetteur — demander validation (@_originRows.Count)</h2>
+                    @if (_originRows.Count == 0)
+                    {
+                        <p class="text-muted small mb-0">Aucune prescription en attente d'envoi ou de renvoi.</p>
+                    }
+                    else
+                    {
+                        <div class="list-group list-group-flush">
+                            @foreach (var row in _originRows)
+                            {
+                                <button type="button"
+                                        class="list-group-item list-group-item-action @(row.TransferId == _selectedOriginId ? "active" : "")"
+                                        @onclick="() => SelectOrigin(row)">
+                                    <div class="d-flex justify-content-between">
+                                        <strong>@row.PatientName</strong>
+                                        <span class="badge text-bg-light text-dark">@row.StatusLabel</span>
+                                    </div>
+                                    <div class="small opacity-75">→ @row.DestinationName</div>
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="pa-card p-3">
+                    <h2 class="h6 pa-card__title">HP destination — valider (@_destRows.Count)</h2>
+                    @if (_destRows.Count == 0)
+                    {
+                        <p class="text-muted small mb-0">Aucune demande de validation entrante.</p>
+                    }
+                    else
+                    {
+                        <div class="list-group list-group-flush">
+                            @foreach (var row in _destRows)
+                            {
+                                <button type="button"
+                                        class="list-group-item list-group-item-action @(row.TransferId == _selectedDestId ? "active" : "")"
+                                        @onclick="() => SelectDest(row)">
+                                    <div class="d-flex justify-content-between">
+                                        <strong>@row.PatientName</strong>
+                                        <span class="badge text-bg-warning">@row.UrgencyLabel</span>
+                                    </div>
+                                    <div class="small opacity-75">Depuis @row.OriginEtablissementName</div>
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        @if (_selectedOrigin is not null)
+        {
+            <div class="pa-card p-4 mt-4">
+                <h2 class="h6">HP émetteur — @_selectedOrigin.PatientName</h2>
+                <dl class="row small mb-3">
+                    <dt class="col-sm-3">Destination actuelle</dt>
+                    <dd class="col-sm-9">@_selectedOrigin.DestinationName · @(_selectedOrigin.DestinationServiceName ?? "—")</dd>
+                    <dt class="col-sm-3">Motif</dt>
+                    <dd class="col-sm-9">@_selectedOrigin.Reason</dd>
+                    @if (_selectedOrigin.Attachments.Count > 0)
+                    {
+                        <dt class="col-sm-3">Documents</dt>
+                        <dd class="col-sm-9">
+                            <ul class="mb-0">
+                                @foreach (var att in _selectedOrigin.Attachments)
+                                {
+                                    <li>
+                                        @att.CategoryLabel — @att.Title
+                                        @if (att.HasFile)
+                                        {
+                                            <a href="@att.RelativePath" target="_blank" rel="noopener">(@(att.FileName ?? "PDF"))</a>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        </dd>
+                    }
+                </dl>
+
+                @if (_selectedOrigin.RawStatus == PatientInterEtabTransferStatuses.Refused)
+                {
+                    <div class="alert alert-danger py-2 small">
+                        <strong>Refusé :</strong> @_selectedOrigin.RefusalReason
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Nouveau HP destination</label>
+                            <select class="form-select" @bind="_newDestEtabId">
+                                <option value="0">— Sélectionner —</option>
+                                @foreach (var e in _destinations)
+                                {
+                                    <option value="@e.Id">@e.Label</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Service demandé</label>
+                            <select class="form-select" @bind="_newDestServiceId">
+                                <option value="0">— Sélectionner —</option>
+                                @foreach (var s in _services)
+                                {
+                                    <option value="@s.Id">@s.Name</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-outline-secondary" disabled="@_busy" @onclick="ResendSameDestinationAsync">
+                        Renvoyer au même HP
+                    </button>
+                    <button type="button" class="btn btn-warning" disabled="@_busy" @onclick="ChangeDestinationAsync">
+                        Envoyer vers le nouvel HP
+                    </button>
+                    </div>
+                }
+                else if (_selectedOrigin.RequiresValidationRequest)
+                {
+                    <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="RequestValidationAsync">
+                        Demander validation
+                    </button>
+                }
+            </div>
+        }
+
+        @if (_selectedDest is not null)
+        {
+            <div class="pa-card p-4 mt-4">
+                <h2 class="h6">HP destination — @_selectedDest.PatientName</h2>
+                <dl class="row small mb-3">
+                    <dt class="col-sm-3">HP émetteur</dt>
+                    <dd class="col-sm-9">@_selectedDest.OriginEtablissementName — @_selectedDest.OriginCity</dd>
+                    <dt class="col-sm-3">Service demandé</dt>
+                    <dd class="col-sm-9">@(_selectedDest.DestinationServiceName ?? "—")</dd>
+                    <dt class="col-sm-3">Motif</dt>
+                    <dd class="col-sm-9">@_selectedDest.Reason</dd>
+                    <dt class="col-sm-3">Notes médicales</dt>
+                    <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(_selectedDest.MedicalNotes) ? "—" : _selectedDest.MedicalNotes)</dd>
+                    @if (_selectedDest.Attachments.Count > 0)
+                    {
+                        <dt class="col-sm-3">Documents</dt>
+                        <dd class="col-sm-9">
+                            <ul class="mb-0">
+                                @foreach (var att in _selectedDest.Attachments)
+                                {
+                                    <li>
+                                        @att.CategoryLabel — @att.Title
+                                        @if (att.HasFile)
+                                        {
+                                            <a href="@att.RelativePath" target="_blank" rel="noopener">(@(att.FileName ?? "PDF"))</a>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        </dd>
+                    }
+                </dl>
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label">Notes d'acceptation (optionnel)</label>
+                        <InputTextArea class="form-control" rows="2" @bind-Value="_acceptNotes" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Motif de refus</label>
+                        <InputTextArea class="form-control" rows="2" @bind-Value="_refusalReason" placeholder="Obligatoire en cas de refus" />
+                    </div>
+                    <div class="col-12 d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-success" disabled="@_busy" @onclick="AcceptAsync">Accepter</button>
+                        <button type="button" class="btn btn-outline-danger" disabled="@_busy" @onclick="RefuseAsync">Refuser</button>
+                    </div>
+                </div>
+            </div>
+        }
+    }
+</section>
+
+@code {
+    private List<ParkPendingTransferDto> _originRows = new();
+    private List<DestinationValidationTransferDto> _destRows = new();
+    private List<EtablissementOptionDto> _destinations = new();
+    private List<ServiceHospitalOptionDto> _services = new();
+
+    private ParkPendingTransferDto? _selectedOrigin;
+    private DestinationValidationTransferDto? _selectedDest;
+    private int? _selectedOriginId;
+    private int? _selectedDestId;
+
+    private int _newDestEtabId;
+    private int _newDestServiceId;
+    private string? _acceptNotes;
+    private string _refusalReason = string.Empty;
+
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+    private string? _message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ReloadAsync();
+        TrySelectFromQuery();
+    }
+
+    private void TrySelectFromQuery()
+    {
+        var uri = Nav.ToAbsoluteUri(Nav.Uri);
+        if (!QueryHelpers.ParseQuery(uri.Query).TryGetValue("transferId", out var tid)
+            || !int.TryParse(tid.FirstOrDefault(), out var transferId))
+        {
+            return;
+        }
+
+        var origin = _originRows.FirstOrDefault(r => r.TransferId == transferId);
+        if (origin is not null)
+        {
+            SelectOrigin(origin);
+            return;
+        }
+
+        var dest = _destRows.FirstOrDefault(r => r.TransferId == transferId);
+        if (dest is not null)
+        {
+            SelectDest(dest);
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        _loading = true;
+        _error = null;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _originRows = (await TransferSvc.ListOriginInitiationWorkflowAsync(state.User)).ToList();
+        _destRows = (await TransferSvc.ListPendingValidationAtDestinationAsync(state.User)).ToList();
+        _destinations = (await TransferSvc.ListDestinationEstablishmentsAsync(state.User)).ToList();
+        _services = (await TransferSvc.ListDestinationServicesAsync()).ToList();
+
+        if (_selectedOriginId is int oid && _originRows.All(r => r.TransferId != oid))
+        {
+            _selectedOrigin = null;
+            _selectedOriginId = null;
+        }
+
+        if (_selectedDestId is int did && _destRows.All(r => r.TransferId != did))
+        {
+            _selectedDest = null;
+            _selectedDestId = null;
+        }
+
+        _loading = false;
+    }
+
+    private void SelectOrigin(ParkPendingTransferDto row)
+    {
+        _selectedOrigin = row;
+        _selectedOriginId = row.TransferId;
+        _selectedDest = null;
+        _selectedDestId = null;
+        _newDestEtabId = row.DestinationEtablissementId;
+        _newDestServiceId = row.DestinationServiceHospitalId ?? 0;
+        _error = null;
+        _message = null;
+    }
+
+    private void SelectDest(DestinationValidationTransferDto row)
+    {
+        _selectedDest = row;
+        _selectedDestId = row.TransferId;
+        _selectedOrigin = null;
+        _selectedOriginId = null;
+        _acceptNotes = null;
+        _refusalReason = string.Empty;
+        _error = null;
+        _message = null;
+    }
+
+    private async Task RequestValidationAsync()
+    {
+        if (_selectedOrigin is null)
+        {
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        _message = null;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            var (ok, err) = await TransferSvc.RequestValidationAsync(
+                new RequestTransferValidationCommand { TransferId = _selectedOrigin.TransferId },
+                state.User);
+            if (!ok)
+            {
+                _error = err;
+                return;
+            }
+
+            _message = "Demande de validation envoyée — le transfert quitte votre boîte d'actions.";
+            _selectedOrigin = null;
+            _selectedOriginId = null;
+            await ReloadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ChangeDestinationAsync()
+    {
+        if (_selectedOrigin is null)
+        {
+            return;
+        }
+
+        if (_newDestEtabId <= 0 || _newDestServiceId <= 0)
+        {
+            _error = "Sélectionnez le nouvel HP et le service de destination.";
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        _message = null;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            var (ok, err) = await TransferSvc.ChangeDestinationAndRequestValidationAsync(
+                new ChangeTransferDestinationCommand
+                {
+                    TransferId = _selectedOrigin.TransferId,
+                    DestinationEtablissementId = _newDestEtabId,
+                    DestinationServiceHospitalId = _newDestServiceId,
+                },
+                state.User);
+            if (!ok)
+            {
+                _error = err;
+                return;
+            }
+
+            _message = "Nouvelle demande envoyée au HP destination sélectionné (même dossier de transfert).";
+            _selectedOrigin = null;
+            _selectedOriginId = null;
+            await ReloadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ResendSameDestinationAsync()
+    {
+        if (_selectedOrigin is null)
+        {
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        _message = null;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            var (ok, err) = await TransferSvc.ResendValidationAsync(
+                new ResendTransferValidationCommand { TransferId = _selectedOrigin.TransferId },
+                state.User);
+            if (!ok)
+            {
+                _error = err;
+                return;
+            }
+
+            _message = "Demande renvoyée au même HP destination.";
+            _selectedOrigin = null;
+            _selectedOriginId = null;
+            await ReloadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task AcceptAsync()
+    {
+        if (_selectedDest is null)
+        {
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        _message = null;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            var (ok, err) = await TransferSvc.AcceptTransferAsync(
+                new AcceptTransferValidationCommand
+                {
+                    TransferId = _selectedDest.TransferId,
+                    Notes = _acceptNotes,
+                },
+                state.User);
+            if (!ok)
+            {
+                _error = err;
+                return;
+            }
+
+            _message = "Transfert accepté — le HP émetteur peut affecter l'ambulance.";
+            _selectedDest = null;
+            _selectedDestId = null;
+            await ReloadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RefuseAsync()
+    {
+        if (_selectedDest is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_refusalReason))
+        {
+            _error = "Le motif de refus est obligatoire.";
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        _message = null;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            var (ok, err) = await TransferSvc.RefuseTransferAsync(
+                new RefuseTransferValidationCommand
+                {
+                    TransferId = _selectedDest.TransferId,
+                    RefusalReason = _refusalReason,
+                },
+                state.User);
+            if (!ok)
+            {
+                _error = err;
+                return;
+            }
+
+            _message = "Transfert refusé — le HP émetteur est notifié.";
+            _selectedDest = null;
+            _selectedDestId = null;
+            await ReloadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

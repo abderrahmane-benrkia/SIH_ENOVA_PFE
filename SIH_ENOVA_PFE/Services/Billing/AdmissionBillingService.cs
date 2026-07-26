@@ -543,6 +543,11 @@ public sealed class AdmissionBillingService
     public async Task<(bool Ok, string? Error)> EncashAdvanceAsync(
         int advanceId, int admissionId, int patientId, string paymentMethod, string cashRegister, string? rubrique, ClaimsPrincipal user, CancellationToken ct)
     {
+        if (!Rbac.CanPerformRegieEncaissement(user.FindFirstValue(System.Security.Claims.ClaimTypes.Role)))
+        {
+            return (false, "Encaissement réservé au régisseur (module Régie).");
+        }
+
         if (!await EnsureAdmissionAccessAsync(admissionId, patientId, user, ct))
         {
             return (false, "Accès refusé.");

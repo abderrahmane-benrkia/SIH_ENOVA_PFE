@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SIH_ENOVA_PFE.Data;
+using SIH_ENOVA_PFE.Services.Admin;
+using SIH_ENOVA_PFE.Services.Auth;
 using SIH_ENOVA_PFE.Services.Security;
 
 namespace SIH_ENOVA_PFE.Services.Profile;
@@ -16,11 +18,16 @@ public sealed record UserProfileDto(
 public sealed class ProfileService
 {
     private readonly IDbContextFactory<ApplicationDbContext> _dbFactory;
+    private readonly AuthSessionRefreshService _sessionRefresh;
     private readonly ILogger<ProfileService> _logger;
 
-    public ProfileService(IDbContextFactory<ApplicationDbContext> dbFactory, ILogger<ProfileService> logger)
+    public ProfileService(
+        IDbContextFactory<ApplicationDbContext> dbFactory,
+        AuthSessionRefreshService sessionRefresh,
+        ILogger<ProfileService> logger)
     {
         _dbFactory = dbFactory;
+        _sessionRefresh = sessionRefresh;
         _logger = logger;
     }
 
@@ -59,9 +66,14 @@ public sealed class ProfileService
             return (false, "Le mot de passe actuel est obligatoire.");
         }
 
-        if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 8)
+        if (PasswordRules.IsReservedInitialPassword(newPassword))
         {
-            return (false, "Le nouveau mot de passe doit contenir au moins 8 caractères.");
+            return (false, PasswordRules.ReservedInitialPasswordHint);
+        }
+
+        if (!PasswordRules.IsStrong(newPassword))
+        {
+            return (false, PasswordRules.RequirementsHint);
         }
 
         if (!string.Equals(newPassword, confirmPassword, StringComparison.Ordinal))
@@ -98,7 +110,62 @@ public sealed class ProfileService
             PasswordHasher.DescribeStoredHashForLog(newHash));
 
         u.PasswordHash = newHash;
+        u.MustChangePassword = false;
+        u.PasswordChangedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
+        await _sessionRefresh.RefreshSignInAsync(userId, ct: ct);
+        return (true, null);
+    }
+
+    /// <summary>Première connexion : définition du mot de passe personnel (sans saisie de l'ancien).</summary>
+    public async Task<(bool Ok, string? Error)> CompleteMandatoryPasswordChangeAsync(
+        int userId,
+        string newPassword,
+        string confirmPassword,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(newPassword))
+        {
+            return (false, "Le nouveau mot de passe est obligatoire.");
+        }
+
+        if (!string.Equals(newPassword, confirmPassword, StringComparison.Ordinal))
+        {
+            return (false, "La confirmation ne correspond pas au nouveau mot de passe.");
+        }
+
+        if (PasswordRules.IsReservedInitialPassword(newPassword))
+        {
+            return (false, PasswordRules.ReservedInitialPasswordHint);
+        }
+
+        if (!PasswordRules.IsStrong(newPassword))
+        {
+            return (false, PasswordRules.RequirementsHint);
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var u = await db.Users.FirstOrDefaultAsync(x => x.Id == userId, ct);
+        if (u is null)
+        {
+            return (false, "Utilisateur introuvable.");
+        }
+
+        if (!u.MustChangePassword)
+        {
+            return (false, "Aucun changement de mot de passe obligatoire.");
+        }
+
+        u.PasswordHash = PasswordHasher.Hash(newPassword);
+        u.MustChangePassword = false;
+        u.PasswordChangedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+
+        if (!await _sessionRefresh.RefreshSignInAsync(userId, ct: ct))
+        {
+            return (false, "Session non mise à jour. Reconnectez-vous avec votre nouveau mot de passe.");
+        }
+
         return (true, null);
     }
 }

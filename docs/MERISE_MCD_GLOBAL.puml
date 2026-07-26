@@ -1,0 +1,427 @@
+@startuml MERISE_MCD_GLOBAL
+
+' MCD Global Merise — eSanté Maroc (PFE)
+' Notation : entité · association nommée · cardinalités (x,y) visibles sur chaque branche
+' Modules : Référentiel · Dossier médical · Hospitalisation · Facturation/Régie · Parc automobile
+
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 9
+skinparam nodesep 35
+skinparam ranksep 30
+skinparam entity {
+  BackgroundColor #FEFEFE
+  BorderColor #2C3E50
+  FontSize 9
+}
+skinparam package {
+  BackgroundColor #F8FAFC
+  BorderColor #5D6D7E
+  FontStyle bold
+}
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 1.1
+
+title MCD Global Merise — eSanté Maroc\n(SIH_ENOVA_PFE · modèle unique multi-établissements)
+
+' =============================================================================
+' DOMAINE 1 — RÉFÉRENTIEL
+' =============================================================================
+
+package "Référentiel" #E8F4FD {
+
+  entity "ETABLISSEMENT" as ETAB {
+    * **#NumEtab** : INT
+    --
+    Code : NVARCHAR(50)
+    Nom : NVARCHAR(200)
+    Ville : NVARCHAR(120)
+    Type : NVARCHAR(80)
+    Adresse : NVARCHAR(300)
+    Telephone : NVARCHAR(40)
+    Statut : NVARCHAR(40)
+    DateCreation : DATETIME
+  }
+
+  entity "SERVICE_HOSPITALIER" as SVC {
+    * **#NumService** : INT
+    --
+    Code : NVARCHAR(50)
+    Nom : NVARCHAR(200)
+    Type : NVARCHAR(80)
+    Statut : NVARCHAR(40)
+  }
+
+  entity "ORGANISME_PAYEUR" as ORG {
+    * **#NumOrganisme** : INT
+    --
+    Code : NVARCHAR(50)
+    Libelle : NVARCHAR(200)
+    TauxPriseEnCharge : DECIMAL(18,2)
+    Statut : NVARCHAR(40)
+  }
+
+  entity "PATIENT" as PAT {
+    * **#NumPatient** : INT
+    --
+    IPP : NVARCHAR(40)
+    Nom : NVARCHAR(80)
+    Prenom : NVARCHAR(80)
+    CIN : NVARCHAR(20)
+    DateNaissance : DATE
+    Sexe : NVARCHAR(20)
+    Telephone : NVARCHAR(30)
+    Adresse : NVARCHAR(300)
+    Ville : NVARCHAR(120)
+    Email : NVARCHAR(200)
+    GroupeSanguin : NVARCHAR(10)
+    Allergies : NVARCHAR(500)
+    MaladiesChroniques : NVARCHAR(500)
+    TypeDebiteur : NVARCHAR(40)
+    Statut : NVARCHAR(40)
+    DateCreation : DATETIME
+  }
+
+  entity "ADMISSION" as ADM {
+    * **#NumAdmission** : INT
+    --
+    NumeroAdmission : NVARCHAR(32)
+    MotifAdmission : NVARCHAR(200)
+    TypeAdmission : NVARCHAR(120)
+    DateAdmission : DATE
+    DateCloture : DATE
+    StatutAdmission : NVARCHAR(40)
+    MontantTotal : DECIMAL(18,2)
+    PartOrganisme : DECIMAL(18,2)
+    PartPatient : DECIMAL(18,2)
+  }
+
+  ETAB ||--o{ SVC : **APPARTENIR**\n(1,1) — (0,N)
+  ETAB ||--o{ PAT : **DETENIR**\n(1,1) — (0,N)
+  ETAB ||--o{ ADM : **HEBERGER**\n(1,1) — (0,N)
+  SVC ||--o{ ADM : **ORIENTER**\n(1,1) — (0,N)
+  ORG o|--o{ ADM : **COUVRIR**\n(0,1) — (0,N)
+  PAT ||--o{ ADM : **SUBIR**\n(1,1) — (0,N)
+}
+
+' =============================================================================
+' DOMAINE 2 — DOSSIER MÉDICAL
+' =============================================================================
+
+package "Dossier médical" #FFF8E7 {
+
+  entity "DOSSIER_MEDICAL" as DOS {
+    * **#NumDossier** : INT
+    --
+    DateCreation : DATETIME
+    Statut : NVARCHAR(40)
+    ResumeClinique : NVARCHAR(2000)
+    DateDerniereMiseAJour : DATETIME
+  }
+
+  entity "CONSULTATION" as CON {
+    * **#NumConsultation** : INT
+    --
+    DateConsultation : DATETIME
+    Motif : NVARCHAR(500)
+    Symptomes : NVARCHAR(1000)
+    Diagnostic : NVARCHAR(2000)
+    GraviteDiagnostic : NVARCHAR(40)
+    Observation : NVARCHAR(4000)
+    Decision : NVARCHAR(40)
+    StatutConsultation : NVARCHAR(40)
+    DateDebut : DATETIME
+    DateFin : DATETIME
+  }
+
+  entity "ANTECEDENT_MEDICAL" as AMH {
+    * **#NumAntecedent** : INT
+    --
+    Categorie : NVARCHAR(60)
+    Libelle : NVARCHAR(500)
+    Description : NVARCHAR(2000)
+    DateDebut : DATE
+    DateFin : DATE
+    Statut : NVARCHAR(40)
+    DateEnregistrement : DATETIME
+  }
+
+  entity "ORDONNANCE" as ORD {
+    * **#NumOrdonnance** : INT
+    --
+    DatePrescription : DATETIME
+    Statut : NVARCHAR(40)
+    Observations : NVARCHAR(1000)
+    DateImpression : DATETIME
+  }
+
+  entity "EXAMEN_DEMANDE" as EXA {
+    * **#NumExamen** : INT
+    --
+    TypeExamen : NVARCHAR(120)
+    Libelle : NVARCHAR(300)
+    Priorite : NVARCHAR(40)
+    Statut : NVARCHAR(40)
+    DateDemande : DATETIME
+    DateResultat : DATETIME
+    Resultat : NVARCHAR(2000)
+  }
+
+  entity "AVIS_SPECIALISTE" as AVS {
+    * **#NumAvis** : INT
+    --
+    Motif : NVARCHAR(500)
+    Reponse : NVARCHAR(2000)
+    Statut : NVARCHAR(40)
+    DateDemande : DATETIME
+    DateReponse : DATETIME
+  }
+
+  PAT ||--|| DOS : **POSSEDER**\n(1,1) — (1,1)
+  DOS ||--o{ CON : **ARCHIVER**\n(1,1) — (0,N)
+  ADM ||--o{ CON : **GENERER**\n(1,1) — (0,N)
+  PAT ||--o{ AMH : **HISTORISER**\n(1,1) — (0,N)
+  CON ||--o| ORD : **PRESCRIRE**\n(1,1) — (0,1)
+  CON ||--o{ EXA : **DEMANDER**\n(1,1) — (0,N)
+  CON ||--o{ AVS : **SOLliciter**\n(1,1) — (0,N)
+  SVC o|--o{ AVS : **CONSULTER_POUR**\n(0,1) — (0,N)
+}
+
+' =============================================================================
+' DOMAINE 3 — HOSPITALISATION
+' =============================================================================
+
+package "Hospitalisation" #F5F0FF {
+
+  entity "SEJOUR" as SEJ {
+    * **#NumSejour** : INT
+    --
+    DateEntree : DATETIME
+    DateSortiePrevue : DATETIME
+    DateSortieReelle : DATETIME
+    TypeHospitalisation : NVARCHAR(60)
+    Motif : NVARCHAR(500)
+    Statut : NVARCHAR(40)
+  }
+
+  entity "CHAMBRE" as CHA {
+    * **#NumChambre** : INT
+    --
+    Code : NVARCHAR(40)
+    Type : NVARCHAR(60)
+    Capacite : INT
+    Statut : NVARCHAR(40)
+  }
+
+  entity "LIT" as LIT {
+    * **#NumLit** : INT
+    --
+    Code : NVARCHAR(40)
+    Statut : NVARCHAR(40)
+  }
+
+  entity "MOUVEMENT_SEJOUR" as MVS {
+    * **#NumMouvement** : INT
+    --
+    TypeMouvement : NVARCHAR(60)
+    DateMouvement : DATETIME
+    Motif : NVARCHAR(500)
+    Observation : NVARCHAR(1000)
+  }
+
+  ADM ||--o| SEJ : **DECLENCHER**\n(1,1) — (0,1)
+  PAT ||--o{ SEJ : **SEJOURNER**\n(1,1) — (0,N)
+  SVC ||--o{ SEJ : **ACCUEILLIR**\n(1,1) — (0,N)
+  ETAB ||--o{ SEJ : **LOCALISER_SEJOUR**\n(1,1) — (0,N)
+  ETAB ||--o{ CHA : **LOCALISER_CHAMBRE**\n(1,1) — (0,N)
+  SVC ||--o{ CHA : **RATTACHER**\n(1,1) — (0,N)
+  CHA ||--|{ LIT : **CONTENIR**\n(1,1) — (1,N)
+  SEJ o|--o| LIT : **OCCUPER**\n(1,1) — (0,1)
+  SEJ ||--o{ MVS : **EVOLUER**\n(1,1) — (0,N)
+}
+
+' =============================================================================
+' DOMAINE 4 — FACTURATION / RÉGIE
+' =============================================================================
+
+package "Facturation / Régie" #D5F5E3 {
+
+  entity "FACTURE" as FAC {
+    * **#NumFacture** : INT
+    --
+    NumeroFacture : NVARCHAR(40)
+    DateCreation : DATETIME
+    MontantTotal : DECIMAL(18,2)
+    PartPatient : DECIMAL(18,2)
+    PartOrganisme : DECIMAL(18,2)
+    Statut : NVARCHAR(40)
+    EstImprimee : BIT
+  }
+
+  entity "LIGNE_FACTURE" as LGF {
+    * **#NumLigne** : INT
+    --
+    Libelle : NVARCHAR(300)
+    CodePrestation : NVARCHAR(50)
+    Quantite : INT
+    PrixUnitaire : DECIMAL(18,2)
+    Montant : DECIMAL(18,2)
+    PartPatient : DECIMAL(18,2)
+    PartOrganisme : DECIMAL(18,2)
+  }
+
+  entity "ENCAISSEMENT" as ENC {
+    * **#NumEncaissement** : INT
+    --
+    Montant : DECIMAL(18,2)
+    ModePaiement : NVARCHAR(40)
+    TypeEncaissement : NVARCHAR(40)
+    DateEncaissement : DATETIME
+    NumeroQuittance : NVARCHAR(80)
+    Reference : NVARCHAR(120)
+    Statut : NVARCHAR(40)
+  }
+
+  entity "VERSEMENT" as VER {
+    * **#NumVersement** : INT
+    --
+    MontantEspeces : DECIMAL(18,2)
+    MontantCheque : DECIMAL(18,2)
+    MontantCarte : DECIMAL(18,2)
+    MontantVirement : DECIMAL(18,2)
+    DateVersement : DATETIME
+    NumeroRecu : NVARCHAR(80)
+    Statut : NVARCHAR(40)
+    DateCreation : DATETIME
+  }
+
+  ADM ||--o{ FAC : **FACTURER**\n(1,1) — (0,N)
+  PAT ||--o{ FAC : **CONCERNER**\n(1,1) — (0,N)
+  ORG o|--o{ FAC : **PARTICIPER**\n(0,1) — (0,N)
+  ETAB ||--o{ FAC : **EMETTRE_FACTURE**\n(1,1) — (0,N)
+  FAC ||--|{ LGF : **DETAILLER**\n(1,1) — (1,N)
+  FAC ||--o{ ENC : **REGLER**\n(1,1) — (0,N)
+  ADM ||--o{ ENC : **PAYER**\n(1,1) — (0,N)
+  ETAB ||--o{ VER : **CENTRALISER**\n(1,1) — (0,N)
+}
+
+' =============================================================================
+' DOMAINE 5 — PARC AUTOMOBILE / TRANSFERTS
+' =============================================================================
+
+package "Parc automobile" #F5F0E8 {
+
+  entity "AMBULANCE" as AMB {
+    * **#NumAmbulance** : INT
+    --
+    Immatriculation : NVARCHAR(20)
+    Marque : NVARCHAR(60)
+    Modele : NVARCHAR(60)
+    Annee : INT
+    Kilometrage : INT
+    TypeCarburant : NVARCHAR(30)
+    Statut : NVARCHAR(40)
+    DateExpirationAssurance : DATE
+    DateExpirationVisiteTechnique : DATE
+  }
+
+  entity "CHAUFFEUR" as CHF {
+    * **#NumChauffeur** : INT
+    --
+    Nom : NVARCHAR(80)
+    Prenom : NVARCHAR(80)
+    Matricule : NVARCHAR(40)
+    CIN : NVARCHAR(20)
+    Telephone : NVARCHAR(30)
+    Statut : NVARCHAR(40)
+  }
+
+  entity "MISSION_AMBULANCE" as MIS {
+    * **#NumMission** : INT
+    --
+    Destination : NVARCHAR(300)
+    LieuPriseEnCharge : NVARCHAR(300)
+    DateDepart : DATETIME
+    DateRetour : DATETIME
+    Priorite : NVARCHAR(40)
+    Statut : NVARCHAR(40)
+    KmDepart : INT
+    KmRetour : INT
+    ObservationsTransport : NVARCHAR(1000)
+  }
+
+  entity "TRANSFERT_INTER_HOSPITALIER" as TRF {
+    * **#NumTransfert** : INT
+    --
+    Motif : NVARCHAR(500)
+    Urgence : NVARCHAR(20)
+    Statut : NVARCHAR(40)
+    SyntheseClinique : NVARCHAR(2000)
+    DateInitiation : DATETIME
+    DateDemandeValidation : DATETIME
+    DateDecision : DATETIME
+    DateDepart : DATETIME
+    DateReception : DATETIME
+    MotifRefus : NVARCHAR(1000)
+    NotesDecision : NVARCHAR(1000)
+  }
+
+  ETAB ||--o{ AMB : **EQUIPER**\n(1,1) — (0,N)
+  ETAB ||--o{ CHF : **EMPLOYER**\n(1,1) — (0,N)
+  AMB ||--o{ MIS : **AFFECTER**\n(1,1) — (0,N)
+  CHF ||--o{ MIS : **PILOTER**\n(1,1) — (0,N)
+  PAT ||--o{ TRF : **TRANSFERER**\n(1,1) — (0,N)
+  ETAB ||--o{ TRF : **EMETTRE**\n(1,1) — (0,N)\n[rôle origine]
+  ETAB ||--o{ TRF : **RECEVOIR**\n(1,1) — (0,N)\n[rôle destination]
+  ADM o|--o{ TRF : **ORIGINER**\n(0,1) — (0,N)
+  SVC o|--o{ TRF : **CIBLER**\n(0,1) — (0,N)
+  CON o|--o{ TRF : **INITIER**\n(0,1) — (0,N)
+  TRF o|--o| MIS : **REQUERIR**\n(0,1) — (0,1)
+}
+
+' =============================================================================
+' MISE EN PAGE — ordre de lecture (éviter croisements excessifs)
+' =============================================================================
+
+ETAB -[hidden]right- SVC
+SVC -[hidden]right- ORG
+ORG -[hidden]right- PAT
+PAT -[hidden]right- ADM
+
+ADM -[hidden]down- DOS
+DOS -[hidden]right- CON
+CON -[hidden]right- AMH
+AMH -[hidden]right- ORD
+ORD -[hidden]right- EXA
+EXA -[hidden]right- AVS
+
+ADM -[hidden]down- SEJ
+SEJ -[hidden]right- CHA
+CHA -[hidden]right- LIT
+LIT -[hidden]right- MVS
+
+ADM -[hidden]down- FAC
+FAC -[hidden]right- LGF
+LGF -[hidden]right- ENC
+ENC -[hidden]right- VER
+
+ETAB -[hidden]down- AMB
+AMB -[hidden]right- CHF
+CHF -[hidden]right- MIS
+MIS -[hidden]right- TRF
+
+legend bottom left
+  **Lecture des cardinalités Merise**
+  |= Symbole PlantUML |= Merise |
+  | \\|\\| | (1,1) |
+  | o\\| | (0,1) |
+  | \\|{ | (1,N) |
+  | o{ | (0,N) |
+  |--
+  | **#** | Identifiant / clé primaire |
+  | Association nommée | Verbe métier en gras sur la relation |
+  | Entités centrales | PATIENT · ADMISSION · CONSULTATION · TRANSFERT |
+endlegend
+
+@enduml

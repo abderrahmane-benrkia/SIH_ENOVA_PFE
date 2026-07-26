@@ -5,6 +5,7 @@
 
 @using System.ComponentModel.DataAnnotations
 @using System.Text.Json
+@using System.Text.Json.Serialization
 @using System.Threading
 @using Microsoft.AspNetCore.Components
 @using Microsoft.JSInterop
@@ -32,10 +33,10 @@
                 <p class="hero-tagline">@AppBranding.TaglineFr</p>
                 <div class="hero-divider" aria-hidden="true"></div>
                 <ul class="hero-bullets">
-                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Accès sécurisé multi-établissements</span></li>
-                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Parcours patient intégré</span></li>
-                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Hospitalisation &amp; facturation</span></li>
-                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Conçu pour les établissements marocains</span></li>
+                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Accès par établissement</span></li>
+                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Dossier patient et admissions</span></li>
+                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Hospitalisation et facturation</span></li>
+                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Conforme aux pratiques des hôpitaux marocains</span></li>
                 </ul>
             </div>
         </section>
@@ -46,11 +47,11 @@
                     <div class="login-header-mark" aria-hidden="true">
                         <AppLogo Size="AppLogoSize.Icon" Format="AppLogoFormat.Icon" />
                     </div>
-                    <div class="login-brand">Connexion Sécurisée</div>
-                    <div class="login-subtitle">Accédez à votre espace professionnel</div>
+                    <div class="login-brand">Connexion</div>
+                    <div class="login-subtitle">Saisissez vos identifiants pour accéder à l'application</div>
                 </div>
 
-        <EditForm Model="_model" OnValidSubmit="HandleSubmitAsync" FormName="LoginForm" class="login-form">
+        <EditForm Model="_model" OnValidSubmit="HandleSubmitAsync" FormName="LoginForm" class="login-form" autocomplete="on">
             <DataAnnotationsValidator />
 
             @if (_showAuthError)
@@ -68,7 +69,7 @@
             }
 
             <div class="field">
-                <label class="field-label" for="username">Identifiant</label>
+                <label class="field-label" for="username">Identifiant <FormRequiredMark /></label>
                 <div class="field-input-wrap">
                     <span class="field-icon--lead" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -77,17 +78,21 @@
                         </svg>
                     </span>
                     <InputText id="username"
+                               name="username"
                                class="field-input"
                                @bind-Value="_model.Username"
                                @bind-Value:after="ScheduleLoadAssignmentAsync"
                                disabled="@_submitting"
-                               autocomplete="username" />
+                               autocomplete="username"
+                               autocapitalize="off"
+                               autocorrect="off"
+                               spellcheck="false" />
                 </div>
                 <ValidationMessage For="() => _model.Username" />
             </div>
 
             <div class="field">
-                <label class="field-label" for="password">Mot de passe</label>
+                <label class="field-label" for="password">Mot de passe <FormRequiredMark /></label>
                 <div class="field-input-wrap field-input-wrap--password">
                     <span class="field-icon--lead" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -96,10 +101,11 @@
                         </svg>
                     </span>
                     <InputText id="password"
+                               name="password"
                                class="field-input"
                                type="@(_showPassword ? "text" : "password")"
                                @bind-Value="_model.Password"
-                               disabled="@(_submitting || _assigning)"
+                               disabled="@_submitting"
                                autocomplete="current-password" />
                     <button type="button"
                             class="icon-btn"
@@ -127,8 +133,8 @@
 
             <div class="field field--remember">
                 <label class="login-remember" for="remember-me">
-                    <input id="remember-me" type="checkbox" class="form-check-input" @bind="_rememberMe" disabled="@(_submitting || _assigning)" />
-                    <span>Se souvenir de moi sur cet appareil</span>
+                    <input id="remember-me" type="checkbox" class="form-check-input" @bind="_rememberMe" disabled="@_submitting" />
+                    <span>Se souvenir de mon identifiant sur cet appareil</span>
                 </label>
             </div>
 
@@ -168,7 +174,7 @@
                 </div>
             </div>
 
-            <button type="submit" class="login-btn" disabled="@(_submitting || _assigning)">
+            <button type="submit" class="login-btn" disabled="@_submitting">
                 @if (_submitting)
                 {
                     <span class="login-btn-inner">
@@ -181,10 +187,6 @@
                     <span>Connexion</span>
                 }
             </button>
-
-            <div class="login-forgot-wrap">
-                <button type="button" class="login-forgot">Mot de passe oublié ?</button>
-            </div>
         </EditForm>
 
                 <div class="login-footer">
@@ -200,7 +202,6 @@
     private bool _rememberMe;
     private bool _showPassword;
     private bool _submitting;
-    private bool _assigning;
     private bool _hardNavigateIssued;
     private bool _showAuthError;
     private bool _showInactive;
@@ -211,13 +212,41 @@
     private readonly object _assignmentLock = new();
     private CancellationTokenSource? _assignmentDebounceCts;
 
+    private bool _rememberHydrated;
+
     private void TogglePassword() => _showPassword = !_showPassword;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && !string.IsNullOrWhiteSpace(_model.Username))
+        if (_rememberHydrated)
         {
-            await LoadAssignmentCoreAsync();
+            return;
+        }
+
+        try
+        {
+            var saved = await Js.InvokeAsync<RememberedLoginState>("enovaAuth.loadRememberedLogin");
+            _rememberHydrated = true;
+
+            if (saved.Remember && !string.IsNullOrWhiteSpace(saved.Username))
+            {
+                _rememberMe = true;
+                _model.Username = saved.Username.Trim();
+                await LoadAssignmentCoreAsync();
+                await SafeStateHasChangedAsync();
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // Circuit interactif pas encore prêt — réessayer au prochain rendu.
+        }
+        catch (JSDisconnectedException)
+        {
+            _rememberHydrated = true;
+        }
+        catch (TaskCanceledException)
+        {
+            _rememberHydrated = true;
         }
     }
 
@@ -295,25 +324,24 @@
             return;
         }
 
-        _assigning = true;
-        ClearAlerts();
+        var username = _model.Username.Trim();
+        if (username.Length == 0)
+        {
+            _serviceText = string.Empty;
+            _unitText = string.Empty;
+            return;
+        }
+
         try
         {
-            try
-            {
-                await PopulateAssignmentFieldsAsync();
-            }
-            catch
-            {
-                // Chargement service/unité facultatif
-            }
-
-            await SafeStateHasChangedAsync();
+            await PopulateAssignmentFieldsAsync();
         }
-        finally
+        catch
         {
-            _assigning = false;
+            // Chargement service/unité facultatif
         }
+
+        await SafeStateHasChangedAsync();
     }
 
     private async Task HandleSubmitAsync()
@@ -368,7 +396,7 @@
                 loginResponse = await Js.InvokeAsync<JsonElement>(
                     "enovaAuth.postJson",
                     "/auth/login",
-                    new { username, password = _model.Password },
+                    new { username, password = _model.Password, rememberMe = _rememberMe },
                     token,
                     headerName);
             }
@@ -389,10 +417,24 @@
 
             if (payload.Success)
             {
+                try
+                {
+                    await Js.InvokeVoidAsync("enovaAuth.rememberLogin", username, _rememberMe);
+                }
+                catch (JSDisconnectedException)
+                {
+                }
+                catch (TaskCanceledException)
+                {
+                }
+
                 _hardNavigateIssued = true;
                 try
                 {
-                    Nav.NavigateTo("/menu", forceLoad: true);
+                    var target = payload.MustChangePassword
+                        ? "/auth/changer-mot-de-passe-obligatoire"
+                        : "/menu";
+                    Nav.NavigateTo(target, forceLoad: true);
                 }
                 catch (NavigationException)
                 {
@@ -531,7 +573,11 @@
         PropertyNameCaseInsensitive = true
     };
 
-    private sealed record LoginApiResponse(bool Success, string? Role, string? Error);
+    private sealed record LoginApiResponse(bool Success, string? Role, string? Error, bool MustChangePassword);
+
+    private sealed record RememberedLoginState(
+        [property: JsonPropertyName("remember")] bool Remember,
+        [property: JsonPropertyName("username")] string Username);
 
     private sealed class LoginModel
     {

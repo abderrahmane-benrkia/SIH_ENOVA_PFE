@@ -37,7 +37,10 @@ builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<AuthSessionRefreshService>();
+builder.Services.AddScoped<PasswordExpirationService>();
 builder.Services.AddScoped<ClientLogoutService>();
 builder.Services.AddScoped<MenuService>();
 builder.Services.AddScoped<EtablissementService>();
@@ -46,6 +49,7 @@ builder.Services.AddScoped<UserManagementService>();
 builder.Services.AddScoped<CurrentEstablishmentService>();
 builder.Services.AddScoped<NationalShellUi>();
 builder.Services.AddScoped<PatientService>();
+builder.Services.AddScoped<PatientMedicalHistoryService>();
 builder.Services.AddScoped<AdmissionService>();
 builder.Services.AddScoped<PrestationService>();
 builder.Services.AddScoped<FacturationService>();
@@ -58,6 +62,9 @@ builder.Services.AddScoped<VehicleMissionService>();
 builder.Services.AddScoped<MaintenanceService>();
 builder.Services.AddScoped<FuelService>();
 builder.Services.AddScoped<InterEstablishmentTransferService>();
+builder.Services.AddScoped<ConsultationInterEtabTransferService>();
+builder.Services.AddScoped<InterEtabTransferAttachmentStorage>();
+builder.Services.AddScoped<EstablishmentNotificationService>();
 builder.Services.AddScoped<ProfileService>();
 builder.Services.AddScoped<ModalDragInterop>();
 builder.Services.AddScoped<ConsultationPrintInterop>();
@@ -75,12 +82,23 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.AccessDeniedPath = "/access-denied";
         options.SlidingExpiration = true;
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.Cookie.SameSite = SameSiteMode.Lax;
     });
+
+builder.Services.AddScoped<IClaimsTransformation, RoleClaimsTransformation>();
 
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy(AuthPolicies.LegacyModulesRetired, policy =>
         policy.RequireAssertion(_ => false));
+    options.AddPolicy(AuthPolicies.RegieModuleAccess, policy =>
+        policy.RequireAssertion(ctx => ModuleAccessAuthorization.CanAccessRegieModule(ctx.User)));
+    options.AddPolicy(AuthPolicies.ParkAutoModuleAccess, policy =>
+        policy.RequireAssertion(ctx => ModuleAccessAuthorization.CanAccessParkAutoModule(ctx.User)));
+    options.AddPolicy(AuthPolicies.InterEtabTransferModuleAccess, policy =>
+        policy.RequireAssertion(ctx => ModuleAccessAuthorization.CanAccessInterEtabTransferModule(ctx.User)));
 });
 
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -94,8 +112,28 @@ using (var scope = app.Services.CreateScope())
 {
     var dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<ApplicationDbContext>>();
     var bootstrapLog = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("SIH_ENOVA_PFE.Auth.Bootstrap");
-    await using var db = await dbFactory.CreateDbContextAsync();
-    await AuthDataBootstrap.EnsureAsync(db, bootstrapLog);
+
+    await using (var db = await dbFactory.CreateDbContextAsync())
+    {
+        await AuthDataBootstrap.EnsureAsync(db, bootstrapLog);
+    }
+
+    var etabLog = scope.ServiceProvider.GetRequiredService<ILoggerFactory>()
+        .CreateLogger("SIH_ENOVA_PFE.EtabConsolidation");
+    await using (var db = await dbFactory.CreateDbContextAsync())
+    {
+        await EstablishmentConsolidationBootstrap.EnsureAsync(db, etabLog);
+    }
+
+    var transferNotifLog = scope.ServiceProvider.GetRequiredService<ILoggerFactory>()
+        .CreateLogger("SIH_ENOVA_PFE.TransferNotification");
+    await using (var db = await dbFactory.CreateDbContextAsync())
+    {
+        await TransferNotificationBootstrap.EnsureAsync(
+            db,
+            scope.ServiceProvider.GetRequiredService<EstablishmentNotificationService>(),
+            transferNotifLog);
+    }
 
     var workflowLog = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("SIH_ENOVA_PFE.WorkflowSimulation");
     await MoroccanHospitalWorkflowSimulation.EnsureAsync(scope.ServiceProvider, workflowLog);
@@ -115,21 +153,84 @@ app.UseAuthorization();
 
 app.Use(async (ctx, next) =>
 {
+    if (MustChangePasswordAccess.IsRequired(ctx.User))
+    {
+        var path = ctx.Request.Path.Value ?? string.Empty;
+        if (!MustChangePasswordAccess.IsHttpPathAllowed(path))
+        {
+            if (HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method))
+            {
+                ctx.Response.Redirect("/auth/changer-mot-de-passe-obligatoire");
+                return;
+            }
+
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+    }
+
+    await next();
+});
+
+app.Use(async (ctx, next) =>
+{
     if (ctx.User.Identity?.IsAuthenticated != true)
     {
         await next();
         return;
     }
 
-    var role = ctx.User.FindFirst(ClaimTypes.Role)?.Value;
-    if (!AgentHttpAccess.IsAgentRestrictedRole(role))
+    if (MustChangePasswordAccess.IsRequired(ctx.User))
+    {
+        await next();
+        return;
+    }
+
+    var expiresClaim = ctx.User.FindFirstValue(AppClaims.PasswordExpiresAtUtc);
+    if (!string.IsNullOrEmpty(expiresClaim)
+        && DateTime.TryParse(expiresClaim, null, System.Globalization.DateTimeStyles.RoundtripKind, out var expiresUtc)
+        && DateTime.UtcNow >= expiresUtc)
+    {
+        var idStr = ctx.User.FindFirstValue("UserId");
+        if (int.TryParse(idStr, out var userId))
+        {
+            var expirationSvc = ctx.RequestServices.GetRequiredService<PasswordExpirationService>();
+            await expirationSvc.EnsureExpirationEnforcedAsync(userId);
+        }
+
+        var path = ctx.Request.Path.Value ?? string.Empty;
+        if (!MustChangePasswordAccess.IsHttpPathAllowed(path))
+        {
+            if (HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method))
+            {
+                ctx.Response.Redirect("/auth/changer-mot-de-passe-obligatoire");
+                return;
+            }
+
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+    }
+
+    await next();
+});
+
+app.Use(async (ctx, next) =>
+{
+    if (ctx.User.Identity?.IsAuthenticated != true)
+    {
+        await next();
+        return;
+    }
+
+    if (!AgentHttpAccess.ShouldApplyAgentHttpRestrictions(ctx.User))
     {
         await next();
         return;
     }
 
     var path = ctx.Request.Path.Value ?? string.Empty;
-    if (AgentHttpAccess.IsHttpPathAllowedForAgent(path))
+    if (AgentHttpAccess.IsHttpPathAllowedForAgent(ctx.User, path))
     {
         await next();
         return;
@@ -154,6 +255,7 @@ app.MapPost("/auth/login", async Task<IResult> (
     HttpContext httpContext,
     IAntiforgery antiforgery,
     AuthService authService,
+    PasswordExpirationService passwordExpiration,
     IDbContextFactory<ApplicationDbContext> dbFactory,
     ILoggerFactory loggerFactory,
     [FromBody] LoginRequest? request) =>
@@ -199,28 +301,64 @@ app.MapPost("/auth/login", async Task<IResult> (
 
     var roleName = validation.RoleName ?? string.Empty;
 
-    var claims = new List<Claim>
+    User? loginUser;
+    await using (var dbLogin = await dbFactory.CreateDbContextAsync())
     {
-        new(ClaimTypes.NameIdentifier, validation.UserId.Value.ToString()),
-        new(ClaimTypes.Name, validation.Username ?? username),
-        new("UserId", validation.UserId.Value.ToString()),
-        new("Role", roleName),
-        new(ClaimTypes.GivenName, validation.DisplayName ?? string.Empty),
-        new(ClaimTypes.Role, roleName),
-    };
+        loginUser = await dbLogin.Users
+            .Include(u => u.HospitalUnit)
+            .Include(u => u.Role)
+            .FirstOrDefaultAsync(u => u.Id == validation.UserId.Value);
+    }
 
-    var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-    var principal = new ClaimsPrincipal(identity);
+    if (loginUser is null)
+    {
+        return Results.Json(new { success = false, error = "invalid_credentials" });
+    }
+
+    await using (var dbExpiry = await dbFactory.CreateDbContextAsync())
+    {
+        var tracked = await dbExpiry.Users
+            .Include(u => u.HospitalUnit)
+            .Include(u => u.Role)
+            .FirstOrDefaultAsync(u => u.Id == loginUser.Id);
+        if (tracked is not null)
+        {
+            loginUser = await passwordExpiration.EnsureExpirationEnforcedAsync(tracked, dbExpiry);
+        }
+    }
+
+    var canonicalRole = RoleClaimNormalizer.Normalize(roleName);
+    var portalProfile = HospitalOrgLabels.ResolvePortalProfile(canonicalRole, loginUser.HospitalUnit?.Name);
+    var expirationStatus = PasswordExpirationPolicy.Evaluate(
+        loginUser.PasswordChangedAt,
+        loginUser.CreatedAt,
+        loginUser.MustChangePassword);
+    IReadOnlyList<string> moduleRoutes;
+    await using (var dbMods = await dbFactory.CreateDbContextAsync())
+    {
+        moduleRoutes = await AuthSessionRefreshService.LoadAssignedModuleRoutesAsync(
+            dbMods, loginUser.Id, roleName);
+    }
+
+    var principal = AuthSessionRefreshService.BuildPrincipal(
+        loginUser, roleName, portalProfile, expirationStatus, moduleRoutes);
+
+    var rememberMe = request.RememberMe;
+    var authProps = new AuthenticationProperties
+    {
+        IsPersistent = rememberMe,
+        AllowRefresh = true,
+        IssuedUtc = DateTimeOffset.UtcNow,
+    };
+    if (rememberMe)
+    {
+        authProps.ExpiresUtc = DateTimeOffset.UtcNow.AddDays(30);
+    }
 
     await httpContext.SignInAsync(
         CookieAuthenticationDefaults.AuthenticationScheme,
         principal,
-        new AuthenticationProperties
-        {
-            IsPersistent = true,
-            AllowRefresh = true,
-            IssuedUtc = DateTimeOffset.UtcNow,
-        });
+        authProps);
 
     try
     {
@@ -240,7 +378,12 @@ app.MapPost("/auth/login", async Task<IResult> (
         // Best-effort: session is already established.
     }
 
-    return Results.Json(new { success = true, role = roleName });
+    return Results.Json(new
+    {
+        success = true,
+        role = roleName,
+        mustChangePassword = loginUser.MustChangePassword,
+    });
 }).AllowAnonymous();
 
 app.MapPost("/auth/logout", async Task<IResult> (HttpContext httpContext, ILoggerFactory loggerFactory) =>
@@ -260,6 +403,26 @@ app.MapGet("/api/billing/factures/{id:int}/pdf", async Task<IResult> (
     }
 
     var (ok, pdf, fileName, err) = await facturation.TryGetFacturePdfAsync(id, http.User);
+    if (!ok || pdf is null)
+    {
+        return Results.BadRequest(err ?? "pdf_error");
+    }
+
+    http.Response.Headers.ContentDisposition = $"inline; filename=\"{fileName ?? "facture.pdf"}\"";
+    return Results.File(pdf, "application/pdf");
+}).RequireAuthorization();
+
+app.MapGet("/api/billing/encaissements/{id:int}/quittance-pdf", async Task<IResult> (
+    int id,
+    HttpContext http,
+    RegieService regie) =>
+{
+    if (http.User.Identity is not { IsAuthenticated: true })
+    {
+        return Results.Unauthorized();
+    }
+
+    var (ok, pdf, fileName, err) = await regie.TryGetQuittancePdfAsync(id, http.User);
     if (!ok || pdf is null)
     {
         return Results.BadRequest(err ?? "pdf_error");
@@ -315,6 +478,40 @@ app.MapPost("/api/profile/change-password", async Task<IResult> (
     return Results.Json(new { ok = true });
 }).RequireAuthorization();
 
+app.MapPost("/api/profile/complete-mandatory-password-change", async Task<IResult> (
+    HttpContext http,
+    IAntiforgery antiforgery,
+    ProfileService profiles,
+    MandatoryPasswordChangeApiRequest body) =>
+{
+    try
+    {
+        await antiforgery.ValidateRequestAsync(http);
+    }
+    catch
+    {
+        return Results.Json(new { ok = false, error = "invalid_antiforgery" }, statusCode: StatusCodes.Status400BadRequest);
+    }
+
+    var idStr = http.User.FindFirst("UserId")?.Value ?? http.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    if (!int.TryParse(idStr, out var userId))
+    {
+        return Results.Json(new { ok = false, error = "unauthorized" }, statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    var (ok, err) = await profiles.CompleteMandatoryPasswordChangeAsync(
+        userId,
+        body.NewPassword ?? string.Empty,
+        body.ConfirmPassword ?? string.Empty);
+
+    if (!ok)
+    {
+        return Results.Json(new { ok = false, error = err ?? "error" }, statusCode: StatusCodes.Status400BadRequest);
+    }
+
+    return Results.Json(new { ok = true, redirectUrl = "/menu" });
+}).RequireAuthorization();
+
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
@@ -361,9 +558,14 @@ static void ClearAuthSession(HttpContext httpContext)
 
 internal sealed record LoginRequest(
     [property: JsonPropertyName("username")] string? Username,
-    [property: JsonPropertyName("password")] string? Password);
+    [property: JsonPropertyName("password")] string? Password,
+    [property: JsonPropertyName("rememberMe")] bool RememberMe = false);
 
 internal sealed record ChangePasswordApiRequest(
     [property: JsonPropertyName("currentPassword")] string? CurrentPassword,
+    [property: JsonPropertyName("newPassword")] string? NewPassword,
+    [property: JsonPropertyName("confirmPassword")] string? ConfirmPassword);
+
+internal sealed record MandatoryPasswordChangeApiRequest(
     [property: JsonPropertyName("newPassword")] string? NewPassword,
     [property: JsonPropertyName("confirmPassword")] string? ConfirmPassword);

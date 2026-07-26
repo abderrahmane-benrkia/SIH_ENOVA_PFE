@@ -1,7 +1,12 @@
+using SIH_ENOVA_PFE.Services.Auth;
+
 namespace SIH_ENOVA_PFE.Services.Admin;
 
 public static class PasswordRules
 {
+    public static bool IsReservedInitialPassword(string password) =>
+        string.Equals(password, AuthSeedDefaults.DefaultNewUserPassword, StringComparison.Ordinal);
+
     /// <summary>Règles « fortes » : 8+ caractères, majuscule, minuscule, chiffre, symbole.</summary>
     public static bool IsStrong(string password)
     {
@@ -27,4 +32,7 @@ public static class PasswordRules
 
     public static string RequirementsHint =>
         "Au moins 8 caractères, une majuscule, une minuscule, un chiffre et un symbole.";
+
+    public static string ReservedInitialPasswordHint =>
+        $"Le mot de passe « {AuthSeedDefaults.DefaultNewUserPassword} » est réservé à la première connexion ; choisissez un mot de passe personnel.";
 }

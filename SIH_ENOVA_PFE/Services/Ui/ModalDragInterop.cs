@@ -4,8 +4,8 @@ using Microsoft.JSInterop;
 namespace SIH_ENOVA_PFE.Services.Ui;
 
 /// <summary>
-/// Blazor interop for draggable ERP modals (<c>wwwroot/js/app-modal-drag.js</c>).
-/// Mark the drag handle with <c>data-app-modal-drag-handle</c> on the modal header.
+/// Interop Blazor pour les modales déplaçables (<c>wwwroot/js/app-modal-drag.js</c>).
+/// Poignée de déplacement : attribut <c>data-app-modal-drag-handle</c> sur l'en-tête.
 /// </summary>
 public sealed class ModalDragInterop(IJSRuntime jsRuntime)
 {
@@ -27,12 +27,25 @@ public sealed class ModalDragInterop(IJSRuntime jsRuntime)
     public ValueTask ResetAsync(ElementReference modalRoot, CancellationToken cancellationToken = default)
         => InvokeSafeAsync("AppModalDrag.reset", cancellationToken, modalRoot);
 
-    /// <summary>Scroll overlay/body to top and clear drag offsets so the header is visible on open.</summary>
+    /// <summary>Remonte le scroll et réinitialise le déplacement à l'ouverture.</summary>
     public ValueTask PrepareOpenAsync(
         ElementReference overlay,
         ElementReference modalRoot,
         CancellationToken cancellationToken = default)
         => InvokeSafeAsync("AppModalDrag.prepareOpen", cancellationToken, overlay, modalRoot);
+
+    /// <summary>Téléporte la modale hors du contenu scrollable et la centre dans le viewport.</summary>
+    public ValueTask PrepareCenteredOpenAsync(
+        ElementReference overlay,
+        ElementReference modalRoot,
+        CancellationToken cancellationToken = default)
+        => InvokeSafeAsync("AppModalDrag.prepareCenteredOpen", cancellationToken, overlay, modalRoot);
+
+    public ValueTask TeardownAdminModalAsync(
+        ElementReference overlay,
+        ElementReference modalRoot,
+        CancellationToken cancellationToken = default)
+        => InvokeSafeAsync("AppModalDrag.teardownAdminModal", cancellationToken, overlay, modalRoot);
 
     public ValueTask TeardownOverlayAsync(
         ElementReference overlay,
@@ -56,6 +69,10 @@ public sealed class ModalDragInterop(IJSRuntime jsRuntime)
         }
         catch (JSDisconnectedException)
         {
+        }
+        catch (InvalidOperationException)
+        {
+            // Prerender statique ou circuit non connecté — pas d'appel JS possible.
         }
         catch (JSException)
         {

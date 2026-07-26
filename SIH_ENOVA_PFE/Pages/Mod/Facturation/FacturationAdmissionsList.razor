@@ -1,12 +1,14 @@
 @page "/mod/facturation/admissions/list"
-@attribute [Authorize(Roles = $"{Rbac.Admins},{Rbac.Administratif},{Rbac.Pharmacien}")]
+@attribute [Authorize(Roles = Rbac.FacturationPortalRoles)]
 @layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
 @rendermode InteractiveServer
 
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Components.Authorization
 @using SIH_ENOVA_PFE.Components.Facturation
+@using SIH_ENOVA_PFE.Models
 @using SIH_ENOVA_PFE.Security
+@using SIH_ENOVA_PFE.Services.Admissions
 @using SIH_ENOVA_PFE.Services.Billing
 
 @inject FacturationService Facturation
@@ -73,18 +75,15 @@
                                 <td><strong>@r.AdmissionNumber</strong></td>
                                 <td>@r.PatientName</td>
                                 <td>@r.AdmissionDate.ToString("dd/MM/yyyy")</td>
-                                <td><span class="fact-adm-list__badge">@(string.IsNullOrWhiteSpace(r.AdmissionStatus) ? "—" : r.AdmissionStatus)</span></td>
+                                <td>
+                                    <span class="@AdmissionStatusBadgeClass(r.AdmissionStatus)">
+                                        @(string.IsNullOrWhiteSpace(r.AdmissionStatus) ? "—" : r.AdmissionStatus)
+                                    </span>
+                                </td>
                                 <td class="text-end">@r.TotalGlobal.ToString("N2")</td>
                                 <td class="text-end">@r.TotalPatient.ToString("N2")</td>
                                 <td>
-                                    @if (r.HasActiveFacture)
-                                    {
-                                        <span class="fact-adm-list__badge">Générée</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="fact-adm-list__badge">—</span>
-                                    }
+                                    <span class="@FactureBadgeClass(r)">@FactureLabel(r)</span>
                                 </td>
                                 <td class="text-end">
                                     <a class="btn btn-sm btn-primary"
@@ -124,5 +123,48 @@
         var state = await AuthState.GetAuthenticationStateAsync();
         _rows = (await Facturation.ListAdmissionsForModuleAsync(state.User, _search)).ToList();
         _loading = false;
+    }
+
+    private static string AdmissionStatusBadgeClass(string? status) => status switch
+    {
+        AdmissionWorkflowStatuses.Ouverte => "fact-adm-list__badge fact-adm-list__badge--status-open",
+        AdmissionWorkflowStatuses.Cloturee => "fact-adm-list__badge fact-adm-list__badge--status-closed",
+        _ => "fact-adm-list__badge fact-adm-list__badge--status-default",
+    };
+
+    private static string FactureLabel(AdmissionBillingCandidateDto row)
+    {
+        if (row.HasActiveFacture
+            || row.LatestFactureStatus is FactureStatuses.Generee
+                or FactureStatuses.PayeePartiellement
+                or FactureStatuses.Payee)
+        {
+            return "Générée";
+        }
+
+        if (string.Equals(row.LatestFactureStatus, FactureStatuses.Annulee, StringComparison.Ordinal))
+        {
+            return "Annulée";
+        }
+
+        return "—";
+    }
+
+    private static string FactureBadgeClass(AdmissionBillingCandidateDto row)
+    {
+        if (row.HasActiveFacture
+            || row.LatestFactureStatus is FactureStatuses.Generee
+                or FactureStatuses.PayeePartiellement
+                or FactureStatuses.Payee)
+        {
+            return "fact-adm-list__badge fact-adm-list__badge--facture-generated";
+        }
+
+        if (string.Equals(row.LatestFactureStatus, FactureStatuses.Annulee, StringComparison.Ordinal))
+        {
+            return "fact-adm-list__badge fact-adm-list__badge--facture-cancelled";
+        }
+
+        return "fact-adm-list__badge fact-adm-list__badge--facture-none";
     }
 }

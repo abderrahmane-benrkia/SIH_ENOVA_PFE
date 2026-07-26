@@ -18,9 +18,18 @@ public class Patient
     [MaxLength(80)]
     public string LastName { get; set; } = string.Empty;
 
-    [Required]
+    /// <summary>CIN marocaine — renseignée si <see cref="IdentityType"/> = CinMarocaine.</summary>
     [MaxLength(20)]
-    public string Cin { get; set; } = string.Empty;
+    public string? Cin { get; set; }
+
+    /// <summary>Type d'identité : CIN, passeport, tuteur, urgence provisoire.</summary>
+    [Required]
+    [MaxLength(30)]
+    public string IdentityType { get; set; } = PatientIdentityTypes.CinMarocaine;
+
+    /// <summary>N° passeport, CIN tuteur, ou autre référence selon le type.</summary>
+    [MaxLength(40)]
+    public string? IdentityReference { get; set; }
 
     public DateOnly BirthDate { get; set; }
 
@@ -107,4 +116,8 @@ public class Patient
     public ICollection<PatientEstablishmentShare> EstablishmentShares { get; set; } = new List<PatientEstablishmentShare>();
 
     public ICollection<PatientAdmission> Admissions { get; set; } = new List<PatientAdmission>();
+
+    public ICollection<PatientMedicalHistoryEntry> MedicalHistoryEntries { get; set; } = new List<PatientMedicalHistoryEntry>();
+
+    public ICollection<PatientClinicalRecord> ClinicalRecords { get; set; } = new List<PatientClinicalRecord>();
 }

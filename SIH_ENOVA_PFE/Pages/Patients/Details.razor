@@ -117,16 +117,16 @@
         else
         {
             <nav class="pat-dossier__tabs" aria-label="Sections dossier">
-                @if (_isMedicalStaff)
+                @if (_isMedecinClinical)
                 {
                     <button type="button" class="pat-dossier__tab @TabClass("parcours")" @onclick='() => SelectTab("parcours")'>Parcours patient</button>
                     <button type="button" class="pat-dossier__tab @TabClass("antecedents")" @onclick='() => SelectTab("antecedents")'>Antécédents</button>
                     <button type="button" class="pat-dossier__tab @TabClass("diagnostics")" @onclick='() => SelectTab("diagnostics")'>Diagnostics</button>
-                    <button type="button" class="pat-dossier__tab @TabClass("consultations")" @onclick='() => SelectTab("consultations")'>Consultations</button>
                     <button type="button" class="pat-dossier__tab @TabClass("bilans")" @onclick='() => SelectTab("bilans")'>Bilans</button>
                     <button type="button" class="pat-dossier__tab @TabClass("ordonnances")" @onclick='() => SelectTab("ordonnances")'>Ordonnances</button>
                     <button type="button" class="pat-dossier__tab @TabClass("avis")" @onclick='() => SelectTab("avis")'>Avis spécialisés</button>
                 }
+                <button type="button" class="pat-dossier__tab @TabClass("consultations")" @onclick='() => SelectTab("consultations")'>Consultations</button>
                 <button type="button" class="pat-dossier__tab @TabClass("administratif")" @onclick='() => SelectTab("administratif")'>Dossier administratif</button>
                 <button type="button" class="pat-dossier__tab @TabClass("admissions")" @onclick='() => SelectTab("admissions")'>Admissions</button>
             </nav>
@@ -177,7 +177,7 @@
                     <p class="pat-placeholder mb-0">Les devis patient sont générés depuis le dossier facturation d’une admission.</p>
                 </section>
             }
-            else if (_tab == "parcours" && _isMedicalStaff && !_inFacturation)
+            else if (_tab == "parcours" && _isMedecinClinical && !_inFacturation)
             {
                 <div class="pat-profile">
                     <div class="pat-profile-card">
@@ -193,8 +193,8 @@
                         <p class="pat-profile-meta">@_detail.AgeYears ans · @_detail.Gender</p>
                         <div class="pat-kv">
                             <div class="pat-kv__row">
-                                <span class="pat-kv__k">CIN</span>
-                                <span class="pat-kv__v">@_detail.Cin</span>
+                                <span class="pat-kv__k">Identité</span>
+                                <span class="pat-kv__v">@(_detail.IdentityDisplay)</span>
                             </div>
                             <div class="pat-kv__row">
                                 <span class="pat-kv__k">Naissance</span>
@@ -251,10 +251,7 @@
                         <section class="pat-section">
                             <h2 class="pat-section__title">Actions rapides</h2>
                             <div class="pat-quick-actions">
-                                @if (_isMedicalStaff)
-                                {
-                                    <button type="button" class="btn btn-outline-primary btn-sm" @onclick='() => SelectTab("consultations")'>Consultations</button>
-                                }
+                                <button type="button" class="btn btn-outline-primary btn-sm" @onclick='() => SelectTab("consultations")'>Consultations</button>
                                 <button type="button" class="btn btn-outline-dark btn-sm" @onclick='() => SelectTab("administratif")'>Dossier administratif</button>
                                 <button type="button" class="btn btn-outline-info btn-sm" @onclick='() => SelectTab("admissions")'>Admissions</button>
                                 <a class="btn btn-outline-secondary btn-sm" href="@($"/patients/edit/{Id}")">Modifier la fiche</a>
@@ -263,47 +260,47 @@
                     </div>
                 </div>
             }
-            else if (_tab == "antecedents" && _isMedicalStaff)
+            else if (_tab == "antecedents" && _isMedecinClinical)
             {
                 <section class="pat-section">
                     <h2 class="pat-section__title">Antécédents médicaux</h2>
-                    <div class="pat-kv">
-                        <div class="pat-kv__row"><span class="pat-kv__k">Allergies</span><span class="pat-kv__v">@(_detail.Allergies ?? "—")</span></div>
-                        <div class="pat-kv__row"><span class="pat-kv__k">Maladies chroniques</span><span class="pat-kv__v">@(_detail.ChronicDiseases ?? "—")</span></div>
-                        <div class="pat-kv__row"><span class="pat-kv__k">Notes médicales</span><span class="pat-kv__v">@(_detail.Notes ?? "—")</span></div>
-                    </div>
-                    <p class="text-muted small mt-3 mb-0">Les antécédents sont centralisés sur la fiche patient et visibles pendant la consultation.</p>
+                    <PatientMedicalHistoryPanel PatientId="Id"
+                                                  Editable="true"
+                                                  ShowClinicalRecords="true" />
                 </section>
             }
-            else if (_tab == "diagnostics" && _isMedicalStaff)
+            else if (_tab == "diagnostics" && _isMedecinClinical)
             {
                 <section class="pat-section">
                     <h2 class="pat-section__title">Diagnostics</h2>
                     <div class="pat-placeholder">Les diagnostics sont enregistrés dans chaque consultation médicale et consolidés dans l'historique clinique.</div>
                 </section>
             }
-            else if (_tab == "consultations" && _isMedicalStaff)
+            else if (_tab == "consultations")
             {
                 <section class="pat-section">
                     <h2 class="pat-section__title">Consultations</h2>
                     <div class="pat-placeholder">Historique des consultations médicales — accessible depuis le module Dossier de consultation.</div>
                 </section>
             }
-            else if (_tab == "bilans" && _isMedicalStaff)
+            else if (_tab == "bilans" && _isMedecinClinical)
             {
                 <section class="pat-section">
-                    <h2 class="pat-section__title">Bilans</h2>
-                    <div class="pat-placeholder">Les bilans prescrits sont consultables depuis le module Bilans et liés aux consultations du patient.</div>
+                    <h2 class="pat-section__title">Bilans et examens</h2>
+                    <PatientMedicalHistoryPanel PatientId="Id"
+                                                  Editable="false"
+                                                  ShowClinicalRecords="true"
+                                                  IncludeResolved="true" />
                 </section>
             }
-            else if (_tab == "ordonnances" && _isMedicalStaff)
+            else if (_tab == "ordonnances" && _isMedecinClinical)
             {
                 <section class="pat-section">
                     <h2 class="pat-section__title">Ordonnances</h2>
                     <div class="pat-placeholder">Les ordonnances sont produites depuis la consultation et consultables depuis le module Ordonnances.</div>
                 </section>
             }
-            else if (_tab == "avis" && _isMedicalStaff)
+            else if (_tab == "avis" && _isMedecinClinical)
             {
                 <section class="pat-section">
                     <h2 class="pat-section__title">Avis spécialisés</h2>
@@ -375,11 +372,12 @@
     private string? _banner;
     private string? _error;
     private string _tab = "administratif";
-    private bool _isMedicalStaff;
+    /// <summary>Onglets cliniques réservés au médecin (admins nationaux/locaux héritent).</summary>
+    private bool _isMedecinClinical;
 
-    private static readonly HashSet<string> MedicalOnlyTabs = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> MedecinOnlyTabs = new(StringComparer.OrdinalIgnoreCase)
     {
-        "parcours", "antecedents", "diagnostics", "consultations", "bilans", "ordonnances", "avis"
+        "parcours", "antecedents", "diagnostics", "bilans", "ordonnances", "avis"
     };
 
     protected override async Task OnParametersSetAsync()
@@ -390,12 +388,21 @@
         _user = state.User;
 
         var role = _user?.FindFirstValue(ClaimTypes.Role);
-        _isMedicalStaff = Rbac.IsMedicalStaff(role)
-                          || Rbac.IsNationalAdmin(role)
-                          || Rbac.IsLocalAdmin(role);
+        var isMedecin = Rbac.IsIn(role, Rbac.MedecinOnly);
+        var facturationPatientCtx = InFacturationModule || IsOnPatientsArea();
+
+        // Gestion patients / facturation : onglets administratifs (pas cliniques) sauf pour le médecin.
+        _inFacturation = InFacturationModule;
+        if (!isMedecin && facturationPatientCtx)
+        {
+            _inFacturation = true;
+        }
+
+        // Parcours, Antécédents, Diagnostics, Bilans, Ordonnances, Avis : strictement médecin.
+        _isMedecinClinical = isMedecin;
 
         _tab = NormalizeTab(TabQuery);
-        if (!_isMedicalStaff && MedicalOnlyTabs.Contains(_tab))
+        if (!_isMedecinClinical && MedecinOnlyTabs.Contains(_tab))
         {
             _tab = "administratif";
         }
@@ -406,6 +413,12 @@
 
     private string TabClass(string key) => _tab == key ? "pat-dossier__tab--active" : "";
 
+    private bool IsOnPatientsArea()
+    {
+        var rel = Nav.ToBaseRelativePath(Nav.Uri) ?? string.Empty;
+        return rel.StartsWith("patients", StringComparison.OrdinalIgnoreCase);
+    }
+
     private void SelectTab(string key)
     {
         if (_inFacturation)
@@ -415,7 +428,7 @@
                 return;
             }
         }
-        else if (!_isMedicalStaff && MedicalOnlyTabs.Contains(key))
+        else if (!_isMedecinClinical && MedecinOnlyTabs.Contains(key))
         {
             return;
         }
@@ -439,14 +452,19 @@
 
         if (string.IsNullOrWhiteSpace(t))
         {
-            return _isMedicalStaff ? "parcours" : "administratif";
+            return _isMedecinClinical ? "parcours" : "administratif";
         }
 
         var x = t.Trim().ToLowerInvariant();
+        if (MedecinOnlyTabs.Contains(x) && !_isMedecinClinical)
+        {
+            return "administratif";
+        }
+
         return x switch
         {
             "parcours" or "antecedents" or "diagnostics" or "consultations" or "bilans" or "ordonnances" or "avis" or "administratif" or "admissions" => x,
-            _ => _isMedicalStaff ? "parcours" : "administratif",
+            _ => _isMedecinClinical ? "parcours" : "administratif",
         };
     }
 

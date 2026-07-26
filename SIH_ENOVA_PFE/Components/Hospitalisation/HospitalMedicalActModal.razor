@@ -1,4 +1,4 @@
-@if (Visible)
+﻿@if (Visible)
 {
     <div class="app-modal-overlay" tabindex="-1" role="dialog" aria-modal="true">
         <button type="button" class="app-modal-backdrop" @onclick="Close"></button>
@@ -10,7 +10,7 @@
             <div class="app-modal-body">
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label class="form-label small">Type de bilan <span class="text-danger">*</span></label>
+                        <label class="form-label small">Type de bilan <FormRequiredMark /></label>
                         <select class="form-select form-select-sm" @bind="_bilanType" @bind:after="OnBilanTypeChanged">
                             <option value="">(Non défini)</option>
                             @foreach (var t in HospitalMedicalActsCatalog.BilanTypes)
@@ -20,7 +20,7 @@
                         </select>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label small">Acte <span class="text-danger">*</span></label>
+                        <label class="form-label small">Acte <FormRequiredMark /></label>
                         <select class="form-select form-select-sm" @bind="_actLabel">
                             <option value="">(Non défini)</option>
                             @foreach (var a in ActsForType)
@@ -38,7 +38,7 @@
                         <input type="time" class="form-control form-control-sm" value="@_timeLocal" @onchange="OnTimeChange" />
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label small">Réalisé par <span class="text-danger">*</span></label>
+                        <label class="form-label small">Réalisé par <FormRequiredMark /></label>
                         <select class="form-select form-select-sm" @bind="_performer">
                             <option value="">(Non défini)</option>
                             @if (!string.IsNullOrWhiteSpace(DefaultDoctorName))

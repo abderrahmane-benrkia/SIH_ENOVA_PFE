@@ -1,6 +1,12 @@
 @implements IDisposable
 @inject NavigationManager Nav
+@using Microsoft.AspNetCore.Components.Authorization
 @using SIH_ENOVA_PFE.Components.ParkAuto
+@using SIH_ENOVA_PFE.Security
+@using SIH_ENOVA_PFE.Services.Transfers
+
+@inject ConsultationInterEtabTransferService TransferSvc
+@inject AuthenticationStateProvider AuthState
 
 <aside class="ds-sidebar pa-module-sidebar" aria-label="Navigation Parc Automobile">
     <ModuleSidebarBrand CssClass="pa-module-sidebar__brand" Variant="AppLogoVariant.OnDark" />
@@ -16,7 +22,17 @@
         </div>
         <hr class="pa-module-sidebar__rule" />
         <nav class="pa-module-nav">
-            <a class="@LinkClass(ParkAutoNav.Base)" href="@ParkAutoNav.Base">Tableau de bord</a>
+            <a class="@LinkClass(ParkAutoNav.NotificationsEntrantes)" href="@ParkAutoNav.NotificationsEntrantes">
+                Actions en attente
+                @if (_inboxCount > 0)
+                {
+                    <span class="badge text-bg-warning ms-1">@_inboxCount</span>
+                }
+            </a>
+            <a class="@LinkClass(ParkAutoNav.Transferts)" href="@ParkAutoNav.Transferts">Transferts prescrits</a>
+            <a class="@LinkClass(ParkAutoNav.InitierTransfert)" href="@ParkAutoNav.InitierTransfert">Initier un transfert</a>
+            <a class="@LinkClass(ParkAutoNav.HistoriqueTransferts)" href="@ParkAutoNav.HistoriqueTransferts">Historique des transferts</a>
+            <hr class="pa-module-sidebar__rule my-2" />
             <a class="@LinkClass(ParkAutoNav.Vehicles)" href="@ParkAutoNav.Vehicles">Véhicules</a>
             <a class="@LinkClass(ParkAutoNav.Missions)" href="@ParkAutoNav.Missions">Missions ambulance</a>
             <a class="@LinkClass(ParkAutoNav.Maintenance)" href="@ParkAutoNav.Maintenance">Maintenance</a>
@@ -28,17 +44,58 @@
 
 @code {
     private string _path = string.Empty;
+    private int _inboxCount;
+    private CancellationTokenSource? _pollCts;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         _path = CurrentPath();
         Nav.LocationChanged += OnLocationChanged;
+        await RefreshInboxCountAsync();
+        _pollCts = new CancellationTokenSource();
+        _ = PollLoopAsync(_pollCts.Token);
+    }
+
+    private async Task PollLoopAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(45), ct);
+                await InvokeAsync(async () =>
+                {
+                    await RefreshInboxCountAsync();
+                    StateHasChanged();
+                });
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+        }
+    }
+
+    private async Task RefreshInboxCountAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        if (state.User.Identity?.IsAuthenticated != true)
+        {
+            _inboxCount = 0;
+            return;
+        }
+
+        _inboxCount = await TransferSvc.CountParkAutoInboxAsync(state.User);
     }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         _path = CurrentPath();
-        InvokeAsync(StateHasChanged);
+        _ = InvokeAsync(async () =>
+        {
+            await RefreshInboxCountAsync();
+            StateHasChanged();
+        });
     }
 
     private string CurrentPath()
@@ -53,5 +110,10 @@
             ? "pa-module-nav__link pa-module-nav__link--active"
             : "pa-module-nav__link";
 
-    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+    public void Dispose()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+        _pollCts?.Cancel();
+        _pollCts?.Dispose();
+    }
 }

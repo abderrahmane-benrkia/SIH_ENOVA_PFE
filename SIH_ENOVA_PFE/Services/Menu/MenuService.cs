@@ -1,9 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 
 using SIH_ENOVA_PFE.Data;
-
 using SIH_ENOVA_PFE.Models;
-
+using SIH_ENOVA_PFE.Security;
 using SIH_ENOVA_PFE.Services.Admin;
 
 
@@ -35,6 +34,12 @@ public class MenuService
     public async Task<IReadOnlySet<string>> GetAllowedRoutesForUserAsync(int userId, CancellationToken ct = default)
 
     {
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+
+        var user = await db.Users.AsNoTracking()
+            .Include(u => u.Role)
+            .FirstOrDefaultAsync(u => u.Id == userId, ct);
 
         var modules = await GetModulesForUserAsync(userId, ct);
 
@@ -77,6 +82,13 @@ public class MenuService
 
             routes.Add("/mod/facturation/gestion");
 
+            routes.Add("/mod/transferts-entrants");
+
+        }
+
+        if (routes.Contains("/mod/regie") || routes.Contains("/mod/recouvrement"))
+        {
+            routes.Add("/mod/transferts-entrants");
         }
 
         if (routes.Contains("/mod/park-auto"))
@@ -85,6 +97,11 @@ public class MenuService
             routes.Add("/mod/park-auto/missions");
             routes.Add("/mod/park-auto/maintenance");
             routes.Add("/mod/park-auto/fuel");
+            routes.Add("/mod/park-auto/transferts");
+            routes.Add("/mod/park-auto/notifications-entrantes");
+            routes.Add("/mod/park-auto/initier-transfert");
+            routes.Add("/mod/park-auto/validations-entrantes");
+            routes.Add("/mod/park-auto/historique-transferts");
         }
 
         return routes;
@@ -140,28 +157,44 @@ public class MenuService
 
 
         var explicitMods = await db.UserModules.AsNoTracking()
-
             .Where(um => um.UserId == userId && um.IsActive)
-
             .Join(db.Modules.AsNoTracking(), um => um.ModuleId, m => m.Id, (_, m) => m)
-
             .ToListAsync(ct);
 
+        var officialMods = await db.Modules.AsNoTracking().ToListAsync(ct);
+        var officialOrdered = OfficialModuleCatalog.FilterAndOrder(officialMods).ToList();
 
-
-        if (explicitMods.Count > 0)
-
+        // Modules explicitement cochés par l'admin : priorité sur les défauts du rôle métier.
+        if (explicitMods.Count == 0)
         {
+            var expectedIds = MenuModuleAssignment.GetExpectedModuleIds(roleName, user.ServiceHospital?.Name, officialOrdered);
 
-            var ordered = OfficialModuleCatalog.FilterAndOrder(explicitMods).Select(ToMenuDef).ToList();
-
-            return OrderLikeOfficialCatalog(ordered);
-
+            if (expectedIds.Count > 0)
+            {
+                explicitMods = officialOrdered.Where(m => expectedIds.Contains(m.Id)).ToList();
+            }
+            else if (MenuModuleAssignment.GetRoleDefaultRoutes(roleName) is { Count: > 1 } roleRoutes)
+            {
+                explicitMods = officialOrdered
+                    .Where(m => m.Route is not null
+                        && roleRoutes.Contains(OfficialModuleCatalog.NormalizeRoute(m.Route), StringComparer.OrdinalIgnoreCase))
+                    .ToList();
+            }
         }
 
+        if (explicitMods.Count > 0)
+        {
+            if (!MenuModuleAssignment.IsMedecinRoleName(roleName))
+            {
+                explicitMods = HospitalServiceModulePolicy.FilterModulesForService(
+                    user.ServiceHospital?.Name,
+                    explicitMods,
+                    officialOrdered);
+            }
 
-
-        // Aucun module attribué en base : pas de tuiles métier par défaut (l'admin doit cocher les modules).
+            var ordered = explicitMods.Select(ToMenuDef).ToList();
+            return OrderLikeOfficialCatalog(ordered);
+        }
 
         return Array.Empty<MenuModuleDefinition>();
 
@@ -176,136 +209,6 @@ public class MenuService
         || NameEquals(roleName, "AdminNational")
 
         || NameEquals(roleName, "AdminLocal");
-
-
-
-    private static bool IsMedecinRole(string roleName) =>
-
-        NameEquals(roleName, "M\u00e9decin")
-
-        || NameEquals(roleName, "Medecin")
-
-        || NameEquals(roleName, "Doctor");
-
-
-
-    private static IReadOnlyList<MenuModuleDefinition> RoleDefaultModules(string roleName)
-
-    {
-
-        if (IsAdminRole(roleName))
-
-        {
-
-            return MenuCatalog.AllInOrder;
-
-        }
-
-
-
-        if (IsMedecinRole(roleName))
-
-        {
-
-            return MenuCatalog.Resolve([
-
-                "menu-dashboard",
-
-                "dossier-consultation",
-
-                "hospitalisation",
-
-                "planification-rdv",
-
-            ]);
-
-        }
-
-
-
-        if (NameEquals(roleName, "Pharmacien"))
-
-        {
-
-            return MenuCatalog.Resolve([
-
-                "menu-dashboard",
-
-                "pharmacie",
-
-                "recouvrement",
-
-                "facturation",
-
-            ]);
-
-        }
-
-
-
-        if (NameEquals(roleName, "InfirmierChef"))
-
-        {
-
-            return MenuCatalog.Resolve([
-
-                "menu-dashboard",
-
-                "pharmacie",
-
-                "hospitalisation",
-
-                "planification-rdv",
-
-            ]);
-
-        }
-
-
-
-        if (NameEquals(roleName, "Infirmier"))
-
-        {
-
-            return MenuCatalog.Resolve([
-
-                "menu-dashboard",
-
-                "hospitalisation",
-
-                "urgence",
-
-            ]);
-
-        }
-
-
-
-        if (HospitalOrgLabels.IsAgentDeSaisieRole(roleName))
-
-        {
-
-            return MenuCatalog.Resolve([
-
-                "menu-dashboard",
-
-                "regie",
-
-                "recouvrement",
-
-                "facturation",
-
-                "planification-rdv",
-
-            ]);
-
-        }
-
-
-
-        return MenuCatalog.Resolve(["menu-dashboard"]);
-
-    }
 
 
 

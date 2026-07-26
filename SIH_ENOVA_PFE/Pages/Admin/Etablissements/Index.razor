@@ -5,9 +5,12 @@
 
 @using SIH_ENOVA_PFE.Models
 @using SIH_ENOVA_PFE.Services.Admin
+@using SIH_ENOVA_PFE.Services.Ui
 
 @inject EtablissementService EtabService
 @inject IJSRuntime Js
+@inject ModalDragInterop ModalPortal
+@implements IAsyncDisposable
 
 <PageTitle>Gestion des établissements</PageTitle>
 
@@ -108,9 +111,9 @@
 
 @if (_detail is not null)
 {
-    <div class="app-modal-overlay" tabindex="-1" role="dialog" aria-modal="true">
+    <div @ref="_detailOverlayRef" class="app-modal-overlay admin-modal-scope" tabindex="-1" role="dialog" aria-modal="true">
         <button type="button" class="app-modal-backdrop" aria-label="Fermer" @onclick="CloseDetail"></button>
-        <div class="app-modal-root admin-modal-content" @onclick:stopPropagation="true">
+        <div @ref="_detailModalRootRef" class="app-modal-root admin-modal-content app-modal-root--admin-detail" @onclick:stopPropagation="true">
                 <header class="app-modal-header admin-modal-header">
                     <div>
                         <h2 class="admin-modal-title">@_detail.Name</h2>
@@ -152,6 +155,9 @@
 
 @code {
     private readonly EtablissementFormModel _formModel = new();
+    private ElementReference _detailOverlayRef;
+    private ElementReference _detailModalRootRef;
+    private bool _detailPortaled;
     private IReadOnlyList<Etablissement> _items = Array.Empty<Etablissement>();
     private EtablissementStats _stats;
     private bool _loading = true;
@@ -167,6 +173,30 @@
     protected override async Task OnInitializedAsync()
     {
         await RefreshAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var detailOpen = _detail is not null;
+        if (detailOpen)
+        {
+            await ModalPortal.PrepareCenteredOpenAsync(_detailOverlayRef, _detailModalRootRef);
+            _detailPortaled = true;
+        }
+        else if (_detailPortaled)
+        {
+            await ModalPortal.TeardownAdminModalAsync(_detailOverlayRef, _detailModalRootRef);
+            _detailPortaled = false;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_detailPortaled)
+        {
+            await ModalPortal.TeardownAdminModalAsync(_detailOverlayRef, _detailModalRootRef);
+            _detailPortaled = false;
+        }
     }
 
     private async Task RefreshAsync()

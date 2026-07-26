@@ -1,63 +1,65 @@
-@using Microsoft.AspNetCore.Components.Forms
+﻿@using Microsoft.AspNetCore.Components.Forms
 @using SIH_ENOVA_PFE.Models
 @using SIH_ENOVA_PFE.Services.Admin
+@using SIH_ENOVA_PFE.Services.Ui
+@implements IAsyncDisposable
+@inject ModalDragInterop ModalPortal
 
 @if (IsVisible)
 {
-    <div class="app-modal-overlay" tabindex="-1" role="dialog" aria-modal="true">
+    <div @ref="_overlayRef" class="app-modal-overlay admin-modal-scope" tabindex="-1" role="dialog" aria-modal="true">
         <button type="button" class="app-modal-backdrop" aria-label="Fermer" @onclick="Cancel"></button>
-        <div class="app-modal-root" @onclick:stopPropagation="true">
-            <header class="app-modal-header la-modal__head">
+        <div @ref="_modalRootRef" class="app-modal-root admin-modal-content app-modal-root--admin-form" @onclick:stopPropagation="true">
+            <header class="app-modal-header admin-modal-header">
                 <div>
-                    <h2 class="la-modal__title">@Title</h2>
-                    <p class="la-modal__sub">@Subtitle</p>
+                    <h2 class="admin-modal-title">@Title</h2>
+                    <p class="admin-modal-sub">@Subtitle</p>
                 </div>
                 <button type="button" class="btn-close" aria-label="Fermer" @onclick="Cancel"></button>
             </header>
-            <div class="app-modal-body la-modal__body">
+            <div class="app-modal-body admin-modal-body">
                 <EditForm Model="Model" OnValidSubmit="SubmitAsync" class="app-modal-edit-form" @attributes="FormAttrs">
                     <DataAnnotationsValidator />
-                    <ValidationSummary class="text-danger small mb-3" />
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label class="form-label">Prénom <span class="text-danger">*</span></label>
-                            <InputText class="form-control la-input" @bind-Value="Model.FirstName" />
+                            <label class="form-label">Prénom <FormRequiredMark /></label>
+                            <InputText class="form-control" @bind-Value="Model.FirstName" />
                             <ValidationMessage For="@(() => Model.FirstName)" />
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Nom <span class="text-danger">*</span></label>
-                            <InputText class="form-control la-input" @bind-Value="Model.LastName" />
+                            <label class="form-label">Nom <FormRequiredMark /></label>
+                            <InputText class="form-control" @bind-Value="Model.LastName" />
                             <ValidationMessage For="@(() => Model.LastName)" />
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Username <span class="text-danger">*</span></label>
-                            <InputText class="form-control la-input" @bind-Value="Model.Username" autocomplete="username" />
+                            <label class="form-label">Username <FormRequiredMark /></label>
+                            <InputText class="form-control" @bind-Value="Model.Username" autocomplete="username" />
                             <ValidationMessage For="@(() => Model.Username)" />
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">E-mail</label>
-                            <InputText class="form-control la-input" @bind-Value="Model.Email" type="email" />
+                            <InputText class="form-control" @bind-Value="Model.Email" type="email" />
                             <ValidationMessage For="@(() => Model.Email)" />
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Téléphone</label>
-                            <InputText class="form-control la-input" @bind-Value="Model.Phone" />
+                            <InputText class="form-control" @bind-Value="Model.Phone" />
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">@(Model.Id is null ? "Mot de passe" : "Nouveau mot de passe (optionnel)")</label>
-                            <InputText class="form-control la-input" @bind-Value="Model.Password" type="password" autocomplete="new-password" />
+                            <label class="form-label">@(Model.Id is null ? "Mot de passe" : "Nouveau mot de passe (optionnel)")@if (Model.Id is null) { <FormRequiredMark /> }</label>
+                            <InputText class="form-control" @bind-Value="Model.Password" type="password" autocomplete="new-password" />
                             <ValidationMessage For="@(() => Model.Password)" />
                             <div class="form-text">@PasswordRules.RequirementsHint</div>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Confirmer mot de passe</label>
-                            <InputText class="form-control la-input" @bind-Value="Model.ConfirmPassword" type="password" autocomplete="new-password" />
+                            <InputText class="form-control" @bind-Value="Model.ConfirmPassword" type="password" autocomplete="new-password" />
                             <ValidationMessage For="@(() => Model.ConfirmPassword)" />
                         </div>
                         <div class="col-12">
-                            <label class="form-label">Établissement <span class="text-danger">*</span></label>
-                            <input type="search" class="form-control la-input mb-2" placeholder="Rechercher un établissement…" @bind="_etabFilter" @bind:event="oninput" />
-                            <InputSelect class="form-select la-input" @bind-Value="Model.EtablissementId">
+                            <label class="form-label">Établissement <FormRequiredMark /></label>
+                            <input type="search" class="form-control mb-2" placeholder="Rechercher un établissement…" @bind="_etabFilter" @bind:event="oninput" />
+                            <InputSelect class="form-select" @bind-Value="Model.EtablissementId">
                                 <option value="0">— Sélectionner —</option>
                                 @foreach (var e in FilteredEtabs)
                                 {
@@ -66,7 +68,7 @@
                             </InputSelect>
                             <ValidationMessage For="@(() => Model.EtablissementId)" />
                         </div>
-                        <div class="col-12">
+                        <div class="col-md-6 d-flex align-items-end">
                             <div class="form-check form-switch">
                                 <InputCheckbox class="form-check-input" @bind-Value="Model.IsActive" id="la-active" />
                                 <label class="form-check-label" for="la-active">Compte actif</label>
@@ -75,12 +77,12 @@
                     </div>
                 </EditForm>
             </div>
-            <footer class="app-modal-footer la-modal__foot">
+            <footer class="app-modal-footer admin-modal-footer">
                 <button type="button" class="btn btn-outline-secondary" @onclick="Cancel" disabled="@Saving">Annuler</button>
-                <button type="submit" form="@FormDomId" class="btn la-btn-primary px-4" disabled="@Saving">
+                <button type="submit" form="@FormDomId" class="btn btn-primary px-4" disabled="@Saving">
                     @if (Saving)
                     {
-                        <span class="spinner-border spinner-border-sm me-2"></span>
+                        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
                     }
                     Enregistrer
                 </button>
@@ -117,6 +119,10 @@
     [Parameter]
     public EventCallback OnValidSave { get; set; }
 
+    private ElementReference _overlayRef;
+    private ElementReference _modalRootRef;
+    private bool _portaled;
+
     private string _etabFilter = string.Empty;
 
     private IEnumerable<Etablissement> FilteredEtabs =>
@@ -127,6 +133,20 @@
                 || e.Code.Contains(_etabFilter, StringComparison.OrdinalIgnoreCase)
                 || (e.City?.Contains(_etabFilter, StringComparison.OrdinalIgnoreCase) ?? false));
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (IsVisible)
+        {
+            await ModalPortal.PrepareCenteredOpenAsync(_overlayRef, _modalRootRef);
+            _portaled = true;
+        }
+        else if (_portaled)
+        {
+            await ModalPortal.TeardownAdminModalAsync(_overlayRef, _modalRootRef);
+            _portaled = false;
+        }
+    }
+
     private async Task SubmitAsync()
     {
         await OnValidSave.InvokeAsync();
@@ -135,5 +155,13 @@
     private async Task Cancel()
     {
         await OnCancel.InvokeAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_portaled)
+        {
+            await ModalPortal.TeardownAdminModalAsync(_overlayRef, _modalRootRef);
+        }
     }
 }

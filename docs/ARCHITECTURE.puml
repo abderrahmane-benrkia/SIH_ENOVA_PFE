@@ -1,0 +1,278 @@
+@startuml ARCHITECTURE_GENERALE
+
+top to bottom direction
+skinparam shadowing false
+skinparam defaultFontSize 11
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam nodesep 40
+skinparam ranksep 30
+skinparam componentStyle rectangle
+
+title Architecture generale — SIH eSante Maroc\n(.NET 8 · Blazor Server · EF Core · SQL Server)
+
+actor "Utilisateurs hospitaliers" as U_GEN
+note right of U_GEN
+  AdminNational · AdminLocal
+  Administratif (SAA)
+  Medecin · Regisseur
+end note
+
+rectangle "Poste client" #F8FAFC {
+  component "Navigateur Web" as NAV {
+    interface "Interface utilisateur" as UI
+  }
+}
+
+cloud "Reseau HTTPS\n+ circuit Blazor (SignalR)" as NET
+
+package "SIH_ENOVA_PFE\nApplication monolithique ASP.NET Core 8" as APP #FFFFFF {
+
+  together {
+    package "Couche presentation" #FFF8E7 {
+      component "Pages/\n~70 pages .razor" as PAGES
+      component "Components/\ncomposants partages" as COMP
+      component "wwwroot/\ncss · js · images" as WWW
+    }
+
+    package "Couche securite" #FFE8E8 {
+      component "Authentification\nCookie · /auth/login" as AUTH
+      component "RBAC & habilitations\nSecurity/ · Policies" as RBAC_GEN
+    }
+  }
+
+  package "Couche metier" #E8FDF5 {
+    component "Services/\n15 domaines injectes (Scoped)" as SVC
+    note bottom of SVC
+      Admin · Auth · Menu · Patients
+      Admissions · Prestations · Billing
+      Consultations · Hospitalisation
+      Transfers · ParkAuto · Profile · Ui
+    end note
+  }
+
+  package "Couche donnees" #EEF4FF {
+    component "Models/\n~70 entites EF" as MOD
+    component "ApplicationDbContext\nDbContextFactory" as CTX
+    component "Migrations/\nschema versionne" as MIG
+  }
+
+  component "API minimales\nPDF · profil utilisateur" as API #F5F5F5
+}
+
+database "SQL Server\nSIH_ENOVA_PFE_DB" as SQL_GEN #D6EAF8
+
+' --- Flux principal ---
+U_GEN --> UI : connexion\nnavigation metier
+UI <--> NET
+NET <--> APP : **Program.cs**\nDI · Middleware · Routage
+
+PAGES --> COMP : composition UI
+PAGES ..> WWW : ressources statiques
+COMP ..> WWW : interop JS (impression, modales)
+
+PAGES --> AUTH : pages protegees\n[Authorize]
+AUTH --> RBAC_GEN : roles · modules · claims
+
+PAGES --> SVC : @inject services
+COMP --> SVC
+API --> SVC
+
+SVC --> RBAC_GEN : controle d acces
+SVC --> CTX : CreateDbContextAsync()
+CTX --> MOD
+CTX --> MIG
+CTX --> SQL_GEN : **EF Core 8**\nUseSqlServer()
+
+legend bottom left
+  |= Couche |= Dossier source |
+  | Presentation | Pages/ · Components/ · wwwroot/ |
+  | Securite | Security/ · Program.cs (Auth) |
+  | Metier | Services/ (logique applicative) |
+  | Donnees | Models/ · Data/ · Migrations/ |
+  | Persistance | SQL Server (DefaultConnection) |
+endlegend
+
+@enduml
+
+@startuml ARCHITECTURE_FONCTIONNELLE
+
+top to bottom direction
+skinparam shadowing false
+skinparam defaultFontSize 11
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam nodesep 35
+skinparam ranksep 28
+
+title Architecture fonctionnelle — Modules metier\n(code reel · OfficialModuleCatalog · Rbac)
+
+actor "Utilisateur\nauthentifie" as U_FUNC
+
+package "Socle transversal" #F0F4F8 {
+  component "MenuService\n/menu" as MENU
+  component "CurrentEstablishmentService\nperimetre etablissement" as EST
+  component "ModuleAccessAuthorization\nSecurity/Rbac" as RBAC_FUNC
+  component "ApplicationDbContext" as CTX_FUNC
+}
+
+together {
+  package "Administration" #E8F4FD {
+    component "Pages/Admin/\nEtablissements · Utilisateurs" as P_ADM
+    component "EtablissementService\nUserManagementService" as S_ADM
+  }
+
+  package "Patients & Admissions" #E8FDF5 {
+    component "Pages/Patients/\n+ Admissions" as P_PAT
+    component "PatientService\nAdmissionService" as S_PAT
+  }
+
+  package "Facturation" #D5F5E3 {
+    component "Pages/Mod/Facturation/\nGestion · Dossier admission" as P_FACT
+    component "FacturationService\nAdmissionBillingService\nPrestationService" as S_FACT
+  }
+}
+
+together {
+  package "Dossier consultation" #FFF8E7 {
+    component "Pages/Mod/\nDossierConsultation\n+ Session" as P_DMC
+    component "DoctorConsultationService\nPatientMedicalHistoryService" as S_DMC
+  }
+
+  package "Hospitalisation" #F5F0FF {
+    component "Pages/Mod/Hospitalisations/\nDossier · Mouvements · Service" as P_HOSP
+    component "HospitalisationService" as S_HOSP
+  }
+}
+
+together {
+  package "Regie" #FFE8E8 {
+    component "Pages/Mod/Regie/\nEncaissements · Versements" as P_REG
+    component "RegieService\n+ PDF quittances" as S_REG
+  }
+
+  package "Parc Automobile" #F5F0E8 {
+    component "Pages/Mod/ParkAuto/\nFlotte · Missions · Transferts" as P_PARK
+    component "VehicleService\nVehicleMissionService\nConsultationInterEtabTransferService" as S_PARK
+  }
+
+  package "Transferts inter-HP" #E8F8FF {
+    component "TransfertsEntrants\n+ panneau consultation" as P_TRANS
+    component "ConsultationInterEtabTransferService\nEstablishmentNotificationService" as S_TRANS
+  }
+}
+
+' --- Acces utilisateur ---
+U_FUNC --> MENU : choix du module
+MENU --> RBAC_FUNC : filtrage par role\nUserModule · RoleModule
+RBAC_FUNC --> P_ADM
+RBAC_FUNC --> P_PAT
+RBAC_FUNC --> P_FACT
+RBAC_FUNC --> P_DMC
+RBAC_FUNC --> P_HOSP
+RBAC_FUNC --> P_REG
+RBAC_FUNC --> P_PARK
+RBAC_FUNC --> P_TRANS
+
+EST ..> S_PAT : scope etablissement
+EST ..> S_HOSP
+EST ..> S_PARK
+
+' --- Flux internes (page -> service -> BDD) ---
+P_ADM --> S_ADM
+P_PAT --> S_PAT
+P_FACT --> S_FACT
+P_DMC --> S_DMC
+P_HOSP --> S_HOSP
+P_REG --> S_REG
+P_PARK --> S_PARK
+P_TRANS --> S_TRANS
+
+S_ADM --> CTX_FUNC
+S_PAT --> CTX_FUNC
+S_FACT --> CTX_FUNC
+S_DMC --> CTX_FUNC
+S_HOSP --> CTX_FUNC
+S_REG --> CTX_FUNC
+S_PARK --> CTX_FUNC
+S_TRANS --> CTX_FUNC
+
+' --- Flux inter-modules (metier) ---
+S_PAT -[#C0392B,dashed]-> S_FACT : admission validee\n→ dossier facturation
+S_FACT -[#C0392B,dashed]-> S_REG : facture emise\n→ encaissement
+S_DMC -[#2C3E50,dashed]-> S_TRANS : medecin initie\ntransfert inter-HP
+S_TRANS -[#2C3E50,dashed]-> S_PARK : validation · ambulance\n· notifications
+S_TRANS -[#2C3E50,dashed]-> S_PAT : reception SAA\n→ nouvelle admission
+S_HOSP -[#8E44AD,dashed]-> S_PARK : mission liee\nau sejour
+
+note bottom of MENU
+  Modules catalogue (placeholder) :
+  RDV · Urgence · Bloc
+  Recouvrement · Dossier medical
+  Routes retirees du produit actif
+end note
+
+legend bottom left
+  |= Symbole |= Signification |
+  | Fleche pleine | Page → Service → BDD |
+  | Fleche pointillee | Echange inter-modules |
+  | Socle transversal | Auth · Menu · RBAC · Etablissement |
+endlegend
+
+@enduml
+
+@startuml ARCHITECTURE_PARCOURS_PATIENT
+
+top to bottom direction
+skinparam shadowing false
+skinparam defaultFontSize 12
+skinparam linetype ortho
+
+title Parcours patient type — vue architecture\n(simulation workflow · code reel)
+
+actor "Administratif\n(SAA)" as SAA
+actor Medecin as MED
+actor "Gestionnaire\nParc Auto" as PARK
+actor Regisseur as REG
+
+rectangle "SIH_ENOVA_PFE" #FFFFFF {
+
+  component "1. Admission\nPatientService · AdmissionService" as S1 #E8FDF5
+  component "2. Consultation\nDoctorConsultationService" as S2 #FFF8E7
+  component "3. Transfert inter-HP\nConsultationInterEtabTransferService" as S3 #E8F8FF
+  component "4. Parc Auto\nVehicleMissionService" as S4 #F5F0E8
+  component "5. Reception\nAdmissionService (destination)" as S5 #E8FDF5
+  component "6. Facturation & Regie\nFacturationService · RegieService" as S6 #D5F5E3
+
+  database "SQL Server\n(dossier unique patient)" as SQL_PARC
+}
+
+SAA --> S1 : creer patient\n+ admission
+MED --> S2 : consultation\n+ prescription transfert
+MED --> S3 : initier transfert
+PARK --> S3 : validation HP\n+ affectation ambulance
+PARK --> S4 : mission ambulance
+PARK --> S5 : confirmation arrivee
+SAA --> S5 : admission destination
+REG --> S6 : encaissement\n+ quittance PDF
+
+S1 --> SQL_PARC
+S2 --> SQL_PARC
+S3 --> SQL_PARC
+S4 --> SQL_PARC
+S5 --> SQL_PARC
+S6 --> SQL_PARC
+
+S1 -[hidden]down- S2
+S2 -[hidden]down- S3
+S3 -[hidden]down- S4
+S4 -[hidden]down- S5
+S5 -[hidden]down- S6
+
+note right of S3
+  Continuite du dossier
+  sans duplication patient
+  (PatientEstablishmentShare)
+end note
+
+@enduml

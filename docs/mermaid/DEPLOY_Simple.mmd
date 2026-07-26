@@ -1,0 +1,36 @@
+flowchart TB
+    subgraph CLIENT["Couche Client — Postes hospitaliers"]
+        U1["👤 Utilisateur métier<br/>Médecin · Infirmier · Régisseur · Admin"]
+        U2["👤 Administratif SAA"]
+        BR["Navigateur Web<br/>Chrome · Edge · Firefox"]
+        U1 & U2 --> BR
+    end
+
+    NET["Réseau local / VPN<br/>HTTPS · SignalR WebSocket"]
+
+    subgraph SERVEUR["Couche Applicative — Serveur Web"]
+        direction TB
+        HOST["Hôte ASP.NET Core 8<br/>Kestrel ou IIS"]
+
+        subgraph APP["SIH_ENOVA_PFE · Blazor Server"]
+            UI["Présentation<br/>Pages/ · Components/ · wwwroot/"]
+            SEC["Sécurité<br/>Cookie Auth · RBAC · Middleware"]
+            SVC["Services métier<br/>Patients · Admissions · Régie · Hospitalisation · Parc Auto · Transferts"]
+            DATA["Accès données<br/>IDbContextFactory · ApplicationDbContext"]
+            PDF["Rendu PDF<br/>QuestPDF · API minimales"]
+        end
+
+        HOST --> APP
+        UI --> SEC
+        UI --> SVC
+        SVC --> DATA
+        SVC --> PDF
+    end
+
+    subgraph BDD["Couche Données — Serveur SQL"]
+        SQL[("SQL Server 2019+<br/>Base : SIH_ENOVA_PFE_DB<br/>50 tables · multi-établissements")]
+    end
+
+    BR <-->|"requêtes HTTP + circuit Blazor"| NET
+    NET <--> HOST
+    DATA -->|"EF Core · TCP 1433"| SQL

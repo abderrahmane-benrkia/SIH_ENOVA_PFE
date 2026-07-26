@@ -1,0 +1,41 @@
+@startuml UC_Pharmacien
+title Cas d'utilisation — Pharmacien (Pharmacien)
+
+left to right direction
+skinparam actorStyle awesome
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam defaultFontSize 12
+
+actor "Pharmacien" as ACT
+
+package "Connexion" {
+  usecase "Se connecter" as UC01
+  usecase "Menu modules" as UC03
+}
+
+package "Facturation" #BBF7D0 {
+  usecase "Hub facturation" as UC30
+  usecase "Dossier facturation\nadmission" as UC34
+  usecase "Gestion facturation\navancée" as UC35
+  usecase "Générer facture PDF" as UC36
+  usecase "Télécharger facture PDF" as UC37
+}
+
+ACT --> UC01
+ACT --> UC03
+ACT --> UC30
+ACT --> UC34
+ACT --> UC35
+ACT --> UC36
+ACT --> UC37
+
+note right of ACT
+  **Code** : Rbac.Pharmacien
+  FacturationPortalRoles + FacturationGestionBillingRoles.
+  **Module /mod/pharmacie** : placeholder UI
+  (« non disponible ») — **non diagrammé**.
+  **Module recouvrement** : placeholder — **non diagrammé**.
+end note
+
+@enduml

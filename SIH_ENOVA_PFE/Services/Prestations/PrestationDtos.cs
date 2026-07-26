@@ -7,6 +7,16 @@ public sealed class PrestationCatalogOptionDto
     public string Label { get; init; } = string.Empty;
     public decimal UnitPrice { get; init; }
     public string ServiceName { get; init; } = string.Empty;
+
+    /// <summary>Famille NGAP : B biologie, T radiologie, C consultation ; vide si hors NGAP.</summary>
+    public char? NgapFamily { get; init; }
+}
+
+public sealed class AdmissionPrestationBillingContextDto
+{
+    public string TypeAdmission { get; init; } = string.Empty;
+    public int ServiceHospitalId { get; init; }
+    public bool IsConsultationAdmission { get; init; }
 }
 
 public sealed class AdmissionPrestationLineDto

@@ -1,3 +1,5 @@
+using SIH_ENOVA_PFE.Services.Patients;
+
 namespace SIH_ENOVA_PFE.Services.Consultations;
 
 public sealed class TodayAdmissionForDoctorDto
@@ -24,6 +26,7 @@ public sealed class ConsultationSessionDto
     public string DoctorName { get; init; } = string.Empty;
     public PatientSummaryDto Patient { get; init; } = new();
     public AntecedentsDto Antecedents { get; init; } = new();
+    public PatientMedicalHistoryDto? MedicalHistory { get; init; }
     public IReadOnlyList<PatientTimelineEventDto> Timeline { get; init; } = Array.Empty<PatientTimelineEventDto>();
     public IReadOnlyList<PreviousConsultationDto> PreviousConsultations { get; init; } = Array.Empty<PreviousConsultationDto>();
     public IReadOnlyList<ClinicalBilanDto> Bilans { get; init; } = Array.Empty<ClinicalBilanDto>();
@@ -37,7 +40,8 @@ public sealed class PatientSummaryDto
     public string FullName { get; init; } = string.Empty;
     public int AgeYears { get; init; }
     public string Gender { get; init; } = string.Empty;
-    public string Cin { get; init; } = string.Empty;
+    public string? Cin { get; init; }
+    public string IdentityDisplay { get; init; } = string.Empty;
     public string? Ipp { get; init; }
 }
 
@@ -49,11 +53,13 @@ public sealed class AntecedentsDto
     public string? SurgicalHistory { get; init; }
     public string? CurrentTreatments { get; init; }
     public string? MedicalObservations { get; init; }
+    public IReadOnlyList<PatientMedicalHistoryEntryDto> Entries { get; init; } = Array.Empty<PatientMedicalHistoryEntryDto>();
 }
 
 public sealed class AntecedentsSaveRequest
 {
     public int AdmissionId { get; init; }
+    public int? SourceAdmissionId { get; init; }
     public string? Allergies { get; init; }
     public string? ChronicDiseases { get; init; }
     public string? SurgicalHistory { get; init; }

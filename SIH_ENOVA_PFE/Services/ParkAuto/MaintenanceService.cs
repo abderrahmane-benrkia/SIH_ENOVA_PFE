@@ -72,6 +72,11 @@ public sealed class MaintenanceService
             return (false, "Véhicule et type d'entretien obligatoires.", null);
         }
 
+        if (!VehicleMaintenanceTypes.All.Contains(model.MaintenanceType.Trim()))
+        {
+            return (false, "Type d'entretien invalide.", null);
+        }
+
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var vehicle = await db.Vehicles.FirstOrDefaultAsync(
             v => v.Id == model.VehicleId && v.EtablissementId == etabId.Value, ct);

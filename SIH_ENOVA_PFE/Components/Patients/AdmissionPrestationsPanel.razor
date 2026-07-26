@@ -27,34 +27,58 @@
         @if (EnovaChrome && CanEditLines)
         {
             <div class="padm-presta__search row g-2 mb-3">
-                <div class="col-md-4">
-                    <label class="form-label small text-muted mb-1">Recherche par code</label>
-                    <input class="form-control form-control-sm" placeholder="Code NGAP…" @bind="_searchCode" @bind:event="oninput" />
+                <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1">Famille NGAP</label>
+                    <select class="form-select form-select-sm" @bind="_ngapFamily" @bind:after="OnNgapFamilyChanged">
+                        <option value="">Toutes (B / T / C)</option>
+                        <option value="B">@NgapActCatalog.FamilyLabel(NgapActCatalog.FamilyBiologie)</option>
+                        <option value="T">@NgapActCatalog.FamilyLabel(NgapActCatalog.FamilyRadiologie)</option>
+                        <option value="C">@NgapActCatalog.FamilyLabel(NgapActCatalog.FamilyConsultation)</option>
+                    </select>
                 </div>
-                <div class="col-md-4">
-                    <label class="form-label small text-muted mb-1">Recherche par nom</label>
+                <div class="col-md-5">
+                    <label class="form-label small text-muted mb-1">Code NGAP</label>
+                    <select class="form-select form-select-sm" @bind="_selectedNgapCode" @bind:after="OnNgapCodeChanged">
+                        <option value="">— Sélectionner un acte —</option>
+                        @foreach (var c in FilteredNgapCatalog)
+                        {
+                            <option value="@c.Code">@c.Code — @c.Label (@c.UnitPrice.ToString("N2") DH)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small text-muted mb-1">Recherche libellé</label>
                     <input class="form-control form-control-sm" placeholder="Libellé…" @bind="_searchName" @bind:event="oninput" />
                 </div>
-                <div class="col-md-4">
-                    <label class="form-label small text-muted mb-1">Recherche par panel</label>
-                    <input class="form-control form-control-sm" placeholder="Service / panel…" @bind="_searchPanel" @bind:event="oninput" />
+                <div class="col-md-2">
+                    <label class="form-label small text-muted mb-1">Service</label>
+                    <input class="form-control form-control-sm" placeholder="Panel…" @bind="_searchPanel" @bind:event="oninput" />
                 </div>
             </div>
+            @if (_isConsultationAdmission)
+            {
+                <p class="text-muted small mb-2">
+                    Admission consultation — actes NGAP (biologie B, radiologie T, consultation C). Prix catalogue prérempli, modifiable avant enregistrement.
+                </p>
+            }
         }
 
         @if (CanEditLines)
         {
             <div class="padm-presta__add row g-2 align-items-end mb-3 @(_emphasizeAdd ? "padm-presta__add--focus" : "")">
-                <div class="col-md-6 col-lg-5">
-                    <label class="form-label small text-muted mb-1">Prestation catalogue</label>
-                    <select class="form-select form-select-sm" @bind="_selectedCatalogId">
-                        <option value="0">— Sélectionner —</option>
-                        @foreach (var c in FilteredCatalog)
-                        {
-                            <option value="@c.Id">@c.Code — @c.Label (@c.UnitPrice.ToString("N2") DH)</option>
-                        }
-                    </select>
-                </div>
+                @if (!EnovaChrome)
+                {
+                    <div class="col-md-6 col-lg-5">
+                        <label class="form-label small text-muted mb-1">Prestation catalogue</label>
+                        <select class="form-select form-select-sm" @bind="_selectedCatalogId" @bind:after="OnCatalogSelectionChanged">
+                            <option value="0">— Sélectionner —</option>
+                            @foreach (var c in FilteredCatalog)
+                            {
+                                <option value="@c.Id">@c.Code — @c.Label (@c.UnitPrice.ToString("N2") DH)</option>
+                            }
+                        </select>
+                    </div>
+                }
                 <div class="col-6 col-md-2 col-lg-2">
                     <label class="form-label small text-muted mb-1">Qté</label>
                     <InputNumber class="form-control form-control-sm" @bind-Value="_newQty" />
@@ -69,7 +93,16 @@
             </div>
             @if (_catalog.Count == 0)
             {
-                <p class="text-warning small">Aucune prestation catalogue pour ce service et cet établissement. Contactez l’administration.</p>
+                <p class="text-warning small">
+                    Aucune prestation catalogue pour ce service et cet établissement.
+                    Vérifiez que le seed national a été exécuté (redémarrage application) ou contactez l’administration.
+                </p>
+            }
+            else if (_catalogFallbackUsed)
+            {
+                <p class="text-muted small mb-2">
+                    Aucun acte pour le service exact de l’admission — affichage du catalogue complet de l’établissement.
+                </p>
             }
         }
 
@@ -167,40 +200,52 @@
     [Parameter] public bool EnovaChrome { get; set; }
     [Parameter] public EventCallback OnChanged { get; set; }
 
-    private string _searchCode = "";
     private string _searchName = "";
     private string _searchPanel = "";
+    private string _ngapFamily = "";
+    private string _selectedNgapCode = "";
+    private bool _isConsultationAdmission;
     private bool _emphasizeAdd;
 
-    private IEnumerable<PrestationCatalogOptionDto> FilteredCatalog
+    private IEnumerable<PrestationCatalogOptionDto> FilteredCatalog => ApplyTextFilters(_catalog);
+
+    private IEnumerable<PrestationCatalogOptionDto> FilteredNgapCatalog
     {
         get
         {
-            IEnumerable<PrestationCatalogOptionDto> q = _catalog;
-            var code = _searchCode.Trim();
-            if (code.Length > 0)
+            IEnumerable<PrestationCatalogOptionDto> q = _catalog.Where(c => c.NgapFamily is not null);
+            var family = NgapActCatalog.ParseFamily(_ngapFamily);
+            if (family is char f)
             {
-                q = q.Where(c => c.Code.Contains(code, StringComparison.OrdinalIgnoreCase));
+                q = q.Where(c => c.NgapFamily == f);
             }
 
-            var name = _searchName.Trim();
-            if (name.Length > 0)
-            {
-                q = q.Where(c => c.Label.Contains(name, StringComparison.OrdinalIgnoreCase));
-            }
-
-            var panel = _searchPanel.Trim();
-            if (panel.Length > 0)
-            {
-                q = q.Where(c => c.ServiceName.Contains(panel, StringComparison.OrdinalIgnoreCase)
-                                 || c.Label.Contains(panel, StringComparison.OrdinalIgnoreCase));
-            }
-
-            return q;
+            return ApplyTextFilters(q);
         }
     }
 
+    private IEnumerable<PrestationCatalogOptionDto> ApplyTextFilters(IEnumerable<PrestationCatalogOptionDto> source)
+    {
+        var q = source;
+        var name = _searchName.Trim();
+        if (name.Length > 0)
+        {
+            q = q.Where(c => c.Label.Contains(name, StringComparison.OrdinalIgnoreCase)
+                             || c.Code.Contains(name, StringComparison.OrdinalIgnoreCase));
+        }
+
+        var panel = _searchPanel.Trim();
+        if (panel.Length > 0)
+        {
+            q = q.Where(c => c.ServiceName.Contains(panel, StringComparison.OrdinalIgnoreCase)
+                             || c.Label.Contains(panel, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return q;
+    }
+
     private List<PrestationCatalogOptionDto> _catalog = new();
+    private bool _catalogFallbackUsed;
     private List<AdmissionPrestationLineDto> _lines = new();
     private bool _loading = true;
     private bool _busy;
@@ -241,26 +286,136 @@
         _emphasizeAdd = false;
     }
 
+    /// <summary>Enregistre l'acte sélectionné dans le formulaire s'il n'est pas encore dans la liste.</summary>
+    public async Task<bool> TryRegisterPendingActAsync()
+    {
+        if (_selectedCatalogId <= 0)
+        {
+            return false;
+        }
+
+        var before = _lines.Count;
+        await RegisterActAsync();
+        return _error is null && _lines.Count > before;
+    }
+
     private async Task LoadAsync()
     {
         _loading = true;
         _error = null;
         var state = await AuthState.GetAuthenticationStateAsync();
         var user = state.User;
-        _catalog = (await Prestations.GetCatalogForAdmissionServiceAsync(AdmissionId, PatientId, user)).ToList();
+        var billingCtx = await Prestations.GetAdmissionBillingContextAsync(AdmissionId, PatientId, user);
+        _isConsultationAdmission = billingCtx?.IsConsultationAdmission == true;
+
+        var (catalog, fallback) = await Prestations.GetCatalogForAdmissionWithMetaAsync(AdmissionId, PatientId, user);
+        _catalog = catalog.ToList();
+        _catalogFallbackUsed = fallback;
         _lines = (await Prestations.ListLinesAsync(AdmissionId, PatientId, user)).ToList();
         _selectedCatalogId = 0;
+        _selectedNgapCode = "";
+        _ngapFamily = _isConsultationAdmission ? "C" : "";
         _newQty = 1;
         _newUnitPrice = null;
+
+        if (EnovaChrome && _isConsultationAdmission)
+        {
+            ApplyDefaultConsultationAct();
+        }
+
         _loading = false;
+    }
+
+    private void ApplyDefaultConsultationAct()
+    {
+        var c10 = _catalog.FirstOrDefault(c =>
+            string.Equals(c.Code, "C10", StringComparison.OrdinalIgnoreCase));
+        if (c10 is null)
+        {
+            return;
+        }
+
+        _ngapFamily = "C";
+        _selectedNgapCode = c10.Code;
+        _selectedCatalogId = c10.Id;
+        _newUnitPrice = c10.UnitPrice;
+    }
+
+    private void OnNgapFamilyChanged()
+    {
+        if (string.IsNullOrEmpty(_selectedNgapCode))
+        {
+            return;
+        }
+
+        var current = _catalog.FirstOrDefault(c =>
+            string.Equals(c.Code, _selectedNgapCode, StringComparison.OrdinalIgnoreCase));
+        var family = NgapActCatalog.ParseFamily(_ngapFamily);
+        if (current?.NgapFamily != family && family is not null)
+        {
+            _selectedNgapCode = "";
+            _selectedCatalogId = 0;
+            _newUnitPrice = null;
+        }
+    }
+
+    private void OnNgapCodeChanged()
+    {
+        if (string.IsNullOrWhiteSpace(_selectedNgapCode))
+        {
+            _selectedCatalogId = 0;
+            _newUnitPrice = null;
+            return;
+        }
+
+        var item = _catalog.FirstOrDefault(c =>
+            string.Equals(c.Code, _selectedNgapCode.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (item is null)
+        {
+            _selectedCatalogId = 0;
+            _newUnitPrice = null;
+            return;
+        }
+
+        _selectedCatalogId = item.Id;
+        _newUnitPrice = item.UnitPrice;
+        if (item.NgapFamily is char f)
+        {
+            _ngapFamily = f.ToString();
+        }
+    }
+
+    private void OnCatalogSelectionChanged()
+    {
+        if (_selectedCatalogId <= 0)
+        {
+            _newUnitPrice = null;
+            return;
+        }
+
+        var item = _catalog.FirstOrDefault(c => c.Id == _selectedCatalogId);
+        if (item is not null)
+        {
+            _newUnitPrice = item.UnitPrice;
+            if (item.NgapFamily is char f)
+            {
+                _selectedNgapCode = item.Code;
+                _ngapFamily = f.ToString();
+            }
+        }
     }
 
     private async Task AddAsync()
     {
         _error = null;
+        if (EnovaChrome && _selectedCatalogId <= 0 && !string.IsNullOrWhiteSpace(_selectedNgapCode))
+        {
+            OnNgapCodeChanged();
+        }
+
         if (_selectedCatalogId <= 0)
         {
-            _error = "Sélectionnez une prestation.";
+            _error = EnovaChrome ? "Sélectionnez un code NGAP." : "Sélectionnez une prestation.";
             return;
         }
 

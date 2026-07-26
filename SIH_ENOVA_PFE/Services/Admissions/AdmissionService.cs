@@ -53,11 +53,40 @@ public sealed class AdmissionService
     }
 
     /// <summary>
-    /// Médecins du service : comptes <see cref="User"/> actifs, rôle Médecin, même <see cref="ServiceHospital"/>.
-    /// Assure une ligne <see cref="Doctor"/> (FK admissions) pour chaque utilisateur listé.
+    /// Médecins du service dans l’établissement courant : comptes actifs, rôle Médecin, même service.
     /// </summary>
-    public async Task<IReadOnlyList<DoctorOptionDto>> GetDoctorsForServiceAsync(int serviceId, CancellationToken ct = default)
+    public Task<IReadOnlyList<DoctorOptionDto>> GetDoctorsForServiceAsync(
+        int serviceId,
+        ClaimsPrincipal user,
+        CancellationToken ct = default)
     {
+        return GetDoctorsForServiceScopedAsync(serviceId, user, etablissementId: null, ct);
+    }
+
+    /// <summary>Périmètre explicite (seed / scripts).</summary>
+    public Task<IReadOnlyList<DoctorOptionDto>> GetDoctorsForServiceAsync(
+        int serviceId,
+        int etablissementId,
+        CancellationToken ct = default)
+    {
+        return GetDoctorsForServiceScopedAsync(serviceId, user: null, etablissementId, ct);
+    }
+
+    private async Task<IReadOnlyList<DoctorOptionDto>> GetDoctorsForServiceScopedAsync(
+        int serviceId,
+        ClaimsPrincipal? user,
+        int? etablissementId,
+        CancellationToken ct)
+    {
+        var etabId = etablissementId
+            ?? (user is not null
+                ? await _patientService.ResolveEffectiveEstablishmentIdAsync(user, ct)
+                : null);
+        if (etabId is null)
+        {
+            return Array.Empty<DoctorOptionDto>();
+        }
+
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
 
         // Libellé historique « Medecin » (seed) ou « Médecin » selon migrations / saisie admin
@@ -72,7 +101,9 @@ public sealed class AdmissionService
         }
 
         var users = await db.Users.AsNoTracking()
-            .Where(u => u.IsActive && medecinRoleIds.Contains(u.RoleId))
+            .Where(u => u.IsActive
+                        && u.EtablissementId == etabId.Value
+                        && medecinRoleIds.Contains(u.RoleId))
             .Where(u =>
                 u.ServiceHospitalId == serviceId
                 || db.Doctors.Any(d => d.UserId == u.Id && d.ServiceHospitalId == serviceId))
@@ -447,21 +478,17 @@ public sealed class AdmissionService
 
         if (form.TreatingDoctorId is int td)
         {
-            var okDoc = await db.Doctors.AsNoTracking()
-                .AnyAsync(d => d.Id == td && d.ServiceHospitalId == form.ServiceHospitalId, ct);
-            if (!okDoc)
+            if (!await IsDoctorInEstablishmentServiceAsync(db, td, form.ServiceHospitalId, etabId.Value, ct))
             {
-                return (false, "Médecin responsable invalide pour ce service.");
+                return (false, "Médecin responsable invalide pour ce service et cet établissement.");
             }
         }
 
         if (form.PrescriberDoctorId is int pd)
         {
-            var okPresc = await db.Doctors.AsNoTracking()
-                .AnyAsync(d => d.Id == pd && d.ServiceHospitalId == form.ServiceHospitalId, ct);
-            if (!okPresc)
+            if (!await IsDoctorInEstablishmentServiceAsync(db, pd, form.ServiceHospitalId, etabId.Value, ct))
             {
-                return (false, "Médecin prescripteur invalide pour ce service.");
+                return (false, "Médecin prescripteur invalide pour ce service et cet établissement.");
             }
         }
 
@@ -492,6 +519,7 @@ public sealed class AdmissionService
         int admissionId,
         int patientId,
         ClaimsPrincipal user,
+        DateTime? closedAtLocal = null,
         CancellationToken ct = default)
     {
         if (!await _patientService.CanAccessPatientIdAsync(patientId, user, ct))
@@ -524,6 +552,53 @@ public sealed class AdmissionService
         }
 
         admission.AdmissionStatus = AdmissionWorkflowStatuses.Cloturee;
+        admission.ClosedAtUtc = closedAtLocal?.ToUniversalTime() ?? DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return (true, null);
+    }
+
+    public async Task<(bool Ok, string? Error)> ReopenAsync(
+        int admissionId,
+        int patientId,
+        ClaimsPrincipal user,
+        CancellationToken ct = default)
+    {
+        if (!await _patientService.CanAccessPatientIdAsync(patientId, user, ct))
+        {
+            return (false, "Patient introuvable ou accès refusé.");
+        }
+
+        var etabId = await _patientService.ResolveEffectiveEstablishmentIdAsync(user, ct);
+        if (etabId is null)
+        {
+            return (false, "Établissement non défini pour cet utilisateur.");
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var admission = await db.PatientAdmissions
+            .FirstOrDefaultAsync(a => a.Id == admissionId && a.PatientId == patientId && a.EtablissementId == etabId.Value, ct);
+        if (admission is null)
+        {
+            return (false, "Admission introuvable.");
+        }
+
+        if (string.Equals(admission.AdmissionStatus, AdmissionWorkflowStatuses.Annulee, StringComparison.Ordinal))
+        {
+            return (false, "Une admission annulée ne peut pas être réouverte.");
+        }
+
+        if (admission.AdmissionStatus is AdmissionWorkflowStatuses.Ouverte or AdmissionWorkflowStatuses.EnCours)
+        {
+            return (true, null);
+        }
+
+        if (!string.Equals(admission.AdmissionStatus, AdmissionWorkflowStatuses.Cloturee, StringComparison.Ordinal))
+        {
+            return (false, "Seule une admission clôturée peut être réouverte.");
+        }
+
+        admission.AdmissionStatus = AdmissionWorkflowStatuses.EnCours;
+        admission.ClosedAtUtc = null;
         await db.SaveChangesAsync(ct);
         return (true, null);
     }
@@ -607,21 +682,17 @@ public sealed class AdmissionService
 
         if (form.TreatingDoctorId is int td)
         {
-            var okDoc = await db.Doctors.AsNoTracking()
-                .AnyAsync(d => d.Id == td && d.ServiceHospitalId == form.ServiceHospitalId, ct);
-            if (!okDoc)
+            if (!await IsDoctorInEstablishmentServiceAsync(db, td, form.ServiceHospitalId, etabId.Value, ct))
             {
-                return (false, "Médecin responsable invalide pour ce service.", null);
+                return (false, "Médecin responsable invalide pour ce service et cet établissement.", null);
             }
         }
 
         if (form.PrescriberDoctorId is int pd)
         {
-            var okPresc = await db.Doctors.AsNoTracking()
-                .AnyAsync(d => d.Id == pd && d.ServiceHospitalId == form.ServiceHospitalId, ct);
-            if (!okPresc)
+            if (!await IsDoctorInEstablishmentServiceAsync(db, pd, form.ServiceHospitalId, etabId.Value, ct))
             {
-                return (false, "Médecin prescripteur invalide pour ce service.", null);
+                return (false, "Médecin prescripteur invalide pour ce service et cet établissement.", null);
             }
         }
 
@@ -725,4 +796,19 @@ public sealed class AdmissionService
         var composed = $"{user.FirstName} {user.LastName}".Trim();
         return string.IsNullOrEmpty(composed) ? user.Username : composed;
     }
+
+    private static Task<bool> IsDoctorInEstablishmentServiceAsync(
+        ApplicationDbContext db,
+        int doctorId,
+        int serviceId,
+        int etablissementId,
+        CancellationToken ct) =>
+        db.Doctors.AsNoTracking()
+            .Where(d => d.Id == doctorId && d.ServiceHospitalId == serviceId)
+            .Join(
+                db.Users.AsNoTracking(),
+                d => d.UserId,
+                u => u.Id,
+                (d, u) => u.EtablissementId)
+            .AnyAsync(eid => eid == etablissementId, ct);
 }

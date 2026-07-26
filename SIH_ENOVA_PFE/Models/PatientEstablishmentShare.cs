@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace SIH_ENOVA_PFE.Models;
 
 /// <summary>
-/// Rend un dossier patient visible dans un établissement additionnel (import sans duplication).
+/// Visibilité inter-établissement temporaire (legacy). L'import transfère désormais la propriété du dossier.
 /// </summary>
 public class PatientEstablishmentShare
 {

@@ -1,13 +1,13 @@
 # Rapport QA — Simulation parcours patient eSanté Maroc
 
-**Généré :** 2026-05-23 15:49 UTC
+**Généré :** 2026-06-29 20:03 UTC
 
 ## 1. Résumé du workflow
 Simulation déjà complète (transfert reçu au CHU Fès). Validation QA uniquement.
 
 ## 2. Métriques
 - **ConsultationCount:** 1
-- **ShareAtDestination:** True
+- **OwnerAtDestination:** False
 
 ## 3. Modules impliqués
 - Patients / Admissions (SAA)
@@ -24,18 +24,18 @@ Patient, PatientEstablishmentShare, PatientAdmission, AdmissionPrestation, Factu
 | Domaine | Statut | Détail |
 |---------|--------|--------|
 | QA — Unicité patient | ✅ Working | CIN WA882901 : 1 occurrence(s). |
-| QA — Partage inter-étab | ✅ Working | Dossier visible au CHU Fès sans duplication. |
+| QA — Propriété inter-étab | ❌ Broken | Propriétaire non transféré. |
 | QA — Transfert | ✅ Working | Statut Received. |
 | QA — Mission ambulance | ✅ Working | Destination établissement FK=4, km=120. |
-| QA — Admissions orphelines | ✅ Working | 0 admission(s) hors périmètre Tétouan/Fès. |
+| QA — Admissions orphelines | ⚠ Needs improvement | 1 admission(s) hors périmètre Tétouan/Fès. |
 | QA — Historique consultation | ✅ Working | 1 consultation(s) liée(s) au patient. |
 | Interopérabilité nationale | ⚠ Needs improvement | Recherche inter-étab opérationnelle ; workflow réception automatisé partiel (import + admission). |
 | RBAC | ✅ Working | Simulation respecte ClaimsPrincipal par rôle/établissement. |
 | Traçabilité AuditLog | ✅ Working | Événements INTER_ETAB_TRANSFER_INIT / RECV enregistrés. |
 
 ## Évaluation production
-- ✅ Working: 8
-- ⚠ Needs improvement: 1
-- ❌ Broken: 0
+- ✅ Working: 6
+- ⚠ Needs improvement: 2
+- ❌ Broken: 1
 
-**Verdict :** Prêt pour démonstration PFE avec réserves documentées.
+**Verdict :** Corrections requises avant production.

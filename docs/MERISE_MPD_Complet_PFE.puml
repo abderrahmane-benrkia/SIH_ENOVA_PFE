@@ -1,0 +1,278 @@
+@startuml MERISE_MPD_Global
+' MPD — Modèle Physique des Données
+' SGBD : Microsoft SQL Server · EF Core 8.0.15
+' Base : SIH_ENOVA_PFE_DB (appsettings.json)
+
+skinparam shadowing false
+skinparam defaultFontSize 9
+skinparam classAttributeIconSize 0
+skinparam class { BackgroundColor #FFFDE7; BorderColor #795548 }
+
+title MPD — Vue physique SQL Server\n53 tables · INT IDENTITY · NVARCHAR · DECIMAL(18,2) · DATETIME2 · DATE
+
+package "Types SQL Server (mapping EF)" #FFF8E1 {
+  class "Types" as TYP {
+    INT → clés PK/FK (IDENTITY)
+    BIT → booléens
+    NVARCHAR(n) → chaînes Unicode
+    DECIMAL(18,2) → montants
+    DECIMAL(5,2) → pourcentages PEC
+    DECIMAL(9,2) → poids/taille
+    DATETIME2 → horodatages UTC
+    DATE → DateOnly (BirthDate, etc.)
+  }
+}
+
+package "Index métier (EF + requêtes)" #E8F5E9 {
+  class "Index" as IDX {
+    UK Etablissements(Code) WHERE IsDeleted=0
+    UK Users(Username)
+    UK Patients(EtablissementId, Cin)
+    UK Patients(EtablissementId, Ipp) filtré
+    UK PatientAdmissions(EtablissementId, AdmissionNumber)
+    UK Factures(EtablissementId, FactureNumber)
+    UK HospitalStays(Etab, Room, Bed) WHERE Status=Active
+    UK Prescriptions(ConsultationId) — 1:1
+    UK HospitalDischargeSummaries(HospitalStayId) — 1:1
+    UK InterEtabTransferAmbulanceSheets(TransferId)
+    UK PatientInterEtabTransfers(SimulationMarker) filtré
+    IDX EtablissementNotifications(DestEtab, ReadAt, CreatedAt)
+    IDX PatientMedicalHistory(PatientId, Category, Status)
+    IDX VehicleMissions(HospitalStayId, PatientId)
+  }
+}
+
+package "Comportements ON DELETE" #FFEBEE {
+  class "DeleteRules" as DEL {
+    **CASCADE** : RoleModules, UserModules
+    PatientAdmissions→Patient (Cascade)
+    FactureLines→Facture
+    Enfants HospitalStay (movements, obs…)
+    InterEtab attachments / fiches
+    Vehicle missions / maintenance / fuel
+    **RESTRICT** : la majorité des FK transverses
+    **SET NULL** : Encaissement.TransferId, VersementId
+    SourceAdmission/Consultation sur antécédents
+  }
+}
+
+note bottom
+  **Génération DDL complète depuis le projet :**
+  dotnet ef migrations script -o docs/schema_complet.sql
+  **Snapshot de référence :**
+  Migrations/ApplicationDbContextModelSnapshot.cs
+end note
+
+@enduml
+
+@startuml MERISE_MPD_DDL_Noyau
+' MPD — DDL SQL Server (tables structurantes)
+' Copier dans SSMS / Azure Data Studio
+
+skinparam shadowing false
+skinparam defaultFontSize 8
+
+title MPD — DDL extrait (tables cœur)\nSQL Server · syntaxe T-SQL
+
+class "DDL_Etablissements" as D1 <<SQL>> {
+  CREATE TABLE Etablissements (
+    Id INT NOT NULL IDENTITY(1,1) PRIMARY KEY,
+    Name NVARCHAR(200) NOT NULL,
+    Code NVARCHAR(50) NOT NULL,
+    City NVARCHAR(120) NULL,
+    Type NVARCHAR(80) NULL,
+    IsActive BIT NOT NULL,
+    IsDeleted BIT NOT NULL,
+    DeletedAt DATETIME2 NULL
+  );
+  CREATE UNIQUE INDEX IX_Etab_Code
+    ON Etablissements(Code)
+    WHERE IsDeleted = 0;
+}
+
+class "DDL_Users" as D2 <<SQL>> {
+  CREATE TABLE Users (
+    Id INT NOT NULL IDENTITY(1,1) PRIMARY KEY,
+    Username NVARCHAR(50) NOT NULL,
+    PasswordHash NVARCHAR(400) NOT NULL,
+    FirstName NVARCHAR(80) NOT NULL,
+    LastName NVARCHAR(80) NOT NULL,
+    RoleId INT NOT NULL
+      REFERENCES Roles(Id),
+    EtablissementId INT NULL
+      REFERENCES Etablissements(Id),
+    IsActive BIT NOT NULL,
+    MustChangePassword BIT NOT NULL,
+    CreatedAt DATETIME2 NOT NULL
+  );
+  CREATE UNIQUE INDEX IX_Users_Username
+    ON Users(Username);
+}
+
+class "DDL_Patients" as D3 <<SQL>> {
+  CREATE TABLE Patients (
+    Id INT NOT NULL IDENTITY(1,1) PRIMARY KEY,
+    FirstName NVARCHAR(80) NOT NULL,
+    LastName NVARCHAR(80) NOT NULL,
+    Cin NVARCHAR(20) NOT NULL,
+    BirthDate DATE NOT NULL,
+    Gender NVARCHAR(20) NOT NULL,
+    EtablissementId INT NOT NULL
+      REFERENCES Etablissements(Id),
+    CreatedAt DATETIME2 NOT NULL
+  );
+  CREATE UNIQUE INDEX IX_Pat_Cin
+    ON Patients(EtablissementId, Cin);
+}
+
+class "DDL_PatientAdmissions" as D4 <<SQL>> {
+  CREATE TABLE PatientAdmissions (
+    Id INT NOT NULL IDENTITY(1,1) PRIMARY KEY,
+    PatientId INT NOT NULL
+      REFERENCES Patients(Id) ON DELETE CASCADE,
+    EtablissementId INT NOT NULL
+      REFERENCES Etablissements(Id),
+    AdmissionNumber NVARCHAR(32) NOT NULL,
+    ServiceHospitalId INT NOT NULL,
+    HospitalUnitId INT NOT NULL,
+    DebtorType NVARCHAR(80) NOT NULL,
+    TotalGlobal DECIMAL(18,2) NOT NULL,
+    AdmissionStatus NVARCHAR(40) NOT NULL,
+    CreatedAt DATETIME2 NOT NULL
+  );
+  CREATE UNIQUE INDEX IX_Adm_Num
+    ON PatientAdmissions(EtablissementId, AdmissionNumber);
+}
+
+class "DDL_HospitalStays" as D5 <<SQL>> {
+  CREATE TABLE HospitalStays (
+    Id INT NOT NULL IDENTITY(1,1) PRIMARY KEY,
+    PatientAdmissionId INT NOT NULL
+      REFERENCES PatientAdmissions(Id),
+    PatientId INT NOT NULL REFERENCES Patients(Id),
+    EtablissementId INT NOT NULL,
+    RoomCode NVARCHAR(40) NOT NULL,
+    BedCode NVARCHAR(40) NOT NULL,
+    Status NVARCHAR(40) NOT NULL,
+    EntryDateUtc DATETIME2 NOT NULL
+  );
+  CREATE UNIQUE INDEX IX_Bed_Active
+    ON HospitalStays(EtablissementId, RoomCode, BedCode)
+    WHERE Status = N'Active';
+}
+
+D1 -down-> D2
+D1 -down-> D3
+D3 -down-> D4
+D4 -down-> D5
+
+note right of D4
+  **53 tables au total**
+  Voir MERISE_MLD_Complet_PFE.puml
+  pour l'inventaire complet
+end note
+
+@enduml
+
+@startuml MERISE_MPD_Liste_53_Tables
+skinparam shadowing false
+skinparam defaultFontSize 10
+
+title MPD — Inventaire des 53 tables SQL Server\n(noms physiques EF Core)
+
+together {
+  rectangle "Référentiel (11)" as R1 {
+    Etablissements
+    ServiceHospitals
+    HospitalUnits
+    Roles
+    Modules
+    Users
+    Doctors
+    RoleModules
+    UserModules
+    LoginHistories
+    AuditLogs
+  }
+}
+
+together {
+  rectangle "Patient (4)" as R2 {
+    Patients
+    PatientEstablishmentShares
+    PatientMedicalHistoryEntries
+    PatientClinicalRecords
+  }
+}
+
+together {
+  rectangle "Admission & Facturation (16)" as R3 {
+    PatientAdmissions
+    PrestationCatalogs
+    AdmissionPrestations
+    AdmissionMovements
+    AdmissionStayLines
+    AdmissionPharmacyLines
+    AdmissionAdvances
+    AdmissionCompanions
+    AdmissionDiagnostics
+    AdmissionDocuments
+    AdmissionRefunds
+    Factures
+    FactureLines
+    Encaissements
+    EncaissementTransfers
+    RegieVersements
+  }
+}
+
+together {
+  rectangle "Consultation (5)" as R4 {
+    Consultations
+    Prescriptions
+    PrescriptionItems
+    RequestedExams
+    SpecialistOpinionRequests
+  }
+}
+
+together {
+  rectangle "Hospitalisation (8)" as R5 {
+    HospitalStays
+    HospitalStayMovements
+    HospitalObservations
+    HospitalPrescriptions
+    HospitalPrescriptionLines
+    HospitalBiologyOrders
+    HospitalTransfusions
+    HospitalDischargeSummaries
+  }
+}
+
+together {
+  rectangle "Transferts (5)" as R6 {
+    PatientInterEtabTransfers
+    InterEtabTransferAmbulanceSheets
+    InterEtabTransferNurseSheets
+    InterEtabTransferAttachments
+    EtablissementNotifications
+  }
+}
+
+together {
+  rectangle "Parc auto (4)" as R7 {
+    Vehicles
+    VehicleMissions
+    VehicleMaintenances
+    FuelLogs
+  }
+}
+
+R1 -[hidden]down- R2
+R2 -[hidden]down- R3
+R3 -[hidden]down- R4
+R4 -[hidden]down- R5
+R5 -[hidden]down- R6
+R6 -[hidden]down- R7
+
+@enduml

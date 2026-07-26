@@ -1,0 +1,96 @@
+/* Champs obligatoires — astérisque rouge harmonisé (UI uniquement) */
+.form-required-mark {
+  color: #dc3545;
+  font-weight: 700;
+  margin-left: 0.15rem;
+  line-height: 1;
+}
+
+.form-label .form-required-mark,
+.field-label .form-required-mark,
+legend .form-required-mark,
+.pat-section__title .form-required-mark,
+.um-drawer__panel-title .form-required-mark {
+  display: inline;
+}
+
+/* Formulaires — breakpoints alignés sur erp-shell / navigation (576 / 768 / 992 / 1280) */
+
+.pat-form-shell,
+.app-modal-edit-form,
+.login-form,
+.ds-page-enter form {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.pat-form-shell .row,
+.app-modal-edit-form .row,
+.um-user-drawer__body .row {
+  --bs-gutter-x: 1rem;
+  margin-left: 0;
+  margin-right: 0;
+  min-width: 0;
+}
+
+.pat-form-shell .form-control,
+.pat-form-shell .form-select,
+.app-modal-edit-form .form-control,
+.app-modal-edit-form .form-select,
+.um-user-drawer__body .form-control,
+.um-user-drawer__body .form-select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* Téléphone : une colonne */
+@media (max-width: 575.98px) {
+  .pat-form-shell .row > [class*="col-"],
+  .app-modal-edit-form .row > [class*="col-"],
+  .um-user-drawer__body .row > [class*="col-"] {
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+}
+
+/* Tablette : grilles md en 2 colonnes */
+@media (min-width: 576px) and (max-width: 991.98px) {
+  .pat-form-shell .row > .col-md-6,
+  .app-modal-edit-form .row > .col-md-6,
+  .um-user-drawer__body .row > .col-md-6 {
+    flex: 0 0 50%;
+    max-width: 50%;
+  }
+
+  .pat-form-shell .row > .col-md-4,
+  .app-modal-edit-form .row > .col-md-4,
+  .um-user-drawer__body .row > .col-md-4 {
+    flex: 0 0 50%;
+    max-width: 50%;
+  }
+
+  .pat-form-shell .row > .col-md-12,
+  .app-modal-edit-form .row > .col-md-12,
+  .um-user-drawer__body .row > .col-md-12 {
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+}
+
+/* Contenu principal : ne déborde pas sous la sidebar */
+.ds-content,
+.ds-page-enter {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ds-content .container,
+.ds-content .container-fluid {
+  max-width: 100%;
+  padding-left: clamp(0.75rem, 2vw, 1.25rem);
+  padding-right: clamp(0.75rem, 2vw, 1.25rem);
+}

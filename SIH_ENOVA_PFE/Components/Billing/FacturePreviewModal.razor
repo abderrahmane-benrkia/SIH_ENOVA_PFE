@@ -19,9 +19,14 @@
             <div class="app-modal-body vc-modal__body">
                 <div class="vc-print-area vc-invoice-print">
                     <div class="vc-invoice-print__head">
-                        <div class="fw-bold fs-5">@AppBranding.AppName</div>
-                        <div class="text-muted small">@Detail.EtablissementName — @Detail.EtablissementCity</div>
-                        <div class="mt-2"><span class="badge text-bg-primary">@Detail.Status</span></div>
+                        <div class="vc-invoice-print__brand-row">
+                            <img class="vc-invoice-print__logo" src="@($"/{AppBranding.LogoMainSvg}")" alt="@AppBranding.AppName" />
+                            <div>
+                                <div class="fw-bold fs-5">@AppBranding.AppName</div>
+                                <div class="text-muted small">@Detail.EtablissementName — @Detail.EtablissementCity</div>
+                                <div class="mt-2"><span class="badge text-bg-primary">@Detail.Status</span></div>
+                            </div>
+                        </div>
                     </div>
                     <div class="row g-2 mb-3 small">
                         <div class="col-md-6">
@@ -45,8 +50,8 @@
                                     <th>Code</th>
                                     <th>Libellé</th>
                                     <th class="text-center">Qté</th>
-                                    <th class="text-end">PU</th>
-                                    <th class="text-end">Total</th>
+                                    <th class="text-end">PU (DH)</th>
+                                    <th class="text-end">Total (DH)</th>
                                 </tr>
                             </thead>
                             <tbody>

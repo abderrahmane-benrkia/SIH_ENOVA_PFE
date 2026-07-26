@@ -1,0 +1,64 @@
+@startuml DA_Parcours_Patient_PFE
+' Diagramme d'activité simplifié — Parcours patient SIH eSanté Maroc
+' Règle PlantUML : premier swimlane AVANT start
+
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontSize 11
+skinparam activity {
+  BackgroundColor #F7FBFF
+  BorderColor #2C3E50
+}
+
+title Diagramme d'activité — Parcours patient SIH eSanté Maroc
+
+|Utilisateur|
+start
+:Se connecter au SIH;
+
+|Agent de saisie|
+:Identifier ou créer le patient;
+:Enregistrer l'admission;
+
+if (Voie de soins ?) then (Consultation)
+
+  |Médecin|
+  :Réaliser la consultation;
+
+  if (Hospitalisation ?) then (oui)
+    |Infirmier|
+    :Ouvrir le séjour et assurer les soins;
+    :Sortie médicale;
+  else (non)
+    if (Transfert inter-établissement ?) then (oui)
+      |Médecin|
+      :Prescrire le transfert;
+      |Parc Auto|
+      :Organiser le transport ambulance;
+      |Agent de saisie|
+      :Réceptionner le patient à l'arrivée;
+    endif
+  endif
+
+else (Hospitalisation directe)
+  |Infirmier|
+  :Ouvrir le séjour et assurer les soins;
+  :Sortie médicale;
+endif
+
+|Agent de saisie|
+:Saisir les prestations;
+:Générer la facture;
+
+|Régisseur|
+:Encaisser le paiement;
+
+if (Compte soldé ?) then (oui)
+  :Clôturer l'admission;
+  stop
+else (non)
+  :Suivi recouvrement;
+  stop
+endif
+
+@enduml

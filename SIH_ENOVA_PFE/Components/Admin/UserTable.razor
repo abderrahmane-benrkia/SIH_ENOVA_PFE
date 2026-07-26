@@ -1,32 +1,31 @@
+@using SIH_ENOVA_PFE.Models
 @using SIH_ENOVA_PFE.Services.Admin
 
-<div class="um-table">
-    <table class="table table-hover align-middle mb-0">
+<div class="um-table-scroll" role="region" aria-label="Liste des utilisateurs">
+    <table class="table table-hover align-middle mb-0 um-table-grid">
         <thead>
         <tr>
-            <th>Nom complet</th>
-            <th>Username</th>
+            <th>Utilisateur</th>
             <th>Rôle</th>
-            <th>Service</th>
-            <th>Unité</th>
-            <th>Modules</th>
-            <th>E-mail</th>
+            <th>Service / Unité</th>
+            <th class="text-center">Mod.</th>
+            <th class="um-col-email-h">E-mail</th>
             <th>Statut</th>
-            <th class="text-end">Actions</th>
+            <th class="um-th-actions">Actions</th>
         </tr>
         </thead>
         <tbody>
         @if (Items is null || Items.Count == 0)
         {
             <tr>
-                <td colspan="9" class="text-center text-muted py-4">Aucun utilisateur.</td>
+                <td colspan="7" class="text-center text-muted py-4">Aucun utilisateur.</td>
             </tr>
         }
         else
         {
             @foreach (var u in Items)
             {
-                <tr>
+                <tr class="@(_openMenuId == u.Id ? "um-row-menu-open" : null)">
                     <td>
                         <div class="um-name">
                             <span class="um-avatar" aria-hidden="true">@GetInitials(u.DisplayName)</span>
@@ -36,12 +35,19 @@
                             </div>
                         </div>
                     </td>
-                    <td><code>@u.Username</code></td>
-                    <td><span class="badge text-bg-light um-badge">@u.RoleName</span></td>
-                    <td>@(u.ServiceName ?? "—")</td>
-                    <td>@(u.UnitName ?? "—")</td>
-                    <td><span class="badge text-bg-light um-badge">@u.ModulesCount</span></td>
-                    <td>@(u.Email ?? "—")</td>
+                    <td><span class="um-role-badge">@FormatRole(u.RoleName)</span></td>
+                    <td>
+                        <div class="um-service-cell">
+                            <span>@(string.IsNullOrWhiteSpace(u.ServiceName) ? "—" : u.ServiceName)</span>
+                            <span class="um-service-cell__unit">@(string.IsNullOrWhiteSpace(u.UnitName) ? "—" : u.UnitName)</span>
+                        </div>
+                    </td>
+                    <td class="text-center">
+                        <span class="um-modules-badge" title="Modules actifs">@u.ModulesCount</span>
+                    </td>
+                    <td class="um-col-email-h">
+                        <span class="um-email" title="@u.Email">@(string.IsNullOrWhiteSpace(u.Email) ? "—" : u.Email)</span>
+                    </td>
                     <td>
                         @if (u.IsActive)
                         {
@@ -52,17 +58,29 @@
                             <span class="um-status um-status--muted">Suspendu</span>
                         }
                     </td>
-                    <td class="text-end">
-                        <div class="btn-group">
-                            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => OnView.InvokeAsync(u.Id)">Voir</button>
-                            @if (CanMutate)
+                    <td class="um-td-actions">
+                        <div class="um-action-menu-wrap">
+                            <button type="button"
+                                    class="btn btn-sm btn-primary um-action-menu-btn"
+                                    aria-expanded="@(_openMenuId == u.Id)"
+                                    aria-haspopup="menu"
+                                    @onclick="() => ToggleMenu(u.Id)">
+                                Actions
+                            </button>
+                            @if (_openMenuId == u.Id)
                             {
-                                <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => OnEdit.InvokeAsync(u.Id)">Modifier</button>
-                                <button type="button" class="btn btn-sm btn-outline-warning" @onclick="() => OnResetPassword.InvokeAsync(u.Id)">Reset Password</button>
-                                <button type="button" class="btn btn-sm @(u.IsActive ? "btn-outline-danger" : "btn-outline-success")"
-                                        @onclick="() => OnToggle.InvokeAsync(u.Id)">
-                                    @(u.IsActive ? "Suspendre" : "Activer")
-                                </button>
+                                <button type="button" class="um-action-menu-backdrop" @onclick="CloseMenu" aria-label="Fermer le menu"></button>
+                                <div class="um-action-menu" role="menu">
+                                    <button type="button" class="um-action-menu__item" role="menuitem" @onclick="() => RunAsync(u.Id, OnView)">Voir la fiche</button>
+                                    @if (CanMutate)
+                                    {
+                                        <button type="button" class="um-action-menu__item" role="menuitem" @onclick="() => RunAsync(u.Id, OnEdit)">Modifier</button>
+                                        <button type="button" class="um-action-menu__item" role="menuitem" @onclick="() => RunAsync(u.Id, OnResetPassword)">Réinitialiser MDP</button>
+                                        <button type="button" class="um-action-menu__item @(u.IsActive ? "um-action-menu__item--danger" : "um-action-menu__item--success")" role="menuitem" @onclick="() => RunAsync(u.Id, OnToggle)">
+                                            @(u.IsActive ? "Suspendre" : "Activer")
+                                        </button>
+                                    }
+                                </div>
                             }
                         </div>
                     </td>
@@ -81,6 +99,19 @@
     [Parameter] public EventCallback<int> OnToggle { get; set; }
     [Parameter] public bool CanMutate { get; set; } = true;
 
+    private int? _openMenuId;
+
+    private void ToggleMenu(int userId) =>
+        _openMenuId = _openMenuId == userId ? null : userId;
+
+    private void CloseMenu() => _openMenuId = null;
+
+    private async Task RunAsync(int userId, EventCallback<int> handler)
+    {
+        _openMenuId = null;
+        await handler.InvokeAsync(userId);
+    }
+
     private static string GetInitials(string name)
     {
         if (string.IsNullOrWhiteSpace(name))
@@ -95,5 +126,14 @@
         var i2 = b.Length > 0 ? b[0].ToString().ToUpperInvariant() : "";
         return (i1 + i2).Trim();
     }
-}
 
+    private static string FormatRole(string? roleName)
+    {
+        if (string.IsNullOrWhiteSpace(roleName) || roleName == "—")
+        {
+            return "—";
+        }
+
+        return HospitalOrgLabels.FormatRoleDisplayName(roleName);
+    }
+}

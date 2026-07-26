@@ -1,0 +1,436 @@
+@startuml MERISE_MLD_D1_Referentiel
+' MLD complet — Référentiel organisationnel & sécurité (11 tables)
+' SGBD : SQL Server · Types depuis ApplicationDbContextModelSnapshot
+
+top to bottom direction
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam class { BackgroundColor #FEFEFE; HeaderBackgroundColor #D5F5E3; FontSize 9 }
+
+title MLD — Référentiel & Sécurité (11 tables SQL Server)
+
+class "Etablissements" as T_ETAB <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  --
+  Name : NVARCHAR(200) NOT NULL
+  Code : NVARCHAR(50) NOT NULL <<UK filtré>>
+  City : NVARCHAR(120) NULL
+  Type : NVARCHAR(80) NULL
+  Address : NVARCHAR(300) NULL
+  Phone : NVARCHAR(40) NULL
+  IsActive : BIT NOT NULL
+  IsDeleted : BIT NOT NULL
+  DeletedAt : DATETIME2 NULL
+}
+
+class "ServiceHospitals" as T_SVC <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  Name : NVARCHAR(120) NOT NULL <<UK>>
+}
+
+class "HospitalUnits" as T_UNI <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  Name : NVARCHAR(120) NOT NULL
+  ServiceHospitalId : INT <<FK>> NOT NULL
+  --
+  UK (ServiceHospitalId, Name)
+}
+
+class "Roles" as T_ROL <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  Name : NVARCHAR(50) NOT NULL <<UK>>
+}
+
+class "Modules" as T_MOD <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  Name : NVARCHAR(200) NOT NULL <<UK>>
+  Route : NVARCHAR(300) NOT NULL
+}
+
+class "Users" as T_USR <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  Username : NVARCHAR(50) NOT NULL <<UK>>
+  PasswordHash : NVARCHAR(400) NOT NULL
+  FirstName : NVARCHAR(80) NOT NULL
+  LastName : NVARCHAR(80) NOT NULL
+  RoleId : INT <<FK>> NOT NULL
+  ServiceHospitalId : INT <<FK>> NULL
+  HospitalUnitId : INT <<FK>> NULL
+  EtablissementId : INT <<FK>> NULL
+  IsActive : BIT NOT NULL
+  MustChangePassword : BIT NOT NULL
+  PasswordChangedAt : DATETIME2 NULL
+  ExpirationDate : DATETIME2 NULL
+  CreatedAt : DATETIME2 NOT NULL
+}
+
+class "Doctors" as T_DOC <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  UserId : INT <<FK>> NOT NULL <<UK>>
+  Specialty : NVARCHAR(120) NOT NULL
+  ServiceHospitalId : INT <<FK>> NOT NULL
+}
+
+class "RoleModules" as T_RM <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  RoleId : INT <<FK>> NOT NULL
+  ModuleId : INT <<FK>> NOT NULL
+  --
+  UK (RoleId, ModuleId)
+  ON DELETE CASCADE
+}
+
+class "UserModules" as T_UM <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  UserId : INT <<FK>> NOT NULL
+  ModuleId : INT <<FK>> NOT NULL
+  IsActive : BIT NOT NULL
+  AssignedAt : DATETIME2 NOT NULL
+  AssignedByUserId : INT NULL
+  --
+  UK (UserId, ModuleId)
+  ON DELETE CASCADE
+}
+
+class "LoginHistories" as T_LOG <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  UserId : INT <<FK>> NOT NULL
+  LoginDate : DATETIME2 NOT NULL
+  IPAddress : NVARCHAR(64) NULL
+}
+
+class "AuditLogs" as T_AUD <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  UserId : INT <<FK>> NOT NULL
+  Action : NVARCHAR(500) NOT NULL
+  ActionDate : DATETIME2 NOT NULL
+}
+
+T_ETAB "1" -- "0..*" T_USR : EtablissementId
+T_ROL "1" -- "0..*" T_USR : RoleId
+T_SVC "1" -- "0..*" T_UNI : ServiceHospitalId
+T_SVC "1" -- "0..*" T_USR : ServiceHospitalId
+T_UNI "1" -- "0..*" T_USR : HospitalUnitId
+T_USR "1" -- "0..1" T_DOC : UserId
+T_SVC "1" -- "0..*" T_DOC : ServiceHospitalId
+T_ROL "1" -- "0..*" T_RM : RoleId
+T_MOD "1" -- "0..*" T_RM : ModuleId
+T_USR "1" -- "0..*" T_UM : UserId
+T_MOD "1" -- "0..*" T_UM : ModuleId
+T_USR "1" -- "0..*" T_LOG : UserId
+T_USR "1" -- "0..*" T_AUD : UserId
+
+@enduml
+
+@startuml MERISE_MLD_D2_Patient_Admission
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam class { FontSize 8; HeaderBackgroundColor #D6EAF8 }
+
+title MLD — Patient, Admission & Facturation (20 tables)
+
+class "Patients" as T_PAT {
+  **Id** INT PK
+  Ipp NVARCHAR(40) NULL
+  FirstName NVARCHAR(80) NN
+  LastName NVARCHAR(80) NN
+  Cin NVARCHAR(20) NN
+  BirthDate DATE NN
+  Gender NVARCHAR(20) NN
+  EtablissementId INT FK NN
+  CreatedAt DATETIME2 NN
+  UK (EtablissementId, Cin)
+  UK (EtablissementId, Ipp) filtré
+}
+
+class "PatientEstablishmentShares" as T_PES {
+  **Id** INT PK
+  PatientId INT FK NN
+  EtablissementId INT FK NN
+  LinkedAt DATETIME2 NN
+  LinkedByUserId INT NULL
+  UK (PatientId, EtablissementId)
+}
+
+class "PatientMedicalHistoryEntries" as T_AMH {
+  **Id** INT PK
+  PatientId INT FK NN
+  Category NVARCHAR(40) NN
+  Title NVARCHAR(200) NN
+  Status NVARCHAR(20) NN
+  RecordedByUserId INT FK NULL
+  SourceAdmissionId INT FK NULL
+  IDX (PatientId, Category, Status)
+}
+
+class "PatientClinicalRecords" as T_DCL {
+  **Id** INT PK
+  PatientId INT FK NN
+  RecordType NVARCHAR(40) NN
+  Title NVARCHAR(200) NN
+  SourceConsultationId INT FK NULL
+  SourceAdmissionId INT FK NULL
+  SourceHospitalStayId INT FK NULL
+  IDX (PatientId, RecordType)
+}
+
+class "PatientAdmissions" as T_ADM {
+  **Id** INT PK
+  PatientId INT FK NN CASCADE
+  EtablissementId INT FK NN
+  AdmissionNumber NVARCHAR(32) NN
+  ServiceHospitalId INT FK NN
+  HospitalUnitId INT FK NN
+  DebtorType NVARCHAR(80) NN
+  TotalGlobal DECIMAL(18,2) NN
+  AdmissionStatus NVARCHAR(40) NN
+  ClosedAtUtc DATETIME2 NULL
+  UK (EtablissementId, AdmissionNumber)
+  IDX (PatientId, EtablissementId)
+}
+
+class "PrestationCatalogs" as T_CAT {
+  **Id** INT PK
+  EtablissementId INT FK NN
+  ServiceHospitalId INT FK NN
+  Code NVARCHAR(32) NN
+  UnitPrice DECIMAL(18,2) NN
+  UK (EtablissementId, Code)
+}
+
+class "AdmissionPrestations" as T_LPR {
+  **Id** INT PK
+  PatientAdmissionId INT FK NN CASCADE
+  PrestationCatalogId INT FK NN
+  Quantity INT NN
+  UnitPrice DECIMAL(18,2) NN
+}
+
+class "Factures" as T_FAC {
+  **Id** INT PK
+  FactureNumber NVARCHAR(40) NN
+  PatientAdmissionId INT FK NN
+  PatientId INT FK NN
+  EtablissementId INT FK NN
+  TotalGlobal DECIMAL(18,2) NN
+  Status NVARCHAR(40) NN
+  UK (EtablissementId, FactureNumber)
+}
+
+class "FactureLines" as T_LFA {
+  **Id** INT PK
+  FactureId INT FK NN CASCADE
+  LineOrder INT NN
+  UK (FactureId, LineOrder)
+}
+
+class "Encaissements" as T_ENC {
+  **Id** INT PK
+  FactureId INT FK NULL
+  PatientAdmissionId INT FK NN
+  PatientId INT FK NN
+  Amount DECIMAL(18,2) NN
+  TransferId INT FK NULL
+  VersementId INT FK NULL
+}
+
+class "EncaissementTransfers" as T_TRF
+class "RegieVersements" as T_VER
+class "AdmissionAdvances" as T_AVA
+class "AdmissionMovements" as T_MOV
+class "AdmissionStayLines" as T_LSF
+class "AdmissionPharmacyLines" as T_LPH
+class "AdmissionCompanions" as T_ACC
+class "AdmissionDiagnostics" as T_DIA
+class "AdmissionDocuments" as T_DOC
+class "AdmissionRefunds" as T_REM
+
+T_PAT "1" -- "0..*" T_PES
+T_PAT "1" -- "0..*" T_AMH
+T_PAT "1" -- "0..*" T_DCL
+T_PAT "1" -- "0..*" T_ADM
+T_ADM "1" -- "0..*" T_LPR
+T_CAT "1" -- "0..*" T_LPR
+T_ADM "1" -- "0..*" T_FAC
+T_FAC "1" -- "0..*" T_LFA
+T_ADM "1" -- "0..*" T_ENC
+T_FAC "0..1" -- "0..*" T_ENC
+T_ADM "1" -- "0..*" T_MOV
+T_ADM "1" -- "0..*" T_LSF
+T_ADM "1" -- "0..*" T_LPH
+T_ADM "1" -- "0..*" T_AVA
+T_ADM "1" -- "0..*" T_ACC
+T_ADM "1" -- "0..*" T_DIA
+T_ADM "1" -- "0..*" T_DOC
+T_ADM "1" -- "0..*" T_REM
+T_TRF "0..1" -- "0..*" T_ENC
+T_VER "0..1" -- "0..*" T_ENC
+
+note bottom of T_AVA
+  AdmissionAdvances.EtablissementId :
+  colonne présente, **pas de FK EF**
+end note
+
+@enduml
+
+@startuml MERISE_MLD_D3_Clinique_Hospi_Transferts_Parc
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam class { FontSize 8; HeaderBackgroundColor #FCF3CF }
+
+title MLD — Consultation, Hospitalisation, Transferts, Parc (22 tables)
+
+class "Consultations" as T_CON {
+  **Id** INT PK
+  PatientAdmissionId INT FK NN
+  DoctorId INT FK NN
+  ConsultedAtUtc DATETIME2 NN
+  Motif NVARCHAR(500) NN
+  Diagnostic NVARCHAR(2000) NN
+}
+
+class "Prescriptions" as T_ORD {
+  **Id** INT PK
+  ConsultationId INT FK NN <<UK 1:1>>
+}
+
+class "PrescriptionItems" as T_LOR
+class "RequestedExams" as T_EXA
+class "SpecialistOpinionRequests" as T_DAV
+
+class "HospitalStays" as T_SEJ {
+  **Id** INT PK
+  PatientAdmissionId INT FK NN
+  PatientId INT FK NN
+  EtablissementId INT FK NN
+  RoomCode NVARCHAR(40) NN
+  BedCode NVARCHAR(40) NN
+  Status NVARCHAR(40) NN
+  UK (EtablissementId, RoomCode, BedCode) si Active
+  IDX (PatientAdmissionId, Status)
+}
+
+class "HospitalStayMovements" as T_MVS
+class "HospitalObservations" as T_OBS
+class "HospitalPrescriptions" as T_PRH
+class "HospitalPrescriptionLines" as T_LPH2
+class "HospitalBiologyOrders" as T_BIO
+class "HospitalTransfusions" as T_TRS
+class "HospitalDischargeSummaries" as T_CRH {
+  HospitalStayId INT FK NN <<UK 1:1>>
+}
+
+class "PatientInterEtabTransfers" as T_TRT {
+  **Id** INT PK
+  PatientId INT FK NN
+  OriginEtablissementId INT FK NN
+  DestinationEtablissementId INT FK NN
+  Status NVARCHAR(40) NN
+  UK SimulationMarker filtré
+  IDX (OriginAdmissionId, Status)
+}
+
+class "InterEtabTransferAmbulanceSheets" as T_FAM {
+  TransferId INT FK NN <<UK>>
+}
+class "InterEtabTransferNurseSheets" as T_FIN {
+  TransferId INT FK NN <<UK>>
+}
+class "InterEtabTransferAttachments" as T_PJ
+class "EtablissementNotifications" as T_NOT
+
+class "Vehicles" as T_VEH {
+  **Id** INT PK
+  EtablissementId INT FK NN
+  Matricule NVARCHAR(20) NN
+  Year INT DEFAULT 2020
+  Kilometrage INT DEFAULT 0
+  UK (EtablissementId, Matricule)
+}
+
+class "VehicleMissions" as T_MIS
+class "VehicleMaintenances" as T_MNT
+class "FuelLogs" as T_CAR
+
+T_CON "1" -- "0..1" T_ORD
+T_ORD "1" -- "0..*" T_LOR
+T_CON "1" -- "0..*" T_EXA
+T_CON "1" -- "0..*" T_DAV
+
+T_SEJ "1" -- "0..*" T_MVS
+T_SEJ "1" -- "0..*" T_OBS
+T_SEJ "1" -- "0..*" T_PRH
+T_PRH "1" -- "0..*" T_LPH2
+T_SEJ "1" -- "0..*" T_BIO
+T_SEJ "1" -- "0..*" T_TRS
+T_SEJ "1" -- "0..1" T_CRH
+T_SEJ "0..1" -- "0..*" T_MIS
+
+T_TRT "1" -- "0..1" T_FAM
+T_TRT "1" -- "0..1" T_FIN
+T_TRT "1" -- "0..*" T_PJ
+T_TRT "0..1" -- "0..*" T_NOT
+
+T_VEH "1" -- "0..*" T_MIS
+T_VEH "1" -- "0..*" T_MNT
+T_VEH "1" -- "0..*" T_CAR
+
+@enduml
+
+@startuml MERISE_MLD_Tables_Jonction_NN
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+
+title MLD — Tables de jonction N:N (4 tables)
+
+class "RoleModules" as RM {
+  **Id** INT PK
+  RoleId INT FK NN
+  ModuleId INT FK NN
+  UK (RoleId, ModuleId)
+}
+
+class "UserModules" as UM {
+  **Id** INT PK
+  UserId INT FK NN
+  ModuleId INT FK NN
+  IsActive BIT NN
+  AssignedAt DATETIME2 NN
+  AssignedByUserId INT NULL
+  UK (UserId, ModuleId)
+}
+
+class "PatientEstablishmentShares" as PES {
+  **Id** INT PK
+  PatientId INT FK NN
+  EtablissementId INT FK NN
+  LinkedAt DATETIME2 NN
+  UK (PatientId, EtablissementId)
+}
+
+class "AdmissionPrestations" as AP {
+  **Id** INT PK
+  PatientAdmissionId INT FK NN
+  PrestationCatalogId INT FK NN
+  Quantity INT NN
+  UnitPrice DECIMAL(18,2) NN
+}
+
+class "Roles" as R
+class "Modules" as M
+class "Users" as U
+class "Patients" as P
+class "Etablissements" as E
+class "PatientAdmissions" as A
+class "PrestationCatalogs" as C
+
+R "1" -- "0..*" RM
+M "1" -- "0..*" RM
+U "1" -- "0..*" UM
+M "1" -- "0..*" UM
+P "1" -- "0..*" PES
+E "1" -- "0..*" PES
+A "1" -- "0..*" AP
+C "1" -- "0..*" AP
+
+@enduml

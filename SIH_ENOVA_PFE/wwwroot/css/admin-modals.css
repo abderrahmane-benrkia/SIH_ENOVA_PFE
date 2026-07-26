@@ -1,0 +1,132 @@
+/* Modales administration (établissements, etc.) — styles globaux */
+
+html.admin-modal-open,
+html.admin-modal-open body {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
+/* Évite qu'une animation transform sur <main> casse position:fixed avant téléport */
+html.admin-modal-open main.ds-page-enter,
+html.admin-modal-open .ds-content {
+  transform: none !important;
+  animation: none !important;
+}
+
+#app-modal-teleport-host {
+  position: fixed;
+  inset: 0;
+  z-index: 10700;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+#app-modal-teleport-host > .app-modal-overlay.admin-modal-scope {
+  pointer-events: auto;
+}
+
+.app-modal-overlay.admin-modal-scope {
+  position: fixed;
+  inset: 0;
+  z-index: 10700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--app-modal-pad, clamp(1rem, 2.5vw, 1.5rem));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: none;
+}
+
+.app-modal-overlay.admin-modal-scope .app-modal-root {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  margin: auto;
+  flex-shrink: 0;
+  transform: none;
+  align-self: center;
+}
+
+.app-modal-root--admin-form {
+  width: min(42rem, calc(100vw - 2 * var(--app-modal-pad, 1rem)));
+  max-width: 42rem;
+}
+
+.app-modal-root--admin-detail {
+  width: min(32rem, calc(100vw - 2 * var(--app-modal-pad, 1rem)));
+  max-width: 32rem;
+}
+
+.app-modal-root.admin-modal-content {
+  border-radius: 18px;
+  border: none;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18);
+  overflow: hidden;
+}
+
+.app-modal-root.admin-modal-content .admin-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.95);
+  padding: 1.25rem 1.5rem;
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.06), rgba(14, 165, 233, 0.04));
+}
+
+.app-modal-root.admin-modal-content .admin-modal-title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 750;
+  color: #0f172a;
+  line-height: 1.3;
+}
+
+.app-modal-root.admin-modal-content .admin-modal-sub {
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+.app-modal-root.admin-modal-content .admin-modal-body {
+  padding: 1.25rem 1.5rem;
+}
+
+.app-modal-root.admin-modal-content .admin-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  border-top: 1px solid rgba(226, 232, 240, 0.95);
+  padding: 1rem 1.5rem;
+  background: rgba(248, 251, 255, 0.75);
+}
+
+@media (max-width: 575.98px) {
+  .app-modal-root--admin-form,
+  .app-modal-root--admin-detail {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .app-modal-root.admin-modal-content .admin-modal-header,
+  .app-modal-root.admin-modal-content .admin-modal-body,
+  .app-modal-root.admin-modal-content .admin-modal-footer {
+    padding-inline: 1rem;
+  }
+
+  .app-modal-root.admin-modal-content .admin-modal-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .app-modal-root.admin-modal-content .admin-modal-footer .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}

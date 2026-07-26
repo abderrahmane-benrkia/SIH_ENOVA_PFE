@@ -1,9 +1,9 @@
-@using Microsoft.AspNetCore.Components.Forms
+﻿@using Microsoft.AspNetCore.Components.Forms
 @using SIH_ENOVA_PFE.Services.Admissions
 @using SIH_ENOVA_PFE.Services.Patients
 
 <fieldset class="pat-debtor">
-    <legend class="form-label fw-bold mb-2">@LegendLabel <span class="text-danger">*</span></legend>
+    <legend class="form-label fw-bold mb-2">@LegendLabel <FormRequiredMark /></legend>
 
     @if (AdmissionForm is not null)
     {
@@ -41,7 +41,7 @@
                         Organisme
                         @if (AdmissionForm.DebtorCategory == AdmissionDebtorCategories.Mutuelles)
                         {
-                            <span class="text-danger">*</span>
+                            <FormRequiredMark />
                         }
                     </label>
                     <InputSelect class="form-select" @bind-Value="AdmissionForm.Organisme">
@@ -64,11 +64,11 @@
             {
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label class="form-label">Numéro d’immatriculation <span class="text-danger">*</span></label>
+                        <label class="form-label">Numéro d’immatriculation <FormRequiredMark /></label>
                         <InputText class="form-control" @bind-Value="AdmissionForm.NumeroImmatriculation" autocomplete="off" />
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Assuré(e) <span class="text-danger">*</span></label>
+                        <label class="form-label">Assuré(e) <FormRequiredMark /></label>
                         <InputText class="form-control" @bind-Value="AdmissionForm.AssureNom" autocomplete="name" />
                     </div>
                 </div>
@@ -107,7 +107,7 @@
                         Organisme
                         @if (PatientForm.DefaultDebtorType == AdmissionDebtorCategories.Mutuelles)
                         {
-                            <span class="text-danger">*</span>
+                            <FormRequiredMark />
                         }
                     </label>
                     <InputSelect class="form-select" @bind-Value="PatientForm.DefaultOrganisme">
@@ -130,11 +130,11 @@
             {
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label class="form-label">Numéro d’immatriculation <span class="text-danger">*</span></label>
+                        <label class="form-label">Numéro d’immatriculation <FormRequiredMark /></label>
                         <InputText class="form-control" @bind-Value="PatientForm.DefaultNumeroImmatriculation" autocomplete="off" />
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Assuré(e) <span class="text-danger">*</span></label>
+                        <label class="form-label">Assuré(e) <FormRequiredMark /></label>
                         <InputText class="form-control" @bind-Value="PatientForm.DefaultAssureNom" autocomplete="name" />
                     </div>
                 </div>

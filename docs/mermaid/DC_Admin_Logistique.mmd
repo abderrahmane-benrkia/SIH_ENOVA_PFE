@@ -1,0 +1,141 @@
+classDiagram
+direction TB
+
+class Etablissement {
+  int Id
+  string Name
+  string Code
+  string City
+  string Type
+  bool IsActive
+}
+
+class Role {
+  int Id
+  string Name
+}
+
+class Module {
+  int Id
+  string Name
+  string Route
+}
+
+class RoleModule {
+  int Id
+  int RoleId
+  int ModuleId
+}
+
+class UserModule {
+  int Id
+  int UserId
+  int ModuleId
+  bool IsActive
+}
+
+class User {
+  int Id
+  string Username
+  int RoleId
+  int EtablissementId
+  bool IsActive
+}
+
+class PatientInterEtabTransfer {
+  int Id
+  int PatientId
+  int OriginEtablissementId
+  int DestinationEtablissementId
+  int VehicleMissionId
+  string Reason
+  string UrgencyLevel
+  string Status
+}
+
+class InterEtabTransferAmbulanceSheet {
+  int Id
+  int TransferId
+  int VehicleId
+  string DriverName
+  string Priority
+  string PickupLocation
+}
+
+class InterEtabTransferNurseSheet {
+  int Id
+  int TransferId
+  string NurseName
+  string AccompanyingRole
+  string DiagnosisSummary
+}
+
+class EtablissementNotification {
+  int Id
+  int OriginEtablissementId
+  int DestinationEtablissementId
+  int TransferId
+  int VehicleMissionId
+  string Type
+  string TargetModule
+  string Title
+}
+
+class Vehicle {
+  int Id
+  int EtablissementId
+  string Matricule
+  string Type
+  string Brand
+  string Status
+  int Kilometrage
+}
+
+class VehicleMission {
+  int Id
+  int VehicleId
+  int OriginEtablissementId
+  int DestinationEtablissementId
+  string DriverName
+  string Destination
+  string Priority
+  string Status
+}
+
+class VehicleMaintenance {
+  int Id
+  int VehicleId
+  string MaintenanceType
+  decimal Cost
+  string MaintenanceDate
+  string Status
+}
+
+class FuelLog {
+  int Id
+  int VehicleId
+  decimal Quantity
+  decimal Price
+  string Date
+  int Kilometrage
+}
+
+Role "1" *-- "0..n" RoleModule
+Module "1" *-- "0..n" RoleModule
+User "1" *-- "0..n" UserModule
+Module "1" o-- "0..n" UserModule
+Role "1" o-- "1..n" User
+Etablissement "0..1" o-- "0..n" User
+Etablissement "1" o-- "0..n" PatientInterEtabTransfer
+PatientInterEtabTransfer "1" *-- "0..1" InterEtabTransferAmbulanceSheet
+PatientInterEtabTransfer "1" *-- "0..1" InterEtabTransferNurseSheet
+PatientInterEtabTransfer "0..n" o-- "0..1" VehicleMission
+Vehicle "0..1" o-- "0..n" InterEtabTransferAmbulanceSheet
+Etablissement "1" o-- "0..n" EtablissementNotification
+PatientInterEtabTransfer "0..1" o-- "0..n" EtablissementNotification
+VehicleMission "0..1" o-- "0..n" EtablissementNotification
+Etablissement "1" o-- "1..n" Vehicle
+Vehicle "1" *-- "0..n" VehicleMission
+Etablissement "0..1" o-- "0..n" VehicleMission
+Vehicle "1" *-- "0..n" VehicleMaintenance
+Vehicle "1" *-- "0..n" FuelLog

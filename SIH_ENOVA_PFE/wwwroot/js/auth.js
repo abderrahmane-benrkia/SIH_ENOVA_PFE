@@ -54,6 +54,32 @@ window.enovaAuth = {
       text
     };
   },
+  hardNavigate: function (url) {
+    window.location.assign(url || "/menu");
+  },
+  rememberLogin: function (username, remember) {
+    try {
+      if (remember && username) {
+        enovaStorage.setItem("sih_login_remember", "1");
+        enovaStorage.setItem("sih_login_username", String(username).trim());
+      } else {
+        enovaStorage.removeItem("sih_login_remember");
+        enovaStorage.removeItem("sih_login_username");
+      }
+    } catch {
+      /* ignore */
+    }
+  },
+  loadRememberedLogin: function () {
+    try {
+      return {
+        remember: enovaStorage.getItem("sih_login_remember") === "1",
+        username: enovaStorage.getItem("sih_login_username") || ""
+      };
+    } catch {
+      return { remember: false, username: "" };
+    }
+  },
   logout: async function () {
     console.warn("[AUTH_LOGOUT] logout started");
     try {
@@ -197,17 +223,47 @@ window.enovaStorage = {
   }
 };
 
-/** Fallback global si erp.js n'est pas chargé (ordonnance consultation). */
-window.vcPrintPrescription =
-  window.vcPrintPrescription ||
-  function () {
-    document.body.classList.add("vc-print-rx");
-    function cleanup() {
-      document.body.classList.remove("vc-print-rx");
-      window.removeEventListener("afterprint", cleanup);
+/** Ouvre un PDF dans un nouvel onglet (facturation, régie). */
+window.sihOpenPdf = function (url) {
+  if (!url) {
+    return;
+  }
+  window.open(url, "_blank", "noopener,noreferrer");
+};
+
+/** Prépare un onglet avant un traitement async (évite le blocage popup). */
+window.sihOpenPdfDeferred = (function () {
+  var pendingTab = null;
+
+  return {
+    prepare: function () {
+      pendingTab = window.open("about:blank", "_blank");
+      return pendingTab !== null;
+    },
+    navigate: function (url) {
+      if (!url) {
+        return;
+      }
+      if (pendingTab && !pendingTab.closed) {
+        pendingTab.location.href = url;
+      } else {
+        window.open(url, "_blank", "noopener,noreferrer");
+      }
+      pendingTab = null;
+    },
+    cancel: function () {
+      if (pendingTab && !pendingTab.closed) {
+        pendingTab.close();
+      }
+      pendingTab = null;
     }
-    window.addEventListener("afterprint", cleanup);
-    window.setTimeout(function () {
-      window.print();
-    }, 100);
   };
+})();
+
+/** Fallback si erp.js absent (défini après auth.js dans App.razor). */
+window.vcPrintPrescription = window.vcPrintPrescription || function () {};
+window.vcPrintTransferSheet = window.vcPrintTransferSheet || function () {};
+window.vcPrintInvoice = window.vcPrintInvoice || function () {};
+window.vcPrintRegieFacture = window.vcPrintRegieFacture || function () {};
+window.vcPrintRegieQuittance = window.vcPrintRegieQuittance || function () {};
+window.vcPrintCrh = window.vcPrintCrh || function () {};

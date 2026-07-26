@@ -122,39 +122,6 @@
     justify-content: flex-end;
 }
 
-.admin-modal-content {
-    border-radius: 18px;
-    border: none;
-    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18);
-}
-
-.admin-modal-header {
-    border-bottom: 1px solid rgba(226, 232, 240, 0.95);
-    padding: 1.25rem 1.5rem;
-}
-
-.admin-modal-title {
-    margin: 0;
-    font-size: 1.2rem;
-    font-weight: 750;
-    color: #0f172a;
-}
-
-.admin-modal-sub {
-    margin: 0.2rem 0 0;
-    font-size: 0.85rem;
-    color: #64748b;
-}
-
-.admin-modal-body {
-    padding: 1.25rem 1.5rem;
-}
-
-.admin-modal-footer {
-    border-top: 1px solid rgba(226, 232, 240, 0.95);
-    padding: 1rem 1.5rem;
-}
-
 .admin-dl dt {
     color: #64748b;
     font-weight: 600;

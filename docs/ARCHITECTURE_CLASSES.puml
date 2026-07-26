@@ -1,0 +1,326 @@
+@startuml ARCHITECTURE_CLASSES_SYNTHESE
+
+left to right direction
+hide empty members
+skinparam shadowing false
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+title Vue synthese — Diagramme de classes SIH eSante Maroc
+
+package "Noyau partage" #F0F4F8 {
+  class Patient
+  class Admission
+  class Etablissement
+  Patient "1" *-- "0..*" Admission
+  Etablissement -- Admission
+  Etablissement -- Patient
+}
+
+package "Admin\nnational / local" #E8F4FD {
+  class Utilisateur
+  class Role
+  class ModuleSIH as "Module SIH"
+  class SvcAdmin as "Services admin"
+  Role -- Utilisateur
+  Role -- ModuleSIH
+  SvcAdmin ..> Utilisateur
+  SvcAdmin ..> Etablissement
+}
+
+package "Facturation" #D5F5E3 {
+  class Facture
+  class Prestation
+  class SvcFact as "Services facturation"
+  Admission -- Facture
+  Admission -- Prestation
+  SvcFact ..> Facture
+}
+
+package "Regie" #FFE8E8 {
+  class Encaissement
+  class Versement
+  class SvcRegie as "Service regie"
+  Facture -- Encaissement
+  SvcRegie ..> Encaissement
+}
+
+package "DMC" #FFF8E7 {
+  class Consultation
+  class Ordonnance
+  class SvcDMC as "Services consultation"
+  Admission -- Consultation
+  Consultation -- Ordonnance
+  SvcDMC ..> Consultation
+}
+
+package "Parc Auto" #F5F0E8 {
+  class Vehicule
+  class TransfertHP as "Transfert inter-HP"
+  class SvcPark as "Services parc auto"
+  Vehicule -- TransfertHP
+  Patient -- TransfertHP
+  SvcPark ..> Vehicule
+  SvcPark ..> TransfertHP
+}
+
+Admission -[hidden]right- Facture
+Facture -[hidden]right- Encaissement
+Consultation -[hidden]right- TransfertHP
+
+Admission ..> Consultation : dossier
+Facture ..> Encaissement : reglement
+Consultation ..> TransfertHP : prescription
+
+note bottom of Patient
+  5 modules + noyau partage
+  Detail : diagrammes suivants
+end note
+
+@enduml
+
+@startuml ARCHITECTURE_CLASSES_ADMIN
+
+left to right direction
+hide empty members
+skinparam shadowing false
+skinparam defaultFontSize 11
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+
+title Admin national / local
+
+class Etablissement <<extern>> {
+  code, nom, ville
+}
+
+package "Entites" #E8F4FD {
+  class User as "Utilisateur" {
+    login, nom, prenom
+    email, actif
+  }
+  class Role {
+    nom
+  }
+  class Module as "Module SIH" {
+    nom, route
+  }
+  class RoleModule as "Habilitation" {
+    role · module
+  }
+
+  Role "1" -- "0..*" User
+  Role "1" *-- "0..*" RoleModule
+  Module "1" *-- "0..*" RoleModule
+  Etablissement "1" -- "0..*" User
+}
+
+package "Services" #FFFFFF {
+  class EtablissementService as "Service etablissements"
+  class UserManagementService as "Service utilisateurs"
+  class LocalAdminService as "Service admins locaux"
+}
+
+EtablissementService ..> Etablissement
+UserManagementService ..> User
+UserManagementService ..> Role
+LocalAdminService ..> User
+
+note bottom of Role
+  AdminNational · AdminLocal
+  Gestion etablissements,
+  utilisateurs, habilitations
+end note
+
+@enduml
+
+@startuml ARCHITECTURE_CLASSES_FACTURATION_REGIE
+
+left to right direction
+hide empty members
+skinparam shadowing false
+skinparam defaultFontSize 11
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+
+title Modules Facturation et Regie
+
+class PatientAdmission as "Admission" <<extern>>
+class Etablissement <<extern>>
+
+together {
+  package "Facturation" #D5F5E3 {
+    class AdmissionPrestation as "Prestation admission" {
+      quantite, prix
+    }
+    class PrestationCatalog as "Catalogue" {
+      code, libelle, tarif
+    }
+    class Facture {
+      numero, total, statut
+    }
+    class FactureLine as "Ligne facture" {
+      libelle, montant
+    }
+
+    PatientAdmission "1" *-- "0..*" AdmissionPrestation
+    PrestationCatalog "1" -- "0..*" AdmissionPrestation
+    PatientAdmission "1" *-- "0..*" Facture
+    Facture "1" *-- "0..*" FactureLine
+
+    class FacturationService as "Service facturation"
+    class AdmissionBillingService as "Service billing"
+    class PrestationService as "Service prestations"
+
+    FacturationService ..> Facture
+    AdmissionBillingService ..> PatientAdmission
+    PrestationService ..> PrestationCatalog
+  }
+
+  package "Regie" #FFE8E8 {
+    class Encaissement {
+      montant, mode paiement
+      quittance, statut
+    }
+    class RegieVersement as "Versement" {
+      montants, date, statut
+    }
+    class AdmissionRefund as "Remboursement" {
+      montant, motif
+    }
+
+    Facture "1" -- "0..*" Encaissement
+    PatientAdmission "1" -- "0..*" Encaissement
+    Etablissement "1" -- "0..*" RegieVersement
+    PatientAdmission "1" -- "0..*" AdmissionRefund
+
+    class RegieService as "Service regie"
+
+    RegieService ..> Encaissement
+    RegieService ..> RegieVersement
+    RegieService ..> AdmissionRefund
+  }
+}
+
+Facture -[hidden]right- Encaissement
+Facture ..> Encaissement : reglement
+
+@enduml
+
+@startuml ARCHITECTURE_CLASSES_DMC
+
+left to right direction
+hide empty members
+skinparam shadowing false
+skinparam defaultFontSize 11
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+
+title Module DMC — Dossier de consultation
+
+class Patient <<extern>>
+class PatientAdmission as "Admission" <<extern>>
+
+package "Entites cliniques" #FFF8E7 {
+  class Consultation {
+    motif, diagnostic
+    decision, statut
+  }
+  class Prescription as "Ordonnance"
+  class PrescriptionItem as "Ligne ordonnance" {
+    medicament, posologie
+  }
+  class RequestedExam as "Bilan demande" {
+    type, statut
+  }
+  class PatientMedicalHistoryEntry as "Antecedent" {
+    categorie, statut
+  }
+
+  PatientAdmission "1" *-- "0..*" Consultation
+  Consultation "1" -- "0..1" Prescription
+  Prescription "1" *-- "0..*" PrescriptionItem
+  Consultation "1" *-- "0..*" RequestedExam
+  Patient "1" *-- "0..*" PatientMedicalHistoryEntry
+
+  Consultation -[hidden]down- Prescription
+  Prescription -[hidden]down- RequestedExam
+}
+
+package "Services" #FFFFFF {
+  class DoctorConsultationService as "Service consultation"
+  class PatientMedicalHistoryService as "Service antecedents"
+}
+
+DoctorConsultationService ..> Consultation
+DoctorConsultationService ..> Prescription
+PatientMedicalHistoryService ..> PatientMedicalHistoryEntry
+
+note bottom of Consultation
+  /mod/dossier-consultation
+  Prescription transfert inter-HP
+  vers module Parc Auto
+end note
+
+@enduml
+
+@startuml ARCHITECTURE_CLASSES_PARC_AUTO
+
+left to right direction
+hide empty members
+skinparam shadowing false
+skinparam defaultFontSize 11
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+
+title Module Parc Automobile
+
+class Patient <<extern>>
+class Etablissement <<extern>>
+
+together {
+  package "Flotte" #F5F0E8 {
+    class Vehicle as "Vehicule" {
+      matricule, statut
+    }
+    class VehicleMission as "Mission" {
+      chauffeur, destination, km
+    }
+    class VehicleMaintenance as "Entretien"
+    class FuelLog as "Carburant"
+
+    Etablissement "1" -- "0..*" Vehicle
+    Vehicle "1" *-- "0..*" VehicleMission
+    Vehicle "1" *-- "0..*" VehicleMaintenance
+    Vehicle "1" *-- "0..*" FuelLog
+  }
+
+  package "Transferts inter-HP" #FFF5F5 {
+    class PatientInterEtabTransfer as "Transfert" {
+      motif, urgence, statut
+    }
+    class InterEtabTransferAmbulanceSheet as "Fiche ambulancier"
+    class EtablissementNotification as "Notification"
+
+    Patient "1" -- "0..*" PatientInterEtabTransfer
+    PatientInterEtabTransfer "0..1" -- "0..1" VehicleMission
+    PatientInterEtabTransfer "1" -- "0..1" InterEtabTransferAmbulanceSheet
+    InterEtabTransferAmbulanceSheet --> Vehicle
+    EtablissementNotification ..> PatientInterEtabTransfer
+  }
+}
+
+package "Services" #FFFFFF {
+  class VehicleService as "Service vehicules"
+  class VehicleMissionService as "Service missions"
+  class ConsultationInterEtabTransferService as "Service transferts"
+}
+
+VehicleService ..> Vehicle
+VehicleMissionService ..> VehicleMission
+ConsultationInterEtabTransferService ..> PatientInterEtabTransfer
+ConsultationInterEtabTransferService ..> VehicleMissionService
+
+@enduml

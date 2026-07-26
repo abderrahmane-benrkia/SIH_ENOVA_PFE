@@ -1,0 +1,176 @@
+@startuml DOSSIER_MEDICAL_SEQUENCE_CONSULTATION
+
+skinparam shadowing false
+skinparam defaultFontSize 12
+autonumber
+
+title Prise en charge et enregistrement consultation
+
+actor Medecin as M
+
+participant "Liste du jour" as L
+participant "Session\nconsultation" as S
+participant "Service\nconsultation" as SVC
+participant "Service\nantecedents" as ANTE
+database "Base de\ndonnees" as B
+
+== Liste du jour ==
+
+M -> L : Ouvrir dossier consultation
+L -> SVC : Lister admissions du jour\n(etablissement, service)
+SVC -> B : Filtrer admissions du medecin
+B --> SVC : Liste patients
+SVC --> L : Consultations en attente / en cours
+L --> M : Tableau du jour
+
+== Prise en charge ==
+
+M -> L : Prendre en charge un patient
+L -> S : Ouvrir session consultation
+S -> SVC : Charger session
+SVC -> B : Verifier acces admission
+SVC -> B : Passer statut En cours
+SVC -> ANTE : Charger antecedents patient
+ANTE -> B : Lire historique medical
+SVC -> B : Charger parcours, bilans,\nordonnances, avis
+SVC --> S : Dossier complet
+S --> M : Afficher onglets\n(parcours, antecedents, diagnostic…)
+
+== Enregistrer consultation ==
+
+M -> S : Saisir motif, diagnostic,\ndecision, ordonnance, bilans
+S -> SVC : Enregistrer consultation
+SVC -> B : Creer Consultation
+SVC -> B : Enregistrer ordonnance\n(Prescription)
+SVC -> B : Enregistrer bilans demandes\n(RequestedExam)
+SVC -> B : Enregistrer avis specialises
+SVC -> B : Statut consultation Termine
+SVC --> S : OK
+S --> M : Confirmation
+
+@enduml
+
+@startuml DOSSIER_MEDICAL_SEQUENCE_TRANSFERT
+
+skinparam shadowing false
+skinparam defaultFontSize 12
+autonumber
+
+title Initiation transfert inter-HP (depuis consultation)
+
+actor Medecin as M
+
+participant "Session\nconsultation" as S
+participant "Onglet\ntransfert" as T
+participant "Service\ntransfert" as SVC
+participant "Service\npatients" as PAT
+participant "Parc Auto\n(origine)" as PA
+database "Base de\ndonnees" as B
+
+== Ouvrir le formulaire ==
+
+M -> S : Ouvrir session consultation
+S -> T : Afficher onglet Transfert inter-HP
+T -> SVC : Charger etablissements\ndestination et services
+SVC -> B : Lister HP actifs\n(hors etablissement origine)
+SVC -> B : Lister accompagnants\ndu service (cas standard)
+SVC --> T : Formulaire pret
+T --> M : Destination, service,\nmotif, gravite, accompagnant
+
+== Initier le transfert ==
+
+M -> T : Remplir et valider\nla prescription
+T -> SVC : Initier transfert
+SVC -> PAT : Verifier acces patient\net admission
+PAT --> SVC : Autorise
+
+alt Donnees invalides
+  SVC --> T : Erreur\n(motif, service, accompagnant…)
+  T --> M : Message d erreur
+else Donnees valides
+  SVC -> B : Creer PatientInterEtabTransfer\n(statut En attente validation)
+  SVC -> B : Creer fiche infirmiere\n(accompagnant, allergies)
+  SVC -> B : Creer fiche ambulancier\n(lieu prise en charge, priorite)
+  SVC -> B : Enregistrer pieces jointes\n(optionnel)
+  SVC -> PA : Notifier le Parc Auto\nd origine
+  PA -> B : Creer notification
+  SVC --> T : Prescription enregistree
+  T --> M : Confirmation +\nimpression prescription
+  note over M, PA
+    Le Parc Auto enverra ensuite
+    la demande de validation
+    au HP destination
+  end note
+end
+
+@enduml
+
+@startuml DOSSIER_MEDICAL_SEQUENCE_ANTECEDENTS
+
+skinparam shadowing false
+skinparam defaultFontSize 12
+autonumber
+
+title Gestion des antecedents medicaux
+
+actor Medecin as M
+
+participant "Panneau\nantecedents" as P
+participant "Service\nantecedents" as SVC
+participant "Service\npatients" as PAT
+database "Base de\ndonnees" as B
+
+M -> P : Ouvrir onglet antecedents
+P -> SVC : Charger historique patient
+SVC -> PAT : Verifier acces au patient
+PAT -> B : Controle etablissement\net habilitations
+PAT --> SVC : Autorise
+SVC -> B : Lire entrees\n(allergies, maladies, traitements…)
+SVC -> B : Lire dossiers cliniques\n(bilans, documents)
+SVC --> P : Historique structure
+P --> M : Afficher par categorie
+
+M -> P : Ajouter ou modifier antecedent
+P -> SVC : Enregistrer entree
+SVC -> B : Sauvegarder PatientMedicalHistoryEntry
+SVC --> P : OK
+P --> M : Antecedent mis a jour
+
+alt Marquer comme resolu
+  M -> P : Changer statut
+  P -> SVC : Mettre a jour statut
+  SVC -> B : Statut Resolu ou Inactif
+end
+
+@enduml
+
+@startuml DOSSIER_MEDICAL_SEQUENCE_DOSSIER_PATIENT
+
+skinparam shadowing false
+skinparam defaultFontSize 12
+autonumber
+
+title Consultation du dossier patient
+
+actor "Personnel\nsoignant" as U
+
+participant "Fiche patient" as F
+participant "Service\npatients" as PAT
+participant "Service\nconsultation" as CONS
+database "Base de\ndonnees" as B
+
+U -> F : Ouvrir /patients/details/{id}
+F -> PAT : Charger dossier patient
+PAT -> B : Verifier acces\n(perimetre etablissement)
+alt Acces refuse
+  PAT --> F : Erreur
+  F --> U : Patient introuvable\nou acces refuse
+else Acces autorise
+  PAT -> B : Lire identite, admissions,\norganisme, etablissement
+  PAT --> F : Dossier administratif
+  F -> CONS : Charger donnees cliniques\n(si medecin)
+  CONS -> B : Parcours, diagnostics,\nbilans, ordonnances
+  F --> U : Onglets dossier\n(parcours, antecedents, diagnostics…)
+end
+
+@enduml

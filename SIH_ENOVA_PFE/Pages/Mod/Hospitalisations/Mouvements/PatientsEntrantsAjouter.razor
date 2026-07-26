@@ -1,4 +1,4 @@
-@page "/mod/hospitalisations/patients-entrants/ajouter"
+﻿@page "/mod/hospitalisations/patients-entrants/ajouter"
 @attribute [Authorize(Roles = Rbac.HospitalizationModule)]
 @layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
 @rendermode InteractiveServer
@@ -61,7 +61,7 @@
         <form class="hos-enova-entry-form" @onsubmit="SaveAsync" @onsubmit:preventDefault="true">
             <div class="row g-3">
                 <div class="col-md-4">
-                    <label class="form-label" for="hos-entry-datetime">Date et heure d'entrée <span class="text-danger">*</span></label>
+                    <label class="form-label" for="hos-entry-datetime">Date et heure d'entrée <FormRequiredMark /></label>
                     <input id="hos-entry-datetime" type="datetime-local" class="form-control"
                            value="@_entryLocalString" @onchange="OnEntryDateChange" required />
                 </div>
@@ -83,7 +83,7 @@
                     </select>
                 </div>
                 <div class="col-12">
-                    <label class="form-label" for="hos-motif">Motif d'entrée <span class="text-danger">*</span></label>
+                    <label class="form-label" for="hos-motif">Motif d'entrée <FormRequiredMark /></label>
                     <textarea id="hos-motif" class="form-control" rows="4" @bind="_model.Motif" required></textarea>
                 </div>
                 <div class="col-12">
@@ -184,7 +184,7 @@
         _model.EntryDateUtc = DateTime.UtcNow;
         _entryLocalString = _model.EntryDateUtc.ToLocalTime().ToString("yyyy-MM-ddTHH:mm");
 
-        _doctors = (await Admissions.GetDoctorsForServiceAsync(_model.ServiceHospitalId)).ToList();
+        _doctors = (await Admissions.GetDoctorsForServiceAsync(_model.ServiceHospitalId, auth.User)).ToList();
         _occupiedBeds = (await Hospitalisation.GetOccupiedBedKeysAsync(auth.User)).ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 

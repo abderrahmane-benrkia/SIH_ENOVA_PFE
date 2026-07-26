@@ -446,14 +446,14 @@ public static class NationalDemoDataBootstrap
             await db.SaveChangesAsync(ct);
             db.ChangeTracker.Clear();
             patients = await db.Patients
-                .Where(p => p.EtablissementId == etabId && p.Cin.StartsWith("DEMO-"))
+                .Where(p => p.EtablissementId == etabId && p.Cin != null && p.Cin.StartsWith("DEMO-"))
                 .OrderBy(p => p.Cin)
                 .ToListAsync(ct);
         }
         else
         {
             patients = await db.Patients
-                .Where(p => p.EtablissementId == etabId && p.Cin.StartsWith("DEMO-"))
+                .Where(p => p.EtablissementId == etabId && p.Cin != null && p.Cin.StartsWith("DEMO-"))
                 .OrderBy(p => p.Cin)
                 .ToListAsync(ct);
             if (patients.Count == 0)

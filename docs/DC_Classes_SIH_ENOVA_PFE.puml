@@ -1,0 +1,525 @@
+@startuml DC_Classes_SIH_ENOVA_PFE
+' Diagramme de Classes UML - SIH eSante Maroc (SIH_ENOVA_PFE)
+' Source : Models/ + ApplicationDbContext.OnModelCreating
+' 41 entites - sans Hospitalisation ni Regie
+
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 10
+skinparam class {
+  BackgroundColor #FEFEFE
+  BorderColor #2C3E50
+  ArrowColor #2C3E50
+}
+skinparam package {
+  BackgroundColor #F4F6F8
+  BorderColor #5D6D7E
+}
+
+title Diagramme de Classes - SIH eSante Maroc\n(EF Core - 41 entites, hors Hospitalisation / Regie)
+
+note as N_Inheritance
+  Heritage UML : aucun dans le code.
+  AdminLocal, AdminNational, Infirmier, InfirmierChef, Medecin
+  sont des valeurs de Role.Name (RBAC), pas des sous-classes de User.
+  Doctor est une entite 1..1 liee a User.
+end note
+
+' --- Administration : etablissements ---
+package "Admin - Etablissements" #E8F4FD {
+  class Etablissement {
+    +Id : int
+    +Name : string
+    +Code : string
+    +City : string
+    +Type : string
+    +IsActive : bool
+    +IsDeleted : bool
+  }
+
+  class ServiceHospital {
+    +Id : int
+    +Name : string
+  }
+
+  class HospitalUnit {
+    +Id : int
+    +Name : string
+    +ServiceHospitalId : int
+  }
+}
+
+' --- Administration : utilisateurs et roles ---
+package "Admin - Utilisateurs" #E8F4FD {
+  class "Role" as RoleEntity {
+    +Id : int
+    +Name : string
+  }
+
+  class "Module" as ModuleEntity {
+    +Id : int
+    +Name : string
+    +Route : string
+  }
+
+  class RoleModule {
+    +Id : int
+    +RoleId : int
+    +ModuleId : int
+  }
+
+  class UserModule {
+    +Id : int
+    +UserId : int
+    +ModuleId : int
+    +IsActive : bool
+  }
+
+  class User {
+    +Id : int
+    +Username : string
+    +FirstName : string
+    +LastName : string
+    +RoleId : int
+    +EtablissementId : int
+    +ServiceHospitalId : int
+    +HospitalUnitId : int
+    +IsActive : bool
+  }
+
+  class Doctor {
+    +Id : int
+    +UserId : int
+    +Specialty : string
+    +ServiceHospitalId : int
+  }
+
+  class LoginHistory {
+    +Id : int
+    +UserId : int
+    +LoginDate : DateTime
+    +IPAddress : string
+  }
+
+  class AuditLog {
+    +Id : int
+    +UserId : int
+    +Action : string
+    +ActionDate : DateTime
+  }
+}
+
+' --- Patients ---
+package "Patients" #E8F8F0 {
+  class Patient {
+    +Id : int
+    +Ipp : string
+    +FirstName : string
+    +LastName : string
+    +Cin : string
+    +BirthDate : DateOnly
+    +Gender : string
+    +Debiteur : string
+    +DefaultDebtorType : string
+    +EtablissementId : int
+    +Allergies : string
+    +BloodGroup : string
+  }
+
+  class PatientEstablishmentShare {
+    +Id : int
+    +PatientId : int
+    +EtablissementId : int
+    +LinkedAt : DateTime
+  }
+}
+
+' --- Admissions ---
+package "Admissions" #FFF8E8 {
+  class PatientAdmission {
+    +Id : int
+    +PatientId : int
+    +EtablissementId : int
+    +AdmissionNumber : string
+    +ServiceHospitalId : int
+    +HospitalUnitId : int
+    +MotifAdmission : string
+    +TypeAdmission : string
+    +RealAdmissionDate : DateOnly
+    +TreatingDoctorId : int
+    +PrescriberDoctorId : int
+    +DebtorType : string
+    +TotalGlobal : decimal
+    +AdmissionStatus : string
+    +PaymentStatus : string
+    +CreatedByUserId : int
+  }
+
+  class AdmissionMovement {
+    +Id : int
+    +PatientAdmissionId : int
+    +Label : string
+    +EntryDate : DateTime
+    +ExitDate : DateTime
+  }
+
+  class AdmissionStayLine {
+    +Id : int
+    +PatientAdmissionId : int
+    +AdmissionMovementId : int
+    +Label : string
+    +Duration : int
+    +Total : decimal
+  }
+
+  class AdmissionPharmacyLine {
+    +Id : int
+    +PatientAdmissionId : int
+    +Code : string
+    +Label : string
+    +Quantity : int
+    +Total : decimal
+  }
+
+  class AdmissionCompanion {
+    +Id : int
+    +PatientAdmissionId : int
+    +FullName : string
+    +Relationship : string
+  }
+
+  class AdmissionDiagnostic {
+    +Id : int
+    +PatientAdmissionId : int
+    +Kind : string
+    +Label : string
+  }
+
+  class AdmissionDocument {
+    +Id : int
+    +PatientAdmissionId : int
+    +Title : string
+    +FileName : string
+  }
+}
+
+' --- Facturation ---
+package "Facturation" #FDEBE8 {
+  class PrestationCatalog {
+    +Id : int
+    +EtablissementId : int
+    +ServiceHospitalId : int
+    +Code : string
+    +Label : string
+    +UnitPrice : decimal
+  }
+
+  class AdmissionPrestation {
+    +Id : int
+    +PatientAdmissionId : int
+    +PrestationCatalogId : int
+    +Quantity : int
+    +UnitPrice : decimal
+  }
+
+  class Facture {
+    +Id : int
+    +FactureNumber : string
+    +PatientAdmissionId : int
+    +PatientId : int
+    +EtablissementId : int
+    +TotalGlobal : decimal
+    +Status : string
+    +GeneratedByUserId : int
+  }
+
+  class FactureLine {
+    +Id : int
+    +FactureId : int
+    +LineOrder : int
+    +Code : string
+    +Label : string
+    +LineTotal : decimal
+  }
+
+  class AdmissionAdvance {
+    +Id : int
+    +PatientAdmissionId : int
+    +PatientId : int
+    +AdvanceNumber : string
+    +Amount : decimal
+    +Status : string
+    +FactureId : int
+    +CreatedByUserId : int
+  }
+}
+
+' --- Dossier medical : antecedents ---
+package "Dossier - Antecedents" #FDE8F0 {
+  class PatientMedicalHistoryEntry {
+    +Id : int
+    +PatientId : int
+    +Category : string
+    +Title : string
+    +Details : string
+    +Status : string
+    +RecordedByUserId : int
+    +SourceAdmissionId : int
+  }
+
+  class PatientClinicalRecord {
+    +Id : int
+    +PatientId : int
+    +RecordType : string
+    +Title : string
+    +Content : string
+    +SourceConsultationId : int
+    +SourceAdmissionId : int
+    +CreatedByUserId : int
+  }
+}
+
+' --- Dossier medical : consultations ---
+package "Dossier - Consultations" #FDE8F0 {
+  class Consultation {
+    +Id : int
+    +PatientAdmissionId : int
+    +DoctorId : int
+    +ConsultedAtUtc : DateTime
+    +Motif : string
+    +Diagnostic : string
+    +DecisionCode : string
+  }
+
+  class Prescription {
+    +Id : int
+    +ConsultationId : int
+  }
+
+  class PrescriptionItem {
+    +Id : int
+    +PrescriptionId : int
+    +MedicineName : string
+    +Dosage : string
+    +Duration : string
+  }
+
+  class RequestedExam {
+    +Id : int
+    +ConsultationId : int
+    +Category : string
+    +Description : string
+    +Status : string
+    +Result : string
+  }
+
+  class SpecialistOpinionRequest {
+    +Id : int
+    +ConsultationId : int
+    +RequestedServiceHospitalId : int
+    +RequestedDoctorId : int
+    +Reason : string
+    +Status : string
+  }
+}
+
+' --- Transferts inter-etablissements ---
+package "Transferts Inter-Etablissements" #E8FDF5 {
+  class PatientInterEtabTransfer {
+    +Id : int
+    +PatientId : int
+    +OriginEtablissementId : int
+    +DestinationEtablissementId : int
+    +DestinationServiceHospitalId : int
+    +OriginAdmissionId : int
+    +DestinationAdmissionId : int
+    +VehicleMissionId : int
+    +Reason : string
+    +UrgencyLevel : string
+    +Status : string
+  }
+
+  class InterEtabTransferAmbulanceSheet {
+    +Id : int
+    +TransferId : int
+    +ParamedicName : string
+    +DriverName : string
+    +VehicleId : int
+    +Priority : string
+  }
+
+  class InterEtabTransferNurseSheet {
+    +Id : int
+    +TransferId : int
+    +AccompanyingRole : string
+    +AccompanyingUserId : int
+    +NurseName : string
+  }
+
+  class InterEtabTransferAttachment {
+    +Id : int
+    +TransferId : int
+    +Category : string
+    +Title : string
+    +FileName : string
+  }
+
+  class EtablissementNotification {
+    +Id : int
+    +DestinationEtablissementId : int
+    +OriginEtablissementId : int
+    +Type : string
+    +TransferId : int
+    +VehicleMissionId : int
+    +Title : string
+    +ReadAtUtc : DateTime
+  }
+}
+
+' --- Parc automobile ---
+package "Parc Automobile" #F5F0E8 {
+  class Vehicle {
+    +Id : int
+    +EtablissementId : int
+    +Matricule : string
+    +Type : string
+    +Brand : string
+    +Model : string
+    +Status : string
+    +Kilometrage : int
+  }
+
+  class VehicleMission {
+    +Id : int
+    +VehicleId : int
+    +PatientId : int
+    +OriginEtablissementId : int
+    +DestinationEtablissementId : int
+    +DriverName : string
+    +Destination : string
+    +Priority : string
+    +Status : string
+  }
+
+  class VehicleMaintenance {
+    +Id : int
+    +VehicleId : int
+    +MaintenanceType : string
+    +Cost : decimal
+    +MaintenanceDate : DateOnly
+    +Status : string
+  }
+
+  class FuelLog {
+    +Id : int
+    +VehicleId : int
+    +Quantity : decimal
+    +Price : decimal
+    +Date : DateTime
+    +Kilometrage : int
+  }
+}
+
+' =============================================================================
+' Relations - cardinalites EF Core
+' =============================================================================
+
+ServiceHospital "1" *-- "0..*" HospitalUnit
+
+RoleEntity "1" *-- "0..*" RoleModule
+ModuleEntity "1" *-- "0..*" RoleModule
+User "1" *-- "0..*" UserModule
+ModuleEntity "1" o-- "0..*" UserModule
+RoleEntity "1" o-- "0..*" User
+Etablissement "0..1" o-- "0..*" User
+ServiceHospital "0..1" o-- "0..*" User
+HospitalUnit "0..1" o-- "0..*" User
+ServiceHospital "1" o-- "0..*" Doctor
+User "1" o-- "0..1" Doctor
+User "1" *-- "0..*" LoginHistory
+User "1" *-- "0..*" AuditLog
+
+Etablissement "1" o-- "0..*" Patient
+Patient "1" *-- "0..*" PatientEstablishmentShare
+Etablissement "1" o-- "0..*" PatientEstablishmentShare
+
+Patient "1" *-- "0..*" PatientAdmission
+Etablissement "1" o-- "0..*" PatientAdmission
+ServiceHospital "1" o-- "0..*" PatientAdmission
+HospitalUnit "1" o-- "0..*" PatientAdmission
+Doctor "0..1" o-- "0..*" PatientAdmission : traitant
+Doctor "0..1" o-- "0..*" PatientAdmission : prescripteur
+User "0..1" o-- "0..*" PatientAdmission : createur
+PatientAdmission "1" *-- "0..*" AdmissionMovement
+PatientAdmission "1" o-- "0..*" AdmissionStayLine
+AdmissionMovement "0..1" o-- "0..*" AdmissionStayLine
+PatientAdmission "1" *-- "0..*" AdmissionPharmacyLine
+PatientAdmission "1" *-- "0..*" AdmissionCompanion
+PatientAdmission "1" *-- "0..*" AdmissionDiagnostic
+PatientAdmission "1" *-- "0..*" AdmissionDocument
+
+Etablissement "1" o-- "0..*" PrestationCatalog
+ServiceHospital "1" o-- "0..*" PrestationCatalog
+PrestationCatalog "1" o-- "0..*" AdmissionPrestation
+PatientAdmission "1" *-- "0..*" AdmissionPrestation
+PatientAdmission "1" o-- "0..*" Facture
+Patient "1" o-- "0..*" Facture
+Etablissement "1" o-- "0..*" Facture
+User "1" o-- "0..*" Facture
+Facture "1" *-- "0..*" FactureLine
+PatientAdmission "1" *-- "0..*" AdmissionAdvance
+Patient "1" o-- "0..*" AdmissionAdvance
+Facture "0..1" o-- "0..*" AdmissionAdvance
+User "1" o-- "0..*" AdmissionAdvance
+
+Patient "1" o-- "0..*" PatientMedicalHistoryEntry
+User "0..1" o-- "0..*" PatientMedicalHistoryEntry : enregistre par
+PatientAdmission "0..1" o-- "0..*" PatientMedicalHistoryEntry : source
+Patient "1" o-- "0..*" PatientClinicalRecord
+Consultation "0..1" o-- "0..*" PatientClinicalRecord : source
+PatientAdmission "0..1" o-- "0..*" PatientClinicalRecord : source
+User "0..1" o-- "0..*" PatientClinicalRecord : createur
+
+PatientAdmission "1" o-- "0..*" Consultation
+Doctor "1" o-- "0..*" Consultation
+Consultation "1" *-- "0..1" Prescription
+Prescription "1" *-- "0..*" PrescriptionItem
+Consultation "1" *-- "0..*" RequestedExam
+Consultation "1" *-- "0..*" SpecialistOpinionRequest
+ServiceHospital "0..1" o-- "0..*" SpecialistOpinionRequest
+Doctor "0..1" o-- "0..*" SpecialistOpinionRequest
+
+Patient "1" o-- "0..*" PatientInterEtabTransfer
+Etablissement "1" o-- "0..*" PatientInterEtabTransfer : origine
+Etablissement "1" o-- "0..*" PatientInterEtabTransfer : destination
+ServiceHospital "0..1" o-- "0..*" PatientInterEtabTransfer : destination
+PatientAdmission "0..1" o-- "0..*" PatientInterEtabTransfer : origine
+PatientAdmission "0..1" o-- "0..*" PatientInterEtabTransfer : destination
+VehicleMission "0..1" o-- "0..*" PatientInterEtabTransfer
+PatientInterEtabTransfer "1" *-- "0..1" InterEtabTransferAmbulanceSheet
+PatientInterEtabTransfer "1" *-- "0..1" InterEtabTransferNurseSheet
+PatientInterEtabTransfer "1" *-- "0..*" InterEtabTransferAttachment
+Vehicle "0..1" o-- "0..*" InterEtabTransferAmbulanceSheet
+User "0..1" o-- "0..*" InterEtabTransferNurseSheet : accompagnant
+Etablissement "1" o-- "0..*" EtablissementNotification : destination
+Etablissement "1" o-- "0..*" EtablissementNotification : origine
+PatientInterEtabTransfer "0..1" o-- "0..*" EtablissementNotification
+VehicleMission "0..1" o-- "0..*" EtablissementNotification
+
+Etablissement "1" o-- "0..*" Vehicle
+Vehicle "1" *-- "0..*" VehicleMission
+Patient "0..1" o-- "0..*" VehicleMission
+Etablissement "0..1" o-- "0..*" VehicleMission : origine
+Etablissement "0..1" o-- "0..*" VehicleMission : destination
+Vehicle "1" *-- "0..*" VehicleMaintenance
+Vehicle "1" *-- "0..*" FuelLog
+
+note bottom of Patient
+  Debiteur = DebtorType (Patient.cs)
+  CNSS, CNOPS, AMO Tadamon, Payant...
+end note
+
+@enduml

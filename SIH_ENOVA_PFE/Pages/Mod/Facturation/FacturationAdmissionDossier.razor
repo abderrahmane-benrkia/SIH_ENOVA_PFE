@@ -1,5 +1,5 @@
 @page "/mod/facturation/admission/{AdmissionId:int}"
-@attribute [Authorize(Roles = $"{Rbac.Admins},{Rbac.Administratif},{Rbac.Pharmacien}")]
+@attribute [Authorize(Roles = Rbac.FacturationPortalRoles)]
 @layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
 @rendermode InteractiveServer
 
@@ -17,7 +17,6 @@
 @inject AdmissionService Admissions
 @inject AdmissionBillingService Billing
 @inject FacturationService Facturation
-@inject RegieService Regie
 @inject PatientService Patients
 @inject NavigationManager Nav
 @inject AuthenticationStateProvider AuthState
@@ -110,9 +109,9 @@ else
         {
             <div class="alert alert-info py-2 small">@_banner</div>
         }
-        @if (!string.IsNullOrEmpty(_error) || !string.IsNullOrEmpty(_payError))
+        @if (!string.IsNullOrEmpty(_error))
         {
-            <div class="alert alert-danger py-2 small">@(_error ?? _payError)</div>
+            <div class="alert alert-danger py-2 small">@_error</div>
         }
 
         <nav class="fact-tabs-enova" role="tablist">
@@ -188,7 +187,7 @@ else
 
             case "avances":
                 <FacturationAdmissionAvancesTab AdmissionId="AdmissionId" PatientId="_patientId"
-                    CanRegie="_canRegie" CanGenerate="_canGenerate" Factures="_factures" OnChanged="ReloadBillingAsync" />
+                    CanEncaisser="_canEncaisser" CanGenerate="_canGenerate" Factures="_factures" OnChanged="ReloadBillingAsync" />
                 break;
 
             case "prestations":
@@ -217,7 +216,7 @@ else
                 <div class="fact-panel">
                     <div class="fact-panel__head">
                         <h2 class="fact-panel__title">Liste des factures</h2>
-                        @if (_canGenerate && !_hasActiveFacture && _detail.TotalGlobal > 0 && _detail.TotalPatient > 0)
+                        @if (_canGenerate && !_hasActiveFacture && _detail.TotalGlobal > 0)
                         {
                             <button type="button" class="btn btn-sm btn-primary" disabled="@_busy" @onclick="@(() => GenerateFactureAsync())">
                                 Générer une facture
@@ -241,7 +240,7 @@ else
                                         <th class="text-end">Payé</th>
                                         <th class="text-end">Reste</th>
                                         <th>Statut</th>
-                                        <th></th>
+                                        <th class="text-end">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -254,14 +253,22 @@ else
                                             <td class="text-end">@f.TotalPatient.ToString("N2")</td>
                                             <td class="text-end">@f.PaidPatient.ToString("N2")</td>
                                             <td class="text-end">@f.RemainingPatient.ToString("N2")</td>
-                                            <td><span class="badge text-bg-light border">@f.Status</span></td>
-                                            <td class="text-end">
-                                                @if (f.RemainingPatient > 0 && _canRegie)
+                                            <td>
+                                                <span class="@FactureStatusBadgeClass(f.Status)">@f.Status</span>
+                                            </td>
+                                            <td class="text-end text-nowrap">
+                                                <a class="btn btn-sm btn-outline-success"
+                                                   href="@FacturePdfUrl(f.Id)"
+                                                   target="_blank"
+                                                   rel="noopener"
+                                                   title="Ouvrir la facture PDF">
+                                                    Télécharger
+                                                </a>
+                                                @if (f.RemainingPatient > 0.01m && _canEncaisser)
                                                 {
-                                                    <button type="button" class="btn btn-sm btn-outline-success"
-                                                            @onclick="() => OpenPayAsync(f.Id)">
-                                                        Encaisser
-                                                    </button>
+                                                    <a class="btn btn-sm btn-outline-primary ms-1" href="/mod/regie" title="Encaissement au guichet régie">
+                                                        Régie
+                                                    </a>
                                                 }
                                             </td>
                                         </tr>
@@ -277,11 +284,15 @@ else
                 <div class="fact-panel">
                     <div class="fact-panel__head">
                         <h2 class="fact-panel__title">Liste des encaissements</h2>
-                        @if (_canRegie && _factures.Any(f => f.RemainingPatient > 0.01m))
+                        @if (_canEncaisser && _factures.Any(f => f.RemainingPatient > 0.01m))
                         {
-                            <a class="btn btn-sm btn-primary" href="/mod/regie">Ouvrir la régie</a>
+                            <a class="btn btn-sm btn-primary" href="/mod/regie">Encaisser en régie</a>
                         }
                     </div>
+                    @if (!_canEncaisser)
+                    {
+                        <p class="text-muted small mb-2">Consultation seule : l'encaissement est effectué par le régisseur au module Régie.</p>
+                    }
                     @if (_encaissements.Count == 0)
                     {
                         <p class="text-muted mb-0">Aucun encaissement enregistré.</p>
@@ -323,8 +334,10 @@ else
 
         }
 
-        <FacturationAdmissionFooter CanGenerate="_canGenerate"
+        <FacturationAdmissionFooter ShowBillingActions="_canGenerate"
+                                    CanGenerate="_canGenerate"
                                     CanEditAdmission="CanEditBilling"
+                                    CanReopenAdmission="CanReopenAdmission"
                                     HasActiveFacture="_hasActiveFacture"
                                     ForfaitApplied="_detail.ForfaitApplied"
                                     Busy="_busy"
@@ -333,23 +346,29 @@ else
                                     OnRevokeForfait="RevokeForfaitAsync"
                                     OnOpenSejour="OpenSejourTabAsync"
                                     OnGenerateStay="GenerateStayFromMovementsAsync"
-                                    OnGenerateFacture="@(() => GenerateFactureAsync(FactureGenerationKind.Final))"
+                                    OnGenerateFacture="GenerateActFactureAsync"
+                                    OnGenerateFactureAndClose="GenerateActFactureAndCloseAsync"
+                                    OnGenerateFactureWithForfait="GenerateForfaitFactureAsync"
                                     OnGenerateBrouillon="@(() => GenerateFactureAsync(FactureGenerationKind.Brouillon))"
                                     OnGenerateDevis="@(() => GenerateFactureAsync(FactureGenerationKind.Devis))"
                                     OnDownload="DownloadSummaryAsync"
                                     OnCancelAdmission="CancelAdmissionAsync"
-                                    OnCloseAdmission="CloseAdmissionAsync" />
+                                    OnCloseAdmission="CloseAdmissionAsync"
+                                    OnReopenAdmission="ReopenAdmissionAsync" />
 
         <p class="fact-dossier__hint small text-muted mb-0">
             Ajoutez les actes par code, nom ou panel puis cliquez sur « Enregistrer un acte ».
         </p>
     </section>
 
-    <RegiePaymentModal Detail="_payDetail"
-                       IsOpen="_payOpen"
-                       ServerError="_payError"
-                       OnClose="ClosePay"
-                       OnPaid="OnPaidAsync" />
+    <FacturationAdmissionCloseModal Visible="_showCloseAdmissionModal"
+                                    AdmissionNumber="@(_detail.AdmissionNumber)"
+                                    PatientName="@(_patient.FullName)"
+                                    TypeAdmission="@(_detail.TypeAdmission)"
+                                    ServiceName="@(string.IsNullOrWhiteSpace(_detail.ServiceName) ? null : _detail.ServiceName)"
+                                    OnClose="CloseCloseAdmissionModal"
+                                    OnConfirm="ConfirmCloseAdmissionAsync" />
+
 }
 
 @code {
@@ -372,14 +391,13 @@ else
     private string? _error;
     private string? _banner;
     private bool _canGenerate;
-    private bool _canRegie;
+    private bool _canEncaisser;
     private bool _hasActiveFacture;
 
-    private bool _payOpen;
-    private FactureDetailDto? _payDetail;
-    private string? _payError;
     private int? _hospitalStayId;
     private AdmissionPrestationsPanel? _prestationsPanel;
+    private bool _showCloseAdmissionModal;
+    private bool _closeModalGenerateFacture;
 
     private static readonly (string Key, string Label)[] _tabs =
     [
@@ -394,10 +412,16 @@ else
         ("avances", "Avance / Restitution"),
     ];
 
+    private string? _role;
+
     private bool CanEditPrestations =>
-        _detail?.AdmissionStatus is AdmissionWorkflowStatuses.Ouverte or AdmissionWorkflowStatuses.EnCours;
+        _detail?.AdmissionStatus is AdmissionWorkflowStatuses.Ouverte or AdmissionWorkflowStatuses.EnCours
+        && Rbac.CanManageAdmissionFacturation(_role);
 
     private bool CanEditBilling => CanEditPrestations;
+
+    private bool CanReopenAdmission =>
+        string.Equals(_detail?.AdmissionStatus, AdmissionWorkflowStatuses.Cloturee, StringComparison.Ordinal);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -416,8 +440,9 @@ else
         var state = await AuthState.GetAuthenticationStateAsync();
         var user = state.User;
         var role = user.FindFirstValue(ClaimTypes.Role);
-        _canGenerate = Rbac.CanShowFacturationGestion(role);
-        _canRegie = Rbac.CanShowRegie(role);
+        _role = role;
+        _canGenerate = Rbac.CanGenerateFacture(role);
+        _canEncaisser = Rbac.CanPerformRegieEncaissement(role);
 
         var resolved = await Facturation.ResolveAdmissionPatientAsync(AdmissionId, user);
         if (resolved is null)
@@ -456,6 +481,8 @@ else
         _pec = await Billing.GetPecAsync(AdmissionId, _patientId, user, CancellationToken.None);
         _factures = (await Facturation.ListFacturesForAdmissionAsync(AdmissionId, _patientId, user)).ToList();
         _encaissements = (await Facturation.ListEncaissementsForAdmissionAsync(AdmissionId, _patientId, user)).ToList();
+        _hasActiveFacture = _factures.Any(f =>
+            f.Status is FactureStatuses.Generee or FactureStatuses.PayeePartiellement or FactureStatuses.Payee);
         if (_detail is not null)
         {
             _detail = await Admissions.GetDetailAsync(AdmissionId, _patientId, user);
@@ -485,14 +512,24 @@ else
 
     private async Task GenerateFactureAsync(FactureGenerationKind kind = FactureGenerationKind.Final)
     {
+        if (kind == FactureGenerationKind.Final)
+        {
+            await JS.InvokeVoidAsync("sihOpenPdfDeferred.prepare");
+        }
+
         _busy = true;
         _error = null;
         _banner = null;
         var state = await AuthState.GetAuthenticationStateAsync();
-        var (ok, err, _) = await Facturation.TryGenerateFactureAsync(AdmissionId, _patientId, state.User, kind);
+        var (ok, err, factureId) = await Facturation.TryGenerateFactureAsync(AdmissionId, _patientId, state.User, kind);
         _busy = false;
         if (!ok)
         {
+            if (kind == FactureGenerationKind.Final)
+            {
+                await JS.InvokeVoidAsync("sihOpenPdfDeferred.cancel");
+            }
+
             _error = err;
             return;
         }
@@ -507,6 +544,137 @@ else
         await ReloadBillingAsync();
         _tab = "factures";
         Nav.NavigateTo($"{FacturationNav.AdmissionDossier(AdmissionId)}?tab=factures", replace: true);
+
+        if (kind == FactureGenerationKind.Final)
+        {
+            await OpenGeneratedFacturePdfAsync(factureId, deferred: true);
+        }
+    }
+
+    private Task GenerateActFactureAsync() => GenerateActFactureCoreAsync(closeAfter: false);
+
+    private Task GenerateActFactureAndCloseAsync()
+    {
+        if (_detail?.ForfaitApplied == true)
+        {
+            _error = "Le forfait hospitalisation est actif. Annulez-le ou utilisez « Générer facture avec forfait ».";
+            return Task.CompletedTask;
+        }
+
+        _closeModalGenerateFacture = true;
+        _showCloseAdmissionModal = true;
+        return Task.CompletedTask;
+    }
+
+    private async Task GenerateActFactureCoreAsync(bool closeAfter)
+    {
+        if (closeAfter)
+        {
+            return;
+        }
+
+        var ok = await JS.InvokeAsync<bool>("confirm",
+            "Générer la facture des actes pour cette admission ?");
+        if (!ok)
+        {
+            return;
+        }
+
+        await JS.InvokeVoidAsync("sihOpenPdfDeferred.prepare");
+
+        _busy = true;
+        _error = null;
+        _banner = null;
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        int? generatedFactureId = null;
+
+        if (_detail?.ForfaitApplied == true)
+        {
+            _busy = false;
+            await JS.InvokeVoidAsync("sihOpenPdfDeferred.cancel");
+            _error = "Le forfait hospitalisation est actif. Annulez-le ou utilisez « Générer facture avec forfait ».";
+            return;
+        }
+
+        if (_prestationsPanel is not null)
+        {
+            var registered = await _prestationsPanel.TryRegisterPendingActAsync();
+            if (registered)
+            {
+                await ReloadBillingAsync();
+            }
+        }
+
+        if (!_hasActiveFacture)
+        {
+            var (genOk, genErr, factureId) = await Facturation.TryGenerateFactureAsync(
+                AdmissionId, _patientId, user, FactureGenerationKind.Final);
+            if (!genOk)
+            {
+                _busy = false;
+                await JS.InvokeVoidAsync("sihOpenPdfDeferred.cancel");
+                _error = genErr;
+                return;
+            }
+
+            generatedFactureId = factureId;
+        }
+
+        _busy = false;
+        _banner = "Facture des actes générée. Consultez l’onglet Factures.";
+        await LoadAsync();
+        await ReloadBillingAsync();
+        _tab = "factures";
+        Nav.NavigateTo($"{FacturationNav.AdmissionDossier(AdmissionId)}?tab=factures", replace: true);
+        await OpenGeneratedFacturePdfAsync(generatedFactureId, deferred: true);
+    }
+
+    private async Task GenerateForfaitFactureAsync()
+    {
+        var ok = await JS.InvokeAsync<bool>("confirm",
+            "Générer la facture en mode forfait (séjour uniquement) ?\n\n" +
+            "Les actes enregistrés restent visibles mais ne seront pas facturés.");
+        if (!ok)
+        {
+            return;
+        }
+
+        await JS.InvokeVoidAsync("sihOpenPdfDeferred.prepare");
+
+        _busy = true;
+        _error = null;
+        _banner = null;
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+
+        if (_detail?.ForfaitApplied != true)
+        {
+            var (forfaitOk, forfaitErr) = await Billing.ApplyForfaitAsync(AdmissionId, _patientId, user, CancellationToken.None);
+            if (!forfaitOk)
+            {
+                _busy = false;
+                await JS.InvokeVoidAsync("sihOpenPdfDeferred.cancel");
+                _error = forfaitErr;
+                return;
+            }
+        }
+
+        var (genOk, genErr, factureId) = await Facturation.TryGenerateFactureAsync(
+            AdmissionId, _patientId, user, FactureGenerationKind.Final);
+        _busy = false;
+        if (!genOk)
+        {
+            await JS.InvokeVoidAsync("sihOpenPdfDeferred.cancel");
+            _error = genErr;
+            await LoadAsync();
+            return;
+        }
+
+        _banner = "Facture forfait générée. Consultez l’onglet Factures.";
+        await LoadAsync();
+        await ReloadBillingAsync();
+        _tab = "factures";
+        Nav.NavigateTo($"{FacturationNav.AdmissionDossier(AdmissionId)}?tab=factures", replace: true);
+        await OpenGeneratedFacturePdfAsync(factureId, deferred: true);
     }
 
     private Task OpenSejourTabAsync()
@@ -592,10 +760,16 @@ else
         }
     }
 
-    private Task DownloadSummaryAsync()
+    private async Task DownloadSummaryAsync()
     {
-        _banner = "Téléchargement : utilisez l’onglet Factures ou le dossier hospitalisation pour les documents PDF.";
-        return Task.CompletedTask;
+        var factureId = ResolveLatestOpenableFactureId();
+        if (factureId is null)
+        {
+            _banner = "Aucune facture disponible. Générez une facture depuis l’onglet Factures.";
+            return;
+        }
+
+        await JS.InvokeVoidAsync("sihOpenPdf", FacturePdfUrl(factureId.Value));
     }
 
     private async Task CancelAdmissionAsync()
@@ -621,10 +795,120 @@ else
         await LoadAsync();
     }
 
-    private async Task CloseAdmissionAsync()
+    private Task CloseAdmissionAsync()
+    {
+        _closeModalGenerateFacture = false;
+        _showCloseAdmissionModal = true;
+        return Task.CompletedTask;
+    }
+
+    private Task CloseCloseAdmissionModal()
+    {
+        _showCloseAdmissionModal = false;
+        _closeModalGenerateFacture = false;
+        return Task.CompletedTask;
+    }
+
+    private async Task ConfirmCloseAdmissionAsync(DateTime closeAt)
+    {
+        _showCloseAdmissionModal = false;
+        var shouldOpenPdf = _closeModalGenerateFacture || _hasActiveFacture;
+        if (shouldOpenPdf)
+        {
+            await JS.InvokeVoidAsync("sihOpenPdfDeferred.prepare");
+        }
+
+        _busy = true;
+        _error = null;
+        _banner = null;
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        int? generatedFactureId = null;
+
+        if (_closeModalGenerateFacture)
+        {
+            if (_detail?.ForfaitApplied == true)
+            {
+                _busy = false;
+                _closeModalGenerateFacture = false;
+                if (shouldOpenPdf)
+                {
+                    await JS.InvokeVoidAsync("sihOpenPdfDeferred.cancel");
+                }
+
+                _error = "Le forfait hospitalisation est actif. Annulez-le ou utilisez « Générer facture avec forfait ».";
+                return;
+            }
+
+            if (_prestationsPanel is not null)
+            {
+                var registered = await _prestationsPanel.TryRegisterPendingActAsync();
+                if (registered)
+                {
+                    await ReloadBillingAsync();
+                }
+            }
+
+            if (!_hasActiveFacture)
+            {
+                var (genOk, genErr, factureId) = await Facturation.TryGenerateFactureAsync(
+                    AdmissionId, _patientId, user, FactureGenerationKind.Final);
+                if (!genOk)
+                {
+                    _busy = false;
+                    _closeModalGenerateFacture = false;
+                    if (shouldOpenPdf)
+                    {
+                        await JS.InvokeVoidAsync("sihOpenPdfDeferred.cancel");
+                    }
+
+                    _error = genErr;
+                    return;
+                }
+
+                generatedFactureId = factureId;
+            }
+        }
+
+        var (success, err) = await Admissions.CloseAsync(AdmissionId, _patientId, user, closeAt);
+        if (!success)
+        {
+            _busy = false;
+            _closeModalGenerateFacture = false;
+            if (shouldOpenPdf)
+            {
+                await JS.InvokeVoidAsync("sihOpenPdfDeferred.cancel");
+            }
+
+            _error = err;
+            return;
+        }
+
+        await LoadAsync();
+        await ReloadBillingAsync();
+
+        var factureIdToOpen = generatedFactureId ?? ResolveLatestOpenableFactureId();
+
+        _banner = _closeModalGenerateFacture
+            ? $"Facture générée et admission clôturée le {closeAt:dd/MM/yyyy} à {closeAt:HH:mm}."
+            : $"Admission clôturée le {closeAt:dd/MM/yyyy} à {closeAt:HH:mm}.";
+
+        _busy = false;
+        _closeModalGenerateFacture = false;
+
+        if (factureIdToOpen is int fid)
+        {
+            await OpenGeneratedFacturePdfAsync(fid, deferred: true);
+        }
+        else if (shouldOpenPdf)
+        {
+            await JS.InvokeVoidAsync("sihOpenPdfDeferred.cancel");
+        }
+    }
+
+    private async Task ReopenAdmissionAsync()
     {
         var ok = await JS.InvokeAsync<bool>("confirm",
-            $"Clôturer l’admission {_detail?.AdmissionNumber} ? La facturation ne pourra plus être modifiée.");
+            $"Réouvrir l’admission {_detail?.AdmissionNumber} ? La facturation et les prestations pourront à nouveau être modifiées.");
         if (!ok)
         {
             return;
@@ -632,7 +916,7 @@ else
 
         _busy = true;
         var user = (await AuthState.GetAuthenticationStateAsync()).User;
-        var (success, err) = await Admissions.CloseAsync(AdmissionId, _patientId, user);
+        var (success, err) = await Admissions.ReopenAsync(AdmissionId, _patientId, user);
         _busy = false;
         if (!success)
         {
@@ -640,38 +924,8 @@ else
             return;
         }
 
-        _banner = "Admission clôturée.";
+        _banner = "Admission réouverte — statut « En cours ».";
         await LoadAsync();
-    }
-
-    private async Task OpenPayAsync(int factureId)
-    {
-        _payError = null;
-        var state = await AuthState.GetAuthenticationStateAsync();
-        _payDetail = await Regie.GetFactureForRegieAsync(factureId, state.User);
-        if (_payDetail is null)
-        {
-            _payError = "Facture non disponible pour encaissement.";
-            return;
-        }
-
-        _payOpen = true;
-    }
-
-    private Task ClosePay()
-    {
-        _payOpen = false;
-        _payDetail = null;
-        return Task.CompletedTask;
-    }
-
-    private async Task OnPaidAsync(RegiePayResult result)
-    {
-        _payOpen = false;
-        _payDetail = null;
-        _banner = $"Encaissement enregistré : {result.Amount:N2} DH ({result.PaymentMethod}).";
-        await LoadAsync();
-        _tab = "encaissements";
     }
 
     private static string Initials(PatientDetailDto p)
@@ -708,5 +962,47 @@ else
         AdmissionWorkflowStatuses.EnCours => "text-bg-primary",
         AdmissionWorkflowStatuses.Cloturee => "text-bg-secondary",
         _ => "text-bg-light",
+    };
+
+    private string FacturePdfUrl(int factureId) =>
+        $"/api/billing/factures/{factureId}/pdf";
+
+    private int? ResolveLatestOpenableFactureId() =>
+        _factures
+            .Where(f => f.Status is FactureStatuses.Generee or FactureStatuses.PayeePartiellement or FactureStatuses.Payee)
+            .OrderByDescending(f => f.Id)
+            .Select(f => (int?)f.Id)
+            .FirstOrDefault();
+
+    private async Task OpenGeneratedFacturePdfAsync(int? factureId, bool deferred = false)
+    {
+        var id = factureId ?? ResolveLatestOpenableFactureId();
+        if (id is not int fid)
+        {
+            if (deferred)
+            {
+                await JS.InvokeVoidAsync("sihOpenPdfDeferred.cancel");
+            }
+
+            return;
+        }
+
+        var url = FacturePdfUrl(fid);
+        if (deferred)
+        {
+            await JS.InvokeVoidAsync("sihOpenPdfDeferred.navigate", url);
+        }
+        else
+        {
+            await JS.InvokeVoidAsync("sihOpenPdf", url);
+        }
+    }
+
+    private static string FactureStatusBadgeClass(string status) => status switch
+    {
+        FactureStatuses.Generee or FactureStatuses.Payee or FactureStatuses.PayeePartiellement
+            => "fact-adm-list__badge fact-adm-list__badge--facture-generated",
+        FactureStatuses.Annulee => "fact-adm-list__badge fact-adm-list__badge--facture-cancelled",
+        _ => "fact-adm-list__badge fact-adm-list__badge--facture-none",
     };
 }

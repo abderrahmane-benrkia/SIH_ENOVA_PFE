@@ -1,5 +1,5 @@
 @page "/mod/facturation/patients"
-@attribute [Authorize(Roles = $"{Rbac.Admins},{Rbac.Administratif},{Rbac.Pharmacien}")]
+@attribute [Authorize(Roles = Rbac.FacturationPortalRoles)]
 @layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
 @rendermode InteractiveServer
 

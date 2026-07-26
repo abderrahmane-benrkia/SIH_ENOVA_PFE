@@ -13,10 +13,11 @@
 @using Microsoft.AspNetCore.Authorization
 
 @using Microsoft.AspNetCore.Components.Web
+@using Microsoft.JSInterop
 
 @using SIH_ENOVA_PFE.Services.Admissions
-@using SIH_ENOVA_PFE.Services.ParkAuto
 @using SIH_ENOVA_PFE.Components.Hospitalisation
+@using SIH_ENOVA_PFE.Components.Patients
 
 
 
@@ -25,6 +26,7 @@
 @inject AdmissionService Admissions
 
 @inject NavigationManager Nav
+@inject IJSRuntime Js
 
 
 
@@ -119,13 +121,6 @@ else
 
 
         <div class="d-flex flex-wrap gap-2 mb-3">
-
-            @if (_d.Status == "Active")
-            {
-                <button type="button" class="btn btn-sm btn-primary" @onclick="OpenAmbulanceMission">
-                    <span aria-hidden="true">🚑</span> Créer mission ambulance
-                </button>
-            }
 
             @if (_d.UiPermissions.CanTransferOrDischarge && _d.Status == "Active")
 
@@ -294,6 +289,25 @@ else
                         }
 
                     </div>
+
+                </div>
+
+
+
+                <div class="hos-panel">
+
+                    <div class="hos-panel__head">
+
+                        <h2 class="hos-panel__title">Antécédents du patient</h2>
+
+                        <span class="text-muted small">Dossier permanent — consultation et hospitalisation</span>
+
+                    </div>
+
+                    <PatientMedicalHistoryPanel PatientId="_d.PatientId"
+                                                  SourceAdmissionId="_d.PatientAdmissionId"
+                                                  Editable="_d.UiPermissions.CanWriteClinical"
+                                                  ShowClinicalRecords="true" />
 
                 </div>
 
@@ -692,10 +706,72 @@ else if (_tab == "crh" && _d.UiPermissions.ShowClinicalTabs)
 
                         }
 
-                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.print()">Imprimer</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="PrintCrhAsync">Imprimer</button>
 
                     </div>
 
+                </div>
+
+                <div class="crh-print-preview vc-print-area" aria-hidden="true">
+                    <article class="crh-sheet" aria-label="Compte rendu d'hospitalisation">
+                        <header class="crh-sheet__header">
+                            <div>
+                                <img class="crh-sheet__logo" src="@($"/{AppBranding.LogoMainSvg}")" alt="@AppBranding.AppName" />
+                                <h1 class="crh-sheet__title">Compte rendu d'hospitalisation</h1>
+                                <div class="small text-muted">@_d.ServiceName / @_d.UnitName</div>
+                            </div>
+                            <div class="crh-sheet__meta">
+                                <strong>@CrhStatusLabel()</strong>
+                                <span>Édition @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</span>
+                            </div>
+                        </header>
+                        <div class="crh-sheet__patient">
+                            <strong>@_d.PatientName</strong>
+                            · IPP @(_d.Ipp ?? "—")
+                            · @PatientAgeYears() ans
+                            · Admission @_d.EntryDateUtc.ToLocalTime().ToString("dd/MM/yyyy")
+                            · Durée @_d.LengthOfStayDays jour(s)
+                            · @(_d.TreatingDoctorName ?? "—")
+                        </div>
+                        <section class="crh-sheet__section">
+                            <h3>Résumé clinique</h3>
+                            <p>@(string.IsNullOrWhiteSpace(_crhSum) ? "—" : _crhSum)</p>
+                        </section>
+                        <section class="crh-sheet__section">
+                            <h3>Diagnostic</h3>
+                            <p>@(string.IsNullOrWhiteSpace(_crhDx) ? "—" : _crhDx)</p>
+                        </section>
+                        <section class="crh-sheet__section">
+                            <h3>Interventions</h3>
+                            <p>@(string.IsNullOrWhiteSpace(_crhInt) ? "—" : _crhInt)</p>
+                        </section>
+                        <section class="crh-sheet__section">
+                            <h3>Ordonnance de sortie</h3>
+                            <p>@(string.IsNullOrWhiteSpace(_crhRx) ? "—" : _crhRx)</p>
+                        </section>
+                        <section class="crh-sheet__section">
+                            <h3>Conclusion / recommandations</h3>
+                            <p>@(string.IsNullOrWhiteSpace(_crhRec) ? "—" : _crhRec)</p>
+                        </section>
+                        <div class="crh-sheet__grid">
+                            <div class="crh-sheet__grid-item">
+                                <span>Orientation</span>
+                                <strong>@(string.IsNullOrWhiteSpace(_crhOri) ? "—" : _crhOri)</strong>
+                            </div>
+                            <div class="crh-sheet__grid-item">
+                                <span>RDV de suivi</span>
+                                <strong>@(string.IsNullOrWhiteSpace(_crhFu) ? "—" : _crhFu)</strong>
+                            </div>
+                        </div>
+                        <footer class="crh-sheet__footer">
+                            <p>@AppBranding.FooterLine</p>
+                            <div class="crh-sheet__sign">
+                                <span>Médecin traitant</span>
+                                <div class="crh-sheet__sign-line"></div>
+                                <strong>@(_d.TreatingDoctorName ?? "—")</strong>
+                            </div>
+                        </footer>
+                    </article>
                 </div>
 
             }
@@ -703,11 +779,6 @@ else if (_tab == "crh" && _d.UiPermissions.ShowClinicalTabs)
         </div>
 
     </section>
-
-    <HospitalAmbulanceMissionModal IsOpen="_ambulanceModalOpen"
-                                   Prefill="_ambulancePrefill"
-                                   OnClose="CloseAmbulanceMission"
-                                   OnSaved="LoadAsync" />
 
 }
 
@@ -748,8 +819,6 @@ else if (_tab == "crh" && _d.UiPermissions.ShowClinicalTabs)
 
 
     private bool _showTransfer;
-    private bool _ambulanceModalOpen;
-    private HospitalAmbulanceMissionPrefill? _ambulancePrefill;
 
     private List<ServiceHospitalOptionDto> _svc = new();
 
@@ -1011,6 +1080,11 @@ else if (_tab == "crh" && _d.UiPermissions.ShowClinicalTabs)
 
 
     private string CrhStatusClass() => CrhLocked ? "hos-crh-status--ok" : "hos-crh-status--draft";
+
+    private async Task PrintCrhAsync()
+    {
+        await Js.InvokeVoidAsync("vcPrintCrh");
+    }
 
 
 
@@ -1676,25 +1750,6 @@ else if (_tab == "crh" && _d.UiPermissions.ShowClinicalTabs)
 
         return utc.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
     }
-
-    private void OpenAmbulanceMission()
-    {
-        if (_d is null)
-        {
-            return;
-        }
-
-        _ambulancePrefill = new HospitalAmbulanceMissionPrefill
-        {
-            HospitalStayId = _d.StayId,
-            PatientName = _d.PatientName,
-            ServiceName = _d.ServiceName,
-            UnitName = _d.UnitName,
-        };
-        _ambulanceModalOpen = true;
-    }
-
-    private void CloseAmbulanceMission() => _ambulanceModalOpen = false;
 
     private static string MovementLabel(HospitalStayMovementDto m) => m.MovementType switch
     {

@@ -140,6 +140,8 @@
     border-radius: 50%;
     filter: blur(60px);
     pointer-events: none;
+    max-width: min(280px, 42vw);
+    max-height: min(280px, 42vh);
 }
 
 .hero-blob--1[b-1udit8xr57] {
@@ -153,6 +155,8 @@
 .hero-blob--2[b-1udit8xr57] {
     width: min(220px, 40vw);
     height: min(220px, 40vw);
+    max-width: min(220px, 38vw);
+    max-height: min(220px, 38vh);
     bottom: 12%;
     left: 6%;
     background: rgba(20, 184, 166, 0.16);
@@ -574,26 +578,6 @@
     align-items: center;
     justify-content: center;
     gap: 10px;
-}
-
-.login-forgot-wrap[b-1udit8xr57] {
-    display: flex;
-    justify-content: center;
-    margin-top: 10px;
-}
-
-.login-forgot[b-1udit8xr57] {
-    border: none;
-    background: none;
-    padding: 6px;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: var(--vc-text-muted);
-    cursor: pointer;
-}
-
-.login-forgot:hover[b-1udit8xr57] {
-    color: var(--vc-primary);
 }
 
 .vc-alert[b-1udit8xr57] {

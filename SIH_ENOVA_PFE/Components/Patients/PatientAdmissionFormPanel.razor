@@ -1,4 +1,4 @@
-@using Microsoft.AspNetCore.Components.Authorization
+﻿@using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Forms
 @using SIH_ENOVA_PFE.Components.Facturation
 @using SIH_ENOVA_PFE.Services.Admissions
@@ -19,7 +19,7 @@
                                 <h2 class="pat-section__title">A. Admission</h2>
                                 <div class="row g-3">
                             <div class="col-md-6">
-                                <label class="form-label" for="padm-svc">Service admission <span class="text-danger">*</span></label>
+                                <label class="form-label" for="padm-svc">Service admission <FormRequiredMark /></label>
                                 <InputSelect id="padm-svc" class="form-select" TValue="int" @bind-Value="_form.ServiceHospitalId" @bind-Value:after="OnServiceChangedAsync">
                                     <option value="0">— Sélectionner —</option>
                                     @foreach (var s in _services)
@@ -30,7 +30,7 @@
                                 <ValidationMessage For="() => _form.ServiceHospitalId" />
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label" for="padm-unit">Unité admission <span class="text-danger">*</span></label>
+                                <label class="form-label" for="padm-unit">Unité admission <FormRequiredMark /></label>
                                 <InputSelect id="padm-unit" class="form-select" TValue="int" @bind-Value="_form.HospitalUnitId" disabled="@(_form.ServiceHospitalId <= 0)">
                                     <option value="0">— Sélectionner —</option>
                                     @foreach (var u in _units)
@@ -43,7 +43,7 @@
                             @if (!_isEditMode)
                             {
                                 <div class="col-md-6">
-                                    <label class="form-label" for="padm-motif">Motif admission <span class="text-danger">*</span></label>
+                                    <label class="form-label" for="padm-motif">Motif admission <FormRequiredMark /></label>
                                     <InputSelect id="padm-motif" class="form-select" @bind-Value="_form.MotifAdmission">
                                         @foreach (var m in _motifOptions)
                                         {
@@ -53,7 +53,7 @@
                                     <ValidationMessage For="() => _form.MotifAdmission" />
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label" for="padm-type">Type admission <span class="text-danger">*</span></label>
+                                    <label class="form-label" for="padm-type">Type admission <FormRequiredMark /></label>
                                     <InputSelect id="padm-type" class="form-select" @bind-Value="_form.TypeAdmission">
                                         @foreach (var t in _typeOptions)
                                         {
@@ -63,7 +63,7 @@
                                     <ValidationMessage For="() => _form.TypeAdmission" />
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label" for="padm-date">Date réelle admission <span class="text-danger">*</span></label>
+                                    <label class="form-label" for="padm-date">Date réelle admission <FormRequiredMark /></label>
                                     <InputDate id="padm-date" class="form-control" @bind-Value="_form.RealAdmissionDate" />
                                     <ValidationMessage For="() => _form.RealAdmissionDate" />
                                 </div>
@@ -88,7 +88,7 @@
                                     Médecin responsable
                                     @if (_doctorRequired)
                                     {
-                                        <span class="text-danger">*</span>
+                                        <FormRequiredMark />
                                     }
                                 </label>
                                 <InputSelect id="padm-doc" class="form-select" TValue="int?" @bind-Value="_form.TreatingDoctorId" disabled="@_doctorSelectDisabled">
@@ -147,7 +147,7 @@
                             @if (_isEditMode)
                             {
                                 <div class="col-12">
-                                    <label class="form-label" for="padm-status">Statut admission <span class="text-danger">*</span></label>
+                                    <label class="form-label" for="padm-status">Statut admission <FormRequiredMark /></label>
                                     <InputSelect id="padm-status" class="form-select" @bind-Value="_form.AdmissionStatus">
                                         @foreach (var s in AdmissionWorkflowStatuses.EditableOrdered)
                                         {
@@ -364,7 +364,8 @@
         }
 
         _units = (await Admissions.GetUnitsForServiceAsync(_form.ServiceHospitalId)).ToList();
-        _doctors = (await Admissions.GetDoctorsForServiceAsync(_form.ServiceHospitalId)).ToList();
+        var auth = await AuthState.GetAuthenticationStateAsync();
+        _doctors = (await Admissions.GetDoctorsForServiceAsync(_form.ServiceHospitalId, auth.User)).ToList();
 
         var docIds = _doctors.Select(d => d.Id).ToHashSet();
         if (_form.TreatingDoctorId is int tid && !docIds.Contains(tid))

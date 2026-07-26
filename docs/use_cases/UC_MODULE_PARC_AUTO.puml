@@ -1,0 +1,108 @@
+@startuml UC_MODULE_PARC_AUTO
+
+left to right direction
+skinparam shadowing false
+skinparam defaultFontSize 10
+skinparam packageStyle rectangle
+
+title Module Parc Automobile — eSanté Maroc
+
+actor "Responsable Parc\n(Établissement émetteur)" as G_O
+actor "Responsable Parc\n(Établissement destinataire)" as G_D
+
+rectangle "Module Parc Automobile" {
+
+  package "Gestion du Parc" #DCFCE7 {
+    usecase "Gérer les véhicules" as V1
+    usecase "Suivi de la maintenance" as V2
+    usecase "Suivi de la consommation\nde carburant" as V3
+    usecase "Saisir le chauffeur /\nambulancier sur mission" as V4
+  }
+
+  package "Circuit Transfert — Émetteur" #FFEDD5 {
+    usecase "Consulter les actions\nen attente" as T1
+    usecase "Valider et envoyer une\ndemande de transfert" as T2
+    usecase "Vérifier les documents\nmédicaux joints" as T2a
+    usecase "Affecter une ambulance\nau transfert" as T3
+    usecase "Sélectionner le véhicule\net saisir le chauffeur" as T3a
+    usecase "Définir la priorité et\nl'heure d'arrivée" as T3b
+    usecase "Notifier l'établissement\ndestinataire" as T3c
+    usecase "Recevoir notification\nde refus" as T4
+    usecase "Réorienter vers un nouvel\nétablissement" as T4a
+    usecase "Recevoir la notification\nd'acceptation" as T5
+
+    T2 ..> T2a : <<include>>
+    T3 ..> T3a : <<include>>
+    T3 ..> T3b : <<include>>
+    T3 ..> T3c : <<include>>
+    T4 ..> T4a : <<extend>>\n[si refus reçu]
+  }
+
+  package "Tableau de Bord" #E0F2FE {
+    usecase "Consulter le tableau\nde bord du parc" as D1
+    usecase "Consulter les alertes\ntechniques et administratives" as D2
+    usecase "Visualiser les indicateurs\nstatistiques" as D3
+
+    D1 ..> D2 : <<include>>
+    D1 ..> D3 : <<include>>
+  }
+
+  package "Gestion des Missions" #EDE9FE {
+    usecase "Créer une mission\nambulancière manuelle" as M1
+    usecase "Consulter la liste\ndes missions" as M2
+    usecase "Filtrer les missions par\nstatut / véhicule" as M2a
+    usecase "Terminer une mission" as M3
+    usecase "Consulter l'historique\ndes transferts" as M4
+    usecase "Filtrer l'historique par\npériode / patient / HP" as M4a
+
+    M2 ..> M2a : <<include>>
+    M4 ..> M4a : <<include>>
+  }
+
+  package "Circuit Transfert — Destinataire" #FEE2E2 {
+    usecase "Réceptionner une demande\nde transfert" as R1
+    usecase "Consulter les demandes\nde validation entrantes" as R1a
+    usecase "Accepter une demande\nde transfert" as R2
+    usecase "Alerter le service clinique\nrécepteur (Service alerté)" as R2a
+    usecase "Refuser une demande\nde transfert" as R3
+    usecase "Saisir le motif de refus\n(obligatoire)" as R3a
+
+    R1 ..> R1a : <<include>>
+    R2 ..> R2a : <<include>>
+    R3 ..> R3a : <<include>>
+  }
+}
+
+G_O --> V1
+G_O --> V2
+G_O --> V3
+G_O --> V4
+G_O --> T1
+G_O --> T2
+G_O --> T3
+G_O --> T4
+G_O --> T5
+G_O --> D1
+G_O --> M1
+G_O --> M2
+G_O --> M3
+G_O --> M4
+
+G_D --> R1
+G_D --> R2
+G_D --> R3
+G_D --> D1
+G_D --> M4
+
+note right of V4
+  Pas de référentiel Chauffeur :
+  nom saisi en texte
+  (missions / carburant)
+end note
+
+note bottom of R2a
+  Pas d'admission automatique
+  au SIH à l'arrivée
+end note
+
+@enduml

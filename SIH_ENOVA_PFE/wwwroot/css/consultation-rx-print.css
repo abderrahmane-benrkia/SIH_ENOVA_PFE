@@ -42,18 +42,12 @@
     min-width: 0;
 }
 
-.rx-sheet__logo {
+.rx-sheet__logo-img {
     flex: 0 0 auto;
-    width: 52px;
-    height: 52px;
-    border-radius: 12px;
-    display: grid;
-    place-items: center;
-    background: linear-gradient(135deg, #0f766e, #14b8a6);
-    color: #fff;
-    font-weight: 900;
-    font-size: 1rem;
-    letter-spacing: 0.04em;
+    width: auto;
+    height: 44px;
+    max-width: 120px;
+    object-fit: contain;
 }
 
 .rx-sheet__clinic {
@@ -242,12 +236,8 @@
 }
 
 @media print {
-    @page {
-        size: A4 portrait;
-        margin: 12mm 14mm;
-    }
-
     body.vc-print-rx .prescription-preview {
+        margin: 0 !important;
         padding: 0 !important;
         background: #fff !important;
         border: none !important;
@@ -256,11 +246,24 @@
 
     body.vc-print-rx .rx-sheet {
         max-width: none;
+        width: 100%;
         margin: 0;
         padding: 0;
         border: none;
         border-radius: 0;
         box-shadow: none;
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
+
+    body.vc-print-rx #sih-print-portal .rx-sheet__header {
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+
+    body.vc-print-rx .rx-sheet__logo-img {
+        height: 40px;
+        max-width: 110px;
     }
 }
 

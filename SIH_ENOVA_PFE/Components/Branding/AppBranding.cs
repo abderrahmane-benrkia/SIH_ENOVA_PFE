@@ -16,9 +16,9 @@ public static class AppBranding
 
     public const string TaglineFr = "Système d'information hospitalier national";
 
-    public const string TaglineEn = "Plateforme hospitalière unifiée et sécurisée";
+    public const string TaglineEn = "National hospital information system";
 
-    public const string FooterLine = "eSanté Maroc — interopérabilité nationale";
+    public const string FooterLine = "eSanté Maroc — système d'information hospitalier";
 
     public const string Copyright = "© eSanté Maroc";
 

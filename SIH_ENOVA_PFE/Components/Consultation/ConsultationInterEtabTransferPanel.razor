@@ -1,0 +1,843 @@
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Components.Branding
+@using SIH_ENOVA_PFE.Services.Transfers
+@using SIH_ENOVA_PFE.Services.Admissions
+@using SIH_ENOVA_PFE.Services.Ui
+
+@inject ConsultationInterEtabTransferService TransferSvc
+@inject ConsultationPrintInterop PrintInterop
+@inject AuthenticationStateProvider AuthState
+
+<div class="iet-transfer">
+    @if (_loading)
+    {
+        <p class="text-muted mb-0">Chargement…</p>
+    }
+    else if (_package is null)
+    {
+        <div class="alert alert-warning border-0">Module transfert indisponible.</div>
+    }
+    else
+    {
+        @if (!string.IsNullOrEmpty(_error))
+        {
+            <div class="alert alert-danger border-0 py-2 mb-3">@_error</div>
+        }
+        @if (!string.IsNullOrEmpty(_message))
+        {
+            <div class="alert alert-success border-0 py-2 mb-3">@_message</div>
+        }
+
+        @if (_package.TransferId is null || _editing)
+        {
+            @if (_package.TransferId is not null)
+            {
+                <p class="text-muted small mb-3">
+                    La prescription reste modifiable tant que le <strong>Parc Automobile</strong> n'a pas encore affecté l'ambulance
+                    (motif, notes, accompagnant ; changement de destination → nouvelle validation).
+                </p>
+            }
+            else
+            {
+                <p class="text-muted small mb-3">
+                    Prescription : <strong>destination</strong>, <strong>service demandé</strong>, <strong>motif</strong>, <strong>notes médicales</strong>, <strong>accompagnant</strong>.
+                    Le <strong>Parc Automobile</strong> enverra ensuite la demande de validation au HP destination avant l'affectation ambulance.
+                </p>
+            }
+
+            @if (_package.CanEditMedical || _package.TransferId is null)
+            {
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">HP de destination <FormRequiredMark /></label>
+                        <select class="form-select" @bind="_destEtabId">
+                            <option value="0">— Sélectionner —</option>
+                            @foreach (var e in _destinations)
+                            {
+                                <option value="@e.Id">@e.Label</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Service demandé au HP destination <FormRequiredMark /></label>
+                        <select class="form-select" @bind="_destServiceId">
+                            <option value="0">— Sélectionner —</option>
+                            @foreach (var s in _services)
+                            {
+                                <option value="@s.Id">@s.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Gravité <FormRequiredMark /></label>
+                        <select class="form-select" @bind="_urgency" @bind:after="OnUrgencyChanged">
+                            <option value="@InterEtabTransferUrgencyLevels.CasStandard">Cas standard — accompagnant du service (liste)</option>
+                            <option value="@InterEtabTransferUrgencyLevels.CasGrave">Cas grave — anesthésiste bloc (saisie manuelle)</option>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Motif du transfert <FormRequiredMark /></label>
+                        <InputTextArea class="form-control" rows="2" @bind-Value="_reason" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Notes médicales</label>
+                        <InputTextArea class="form-control" rows="3" @bind-Value="_medicalNotes" placeholder="Synthèse clinique, constantes, traitements en cours…" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Pièces jointes (optionnel)</label>
+                        <div class="vstack gap-2">
+                            @foreach (var att in _attachments)
+                            {
+                                <div class="row g-2 align-items-end">
+                                    <div class="col-md-3">
+                                        <select class="form-select form-select-sm" @bind="att.Category">
+                                            @foreach (var cat in InterEtabTransferAttachmentCategories.All)
+                                            {
+                                                <option value="@cat">@InterEtabTransferAttachmentCategories.Label(cat)</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <InputText class="form-control form-control-sm" @bind-Value="att.Title" placeholder="Titre du document" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        @if (att.PendingFile is not null || !string.IsNullOrWhiteSpace(att.FileName))
+                                        {
+                                            <div class="form-control form-control-sm bg-light text-truncate" title="@(att.PendingFile?.Name ?? att.FileName)">
+                                                @(att.PendingFile?.Name ?? att.FileName)
+                                            </div>
+                                        }
+                                        else if (!string.IsNullOrWhiteSpace(att.RelativePath))
+                                        {
+                                            <a class="form-control form-control-sm" href="@att.RelativePath" target="_blank" rel="noopener">
+                                                @(att.FileName ?? "Document PDF")
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <div class="form-control form-control-sm text-muted">Aucun fichier</div>
+                                        }
+                                    </div>
+                                    <div class="col-md-1">
+                                        <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => RemoveAttachment(att)">×</button>
+                                    </div>
+                                </div>
+                            }
+                            <label class="btn btn-sm btn-outline-secondary align-self-start mb-0">
+                                + Ajouter un document
+                                <InputFile class="d-none" accept="@InterEtabTransferAttachmentStorage.AcceptAttribute" OnChange="OnAttachmentFileSelected" />
+                            </label>
+                            <span class="small text-muted">PDF, JPG, PNG ou WEBP (max 10 Mo)</span>
+                        </div>
+                    </div>
+                    @if (_isGrave)
+                    {
+                        <div class="col-md-6">
+                            <label class="form-label">Anesthésiste accompagnant <FormRequiredMark /></label>
+                            <InputText class="form-control" @bind-Value="_manualAccompanyingName" placeholder="Nom complet" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Matricule / CIN</label>
+                            <InputText class="form-control" @bind-Value="_manualAccompanyingMatricule" placeholder="Optionnel" />
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="col-12">
+                            <label class="form-label">Accompagnant <FormRequiredMark /> <span class="text-muted fw-normal">(aides-soignants et infirmiers du service)</span></label>
+                            @if (_accompanyingStaff.Count == 0)
+                            {
+                                <p class="small text-warning mb-1">Aucun personnel trouvé pour ce service — vérifiez le seed ou le service de l'admission.</p>
+                            }
+                            <select class="form-select" @bind="_accompanyingUserId">
+                                <option value="0">— Sélectionner —</option>
+                                @foreach (var s in _accompanyingStaff)
+                                {
+                                    <option value="@s.UserId">@s.DisplayName — @s.RoleHint</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                    <div class="col-12 d-flex flex-wrap gap-2">
+                        @if (_package.TransferId is null)
+                        {
+                            <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="InitiateAsync">
+                                @(_busy ? "Enregistrement…" : "Valider et préparer l'impression")
+                            </button>
+                        }
+                        else
+                        {
+                            <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="UpdateAsync">
+                                @(_busy ? "Enregistrement…" : "Enregistrer les modifications")
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" disabled="@_busy" @onclick="CancelEdit">Annuler</button>
+                        }
+                    </div>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+                        <span class="badge text-bg-primary">@_package.Status</span>
+                        <div class="d-flex flex-wrap gap-2">
+                            @if (_package.CanEditMedical)
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-primary" @onclick="StartEditAsync">Modifier la prescription</button>
+                            }
+                            @if (_package.CanPrint)
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="PrintAsync">Imprimer la fiche de transfert</button>
+                            }
+                        </div>
+                    </div>
+                    <dl class="row small mb-0">
+                        <dt class="col-sm-3">Destination</dt>
+                        <dd class="col-sm-9">@_package.DestinationEtablissementName</dd>
+                        <dt class="col-sm-3">Service demandé</dt>
+                        <dd class="col-sm-9">@(_package.DestinationServiceName ?? "—")</dd>
+                        <dt class="col-sm-3">Motif</dt>
+                        <dd class="col-sm-9">@_package.Reason</dd>
+                        <dt class="col-sm-3">Notes médicales</dt>
+                        <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(_package.MedicalNotes) ? "—" : _package.MedicalNotes)</dd>
+                        <dt class="col-sm-3">Urgence</dt>
+                        <dd class="col-sm-9">@_package.UrgencyLabel</dd>
+                        <dt class="col-sm-3">Accompagnant</dt>
+                        <dd class="col-sm-9">
+                            <strong>@_package.AccompanyingName</strong>
+                            <span class="text-muted"> — @_package.AccompanyingRoleLabel</span>
+                            @if (!string.IsNullOrWhiteSpace(_package.AccompanyingMatricule))
+                            {
+                                <span class="text-muted"> (CIN @_package.AccompanyingMatricule)</span>
+                            }
+                        </dd>
+                    </dl>
+                    @if (_package.Attachments.Count > 0)
+                    {
+                        <div class="small mt-2">
+                            <strong>Documents :</strong>
+                            <ul class="mb-0">
+                                @foreach (var att in _package.Attachments)
+                                {
+                                    <li>
+                                        @att.CategoryLabel — @att.Title
+                                        @if (att.HasFile)
+                                        {
+                                            <a href="@att.RelativePath" target="_blank" rel="noopener">(@(att.FileName ?? "PDF"))</a>
+                                        }
+                                        else if (att.FileName is not null)
+                                        {
+                                            <span>(@att.FileName)</span>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+                    }
+                    @if (_package.AwaitingValidationRequest)
+                    {
+                        <p class="text-warning small mb-0 mt-2">
+                            En attente du gestionnaire <strong>Parc Automobile</strong> pour envoyer la demande de validation au HP destination.
+                        </p>
+                    }
+                    else if (_package.AwaitingDestinationDecision)
+                    {
+                        <p class="text-info small mb-0 mt-2">
+                            Demande de validation envoyée — en attente de la décision du HP destination.
+                        </p>
+                    }
+                    else if (_package.RawStatus == PatientInterEtabTransferStatuses.Refused)
+                    {
+                        <p class="text-danger small mb-0 mt-2">
+                            <strong>Refusé :</strong> @_package.RefusalReason
+                        </p>
+                    }
+                    else if (_package.AwaitingParkAuto)
+                    {
+                        <p class="text-warning small mb-0 mt-2">
+                            En attente du gestionnaire <strong>Parc Automobile</strong> (véhicule et ambulancier).
+                        </p>
+                    }
+                    else if (_package.DispatchedAtUtc is not null)
+                    {
+                        <p class="text-success small mb-0 mt-2">
+                            Transport lancé le @_package.DispatchedAtUtc.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm").
+                        </p>
+                    }
+                </div>
+            </div>
+
+        }
+    }
+
+    @if (_printData is not null)
+    {
+        <div id="transfer-print-sheet" class="transfer-print-preview vc-print-area" aria-hidden="true">
+            <article class="xfer-sheet" aria-label="Fiche de transfert inter-établissement">
+                <header class="xfer-sheet__letterhead">
+                    <div class="xfer-sheet__letterhead-brand">
+                        <div class="xfer-sheet__logo-wrap">
+                            <img class="xfer-sheet__logo"
+                                 src="@($"/{AppBranding.LogoMainSvg}")"
+                                 alt="@AppBranding.AppName" />
+                        </div>
+                        <div>
+                            <span class="xfer-sheet__establishment-kicker">@AppBranding.AppName</span>
+                            <h1 class="xfer-sheet__establishment-name">@_printData.OriginEtablissementName</h1>
+                            <p class="xfer-sheet__establishment-sub">@OriginHeaderLine()</p>
+                        </div>
+                    </div>
+                    <div class="xfer-sheet__meta-box">
+                        <table>
+                            <tbody>
+                                <tr>
+                                    <th scope="row">Référence</th>
+                                    <td>TR-@_printData.TransferId.ToString("D6")</td>
+                                </tr>
+                                <tr>
+                                    <th scope="row">Édition</th>
+                                    <td>@_printData.PrintedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                                </tr>
+                                <tr>
+                                    <th scope="row">Admission</th>
+                                    <td>@Display(_printData.OriginAdmissionNumber)</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </header>
+
+                <div class="xfer-sheet__ribbon">
+                    <h2>Fiche de transfert inter-établissement</h2>
+                    <span class="xfer-sheet__badge @UrgencyBadgeClass(_printData.UrgencyLevel)">
+                        @_printData.UrgencyLabel
+                    </span>
+                </div>
+
+                <div class="xfer-sheet__context">
+                    <div class="xfer-sheet__context-item">
+                        <span>Prescrit le</span>
+                        <strong>@_printData.InitiatedAt.ToString("dd/MM/yyyy à HH:mm")</strong>
+                    </div>
+                    <div class="xfer-sheet__context-item">
+                        <span>Service</span>
+                        <strong>@Display(_printData.OriginServiceName)</strong>
+                    </div>
+                    <div class="xfer-sheet__context-item">
+                        <span>Médecin prescripteur</span>
+                        <strong>@Display(_printData.DoctorName)</strong>
+                    </div>
+                </div>
+
+                <div class="xfer-sheet__body">
+                    <div class="xfer-sheet__grid">
+                        <section class="xfer-sheet__panel" aria-label="Identité patient">
+                            <h3 class="xfer-sheet__panel-head">Identité patient</h3>
+                            <dl class="xfer-sheet__kv">
+                                <div>
+                                    <dt>Nom complet</dt>
+                                    <dd>@_printData.PatientName</dd>
+                                </div>
+                                <div>
+                                    <dt>Âge</dt>
+                                    <dd>@(_printData.PatientAge is int age ? $"{age} ans" : "—")</dd>
+                                </div>
+                                <div class="xfer-sheet__kv-wide">
+                                    <dt>CIN / identifiant</dt>
+                                    <dd>@Display(_printData.PatientCin)</dd>
+                                </div>
+                            </dl>
+                        </section>
+
+                        <section class="xfer-sheet__panel" aria-label="Itinéraire">
+                            <h3 class="xfer-sheet__panel-head">Itinéraire du transfert</h3>
+                            <div class="xfer-sheet__route-inner">
+                                <div class="xfer-sheet__route-node">
+                                    <span class="xfer-sheet__route-node-label">Provenance</span>
+                                    <p class="xfer-sheet__route-node-name">@_printData.OriginEtablissementName</p>
+                                    <p class="xfer-sheet__route-node-city">@Display(_printData.OriginCity)</p>
+                                </div>
+                                <div class="xfer-sheet__route-arrow" aria-hidden="true">→</div>
+                                <div class="xfer-sheet__route-node xfer-sheet__route-node--dest">
+                                    <span class="xfer-sheet__route-node-label">Destination</span>
+                                    <p class="xfer-sheet__route-node-name">@Display(_printData.DestinationName)</p>
+                                    <p class="xfer-sheet__route-node-city">@Display(_printData.DestinationCity)</p>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+
+                    <section class="xfer-sheet__panel xfer-sheet__prescription" aria-label="Prescription de transfert">
+                        <h3 class="xfer-sheet__panel-head">Prescription de transfert</h3>
+                        <table class="xfer-sheet__data-table">
+                            <tbody>
+                                <tr>
+                                    <th scope="row">Motif clinique</th>
+                                    <td class="xfer-sheet__motif">@Display(_printData.Reason)</td>
+                                </tr>
+                                <tr>
+                                    <th scope="row">Accompagnant clinique</th>
+                                    <td>
+                                        <strong>@Display(_printData.AccompanyingName)</strong>
+                                        — @Display(_printData.AccompanyingRoleLabel)
+                                        @if (!string.IsNullOrWhiteSpace(_printData.AccompanyingMatricule))
+                                        {
+                                            <span> (CIN @Display(_printData.AccompanyingMatricule))</span>
+                                        }
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th scope="row">Modalité transport</th>
+                                    <td>Ambulance médicalisée — affectation Parc Automobile (véhicule + ambulancier / chauffeur)</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </section>
+                </div>
+
+                <footer class="xfer-sheet__footer">
+                    <p class="xfer-sheet__legal">
+                        Document médical confidentiel — @AppBranding.AppName.
+                        @AppBranding.TaglineFr.
+                    </p>
+                    <div class="xfer-sheet__signatures">
+                        <div class="xfer-sheet__sign">
+                            <span class="xfer-sheet__sign-label">Médecin prescripteur</span>
+                            <div class="xfer-sheet__sign-line"></div>
+                            <span class="xfer-sheet__sign-name">@Display(_printData.DoctorName)</span>
+                        </div>
+                        <div class="xfer-sheet__sign">
+                            <span class="xfer-sheet__sign-label">Accompagnant clinique</span>
+                            <div class="xfer-sheet__sign-line"></div>
+                            <span class="xfer-sheet__sign-name">@Display(_printData.AccompanyingName)</span>
+                        </div>
+                    </div>
+                </footer>
+            </article>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public int AdmissionId { get; set; }
+    [Parameter] public int PatientId { get; set; }
+
+    private ConsultationTransferPackageDto? _package;
+    private TransferPrintDto? _printData;
+    private List<EtablissementOptionDto> _destinations = new();
+    private List<ServiceHospitalOptionDto> _services = new();
+    private List<AccompanyingStaffOptionDto> _accompanyingStaff = new();
+    private List<AttachmentFormRow> _attachments = new();
+    private bool _loading = true;
+    private bool _busy;
+    private bool _editing;
+    private string? _error;
+    private string? _message;
+
+    private int _destEtabId;
+    private int _destServiceId;
+    private string _reason = string.Empty;
+    private string _medicalNotes = string.Empty;
+    private string _urgency = InterEtabTransferUrgencyLevels.CasStandard;
+    private int _accompanyingUserId;
+    private string _manualAccompanyingName = string.Empty;
+    private string? _manualAccompanyingMatricule;
+    private bool _isGrave;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (AdmissionId > 0 && PatientId > 0)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            var user = state.User;
+            _destinations = (await TransferSvc.ListDestinationEstablishmentsAsync(user)).ToList();
+            _services = (await TransferSvc.ListDestinationServicesAsync()).ToList();
+            _package = await TransferSvc.GetPackageForAdmissionAsync(AdmissionId, PatientId, user);
+            if (_package?.TransferId is int tid)
+            {
+                _printData = await TransferSvc.GetPrintDataAsync(tid, AdmissionId, user);
+            }
+
+            _isGrave = InterEtabTransferUrgencyLevels.IsGrave(_urgency);
+            if (_package?.TransferId is null && !_isGrave)
+            {
+                await ReloadAccompanyingAsync(user);
+            }
+
+            _editing = false;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            _package = null;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task StartEditAsync()
+    {
+        if (_package is null || !_package.CanEditMedical)
+        {
+            return;
+        }
+
+        _error = null;
+        _message = null;
+        PopulateFormFromPackage();
+        _editing = true;
+        if (!_isGrave)
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            await ReloadAccompanyingAsync(state.User);
+        }
+    }
+
+    private void CancelEdit()
+    {
+        _editing = false;
+        _error = null;
+    }
+
+    private void PopulateFormFromPackage()
+    {
+        if (_package is null)
+        {
+            return;
+        }
+
+        _destEtabId = _package.DestinationEtablissementId;
+        _destServiceId = _package.DestinationServiceHospitalId ?? 0;
+        _reason = _package.Reason;
+        _medicalNotes = _package.MedicalNotes ?? string.Empty;
+        _attachments = _package.Attachments
+            .Select(a => new AttachmentFormRow
+            {
+                ExistingId = a.Id,
+                Category = a.Category,
+                Title = a.Title,
+                FileName = a.FileName,
+                RelativePath = a.RelativePath,
+            })
+            .ToList();
+        _urgency = string.IsNullOrWhiteSpace(_package.UrgencyLevel)
+            ? InterEtabTransferUrgencyLevels.CasStandard
+            : _package.UrgencyLevel;
+        _isGrave = InterEtabTransferUrgencyLevels.IsGrave(_urgency);
+        if (_isGrave)
+        {
+            _manualAccompanyingName = _package.AccompanyingName;
+            _manualAccompanyingMatricule = _package.AccompanyingMatricule;
+            _accompanyingUserId = 0;
+        }
+        else
+        {
+            _accompanyingUserId = _package.AccompanyingUserId ?? 0;
+            _manualAccompanyingName = string.Empty;
+            _manualAccompanyingMatricule = null;
+        }
+    }
+
+    private async Task OnUrgencyChanged()
+    {
+        _isGrave = InterEtabTransferUrgencyLevels.IsGrave(_urgency);
+        _accompanyingUserId = 0;
+        _manualAccompanyingName = string.Empty;
+        _manualAccompanyingMatricule = null;
+        if (!_isGrave)
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            await ReloadAccompanyingAsync(state.User);
+        }
+    }
+
+    private async Task ReloadAccompanyingAsync(ClaimsPrincipal user)
+    {
+        _accompanyingStaff = (await TransferSvc.ListAccompanyingStaffAsync(AdmissionId, _urgency, user)).ToList();
+    }
+
+    private async Task InitiateAsync()
+    {
+        _error = null;
+        _message = null;
+        if (_destEtabId <= 0 || _destServiceId <= 0 || string.IsNullOrWhiteSpace(_reason))
+        {
+            _error = "HP de destination, service et motif sont obligatoires.";
+            return;
+        }
+
+        _isGrave = InterEtabTransferUrgencyLevels.IsGrave(_urgency);
+        if (!_isGrave && _accompanyingUserId <= 0)
+        {
+            _error = "Sélectionnez un aide-soignant ou un infirmier du service.";
+            return;
+        }
+
+        if (_isGrave && string.IsNullOrWhiteSpace(_manualAccompanyingName))
+        {
+            _error = "Saisissez le nom de l'anesthésiste (cas grave).";
+            return;
+        }
+
+        _busy = true;
+        List<TransferAttachmentUpload>? uploads = null;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            uploads = BuildUploads();
+            var (ok, err, pkg) = await TransferSvc.InitiateFromConsultationAsync(
+                new InitiateConsultationTransferCommand
+                {
+                    PatientId = PatientId,
+                    OriginAdmissionId = AdmissionId,
+                    DestinationEtablissementId = _destEtabId,
+                    DestinationServiceHospitalId = _destServiceId,
+                    Reason = _reason,
+                    MedicalNotes = _medicalNotes,
+                    UrgencyLevel = _urgency,
+                    AccompanyingUserId = _accompanyingUserId,
+                    AccompanyingManualName = _isGrave ? _manualAccompanyingName : null,
+                    AccompanyingManualMatricule = _isGrave ? _manualAccompanyingMatricule : null,
+                    Attachments = BuildAttachmentInputs(),
+                },
+                state.User,
+                uploads);
+            if (!ok)
+            {
+                _error = err;
+                return;
+            }
+
+            _package = pkg;
+            if (_package?.TransferId is int tid)
+            {
+                _printData = await TransferSvc.GetPrintDataAsync(tid, AdmissionId, state.User);
+            }
+
+            _message = "Prescription enregistrée. Le Parc Automobile enverra la demande de validation au HP destination.";
+            _editing = false;
+            if (_package?.CanPrint == true)
+            {
+                await PrintAsync();
+            }
+        }
+        finally
+        {
+            DisposeUploads(uploads);
+            _busy = false;
+        }
+    }
+
+    private async Task UpdateAsync()
+    {
+        if (_package?.TransferId is not int transferId)
+        {
+            return;
+        }
+
+        _error = null;
+        _message = null;
+        if (_destEtabId <= 0 || _destServiceId <= 0 || string.IsNullOrWhiteSpace(_reason))
+        {
+            _error = "HP de destination, service et motif sont obligatoires.";
+            return;
+        }
+
+        _isGrave = InterEtabTransferUrgencyLevels.IsGrave(_urgency);
+        if (!_isGrave && _accompanyingUserId <= 0)
+        {
+            _error = "Sélectionnez un aide-soignant ou un infirmier du service.";
+            return;
+        }
+
+        if (_isGrave && string.IsNullOrWhiteSpace(_manualAccompanyingName))
+        {
+            _error = "Saisissez le nom de l'anesthésiste (cas grave).";
+            return;
+        }
+
+        _busy = true;
+        List<TransferAttachmentUpload>? uploads = null;
+        try
+        {
+            var destinationChanged = _destEtabId != _package.DestinationEtablissementId;
+            var previousStatus = _package.RawStatus;
+            var state = await AuthState.GetAuthenticationStateAsync();
+            uploads = BuildUploads();
+            var (ok, err, pkg) = await TransferSvc.UpdatePrescriptionFromConsultationAsync(
+                new UpdateConsultationTransferCommand
+                {
+                    TransferId = transferId,
+                    PatientId = PatientId,
+                    OriginAdmissionId = AdmissionId,
+                    DestinationEtablissementId = _destEtabId,
+                    DestinationServiceHospitalId = _destServiceId,
+                    Reason = _reason,
+                    MedicalNotes = _medicalNotes,
+                    UrgencyLevel = _urgency,
+                    AccompanyingUserId = _accompanyingUserId,
+                    AccompanyingManualName = _isGrave ? _manualAccompanyingName : null,
+                    AccompanyingManualMatricule = _isGrave ? _manualAccompanyingMatricule : null,
+                    Attachments = BuildAttachmentInputs(),
+                },
+                state.User,
+                uploads);
+            if (!ok)
+            {
+                _error = err;
+                return;
+            }
+
+            _package = pkg;
+            _editing = false;
+            if (_package?.TransferId is int tid)
+            {
+                _printData = await TransferSvc.GetPrintDataAsync(tid, AdmissionId, state.User);
+            }
+
+            _message = destinationChanged && previousStatus != PatientInterEtabTransferStatuses.PendingValidation
+                ? "Prescription mise à jour. Nouvelle destination : le Parc Automobile devra renvoyer la demande de validation."
+                : "Prescription mise à jour. Réimprimez la fiche si nécessaire.";
+        }
+        finally
+        {
+            DisposeUploads(uploads);
+            _busy = false;
+        }
+    }
+
+    private async Task PrintAsync()
+    {
+        if (_package?.TransferId is int tid)
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            _printData = await TransferSvc.GetPrintDataAsync(tid, AdmissionId, state.User);
+            StateHasChanged();
+            await Task.Delay(350);
+        }
+
+        if (_printData is null)
+        {
+            _error = "Aucune donnée à imprimer. Enregistrez d'abord la prescription de transfert.";
+            return;
+        }
+
+        await PrintInterop.PrintTransferSheetAsync();
+    }
+
+    private void OnAttachmentFileSelected(InputFileChangeEventArgs e)
+    {
+        _error = null;
+        if (e.FileCount == 0)
+        {
+            return;
+        }
+
+        var file = e.File;
+        if (!InterEtabTransferAttachmentStorage.IsAllowedFileName(file.Name))
+        {
+            _error = "Seuls les fichiers PDF et images (JPG, PNG, WEBP) sont acceptés.";
+            return;
+        }
+
+        _attachments.Add(new AttachmentFormRow
+        {
+            Category = InterEtabTransferAttachmentStorage.DefaultCategoryForFileName(file.Name),
+            Title = Path.GetFileNameWithoutExtension(file.Name),
+            FileName = file.Name,
+            PendingFile = file,
+        });
+    }
+
+    private void RemoveAttachment(AttachmentFormRow row) => _attachments.Remove(row);
+
+    private IReadOnlyList<TransferAttachmentInput> BuildAttachmentInputs() =>
+        _attachments
+            .Where(a => a.ExistingId is > 0 || a.PendingFile is not null || !string.IsNullOrWhiteSpace(a.Title) || !string.IsNullOrWhiteSpace(a.RelativePath))
+            .Select(a => new TransferAttachmentInput
+            {
+                ExistingAttachmentId = a.ExistingId,
+                Category = a.Category,
+                Title = string.IsNullOrWhiteSpace(a.Title) && a.PendingFile is not null
+                    ? Path.GetFileNameWithoutExtension(a.PendingFile.Name)
+                    : a.Title.Trim(),
+                FileName = a.PendingFile?.Name ?? a.FileName,
+                RelativePath = a.RelativePath,
+            })
+            .ToList();
+
+    private List<TransferAttachmentUpload> BuildUploads() =>
+        _attachments
+            .Where(a => a.PendingFile is not null)
+            .Select(a => new TransferAttachmentUpload
+            {
+                Category = a.Category,
+                Title = string.IsNullOrWhiteSpace(a.Title)
+                    ? Path.GetFileNameWithoutExtension(a.PendingFile!.Name)
+                    : a.Title.Trim(),
+                OriginalFileName = a.PendingFile!.Name,
+                Content = a.PendingFile.OpenReadStream(InterEtabTransferAttachmentStorage.MaxFileBytes),
+            })
+            .ToList();
+
+    private static void DisposeUploads(IReadOnlyList<TransferAttachmentUpload>? uploads)
+    {
+        if (uploads is null)
+        {
+            return;
+        }
+
+        foreach (var upload in uploads)
+        {
+            upload.Content.Dispose();
+        }
+    }
+
+    private sealed class AttachmentFormRow
+    {
+        public int? ExistingId { get; set; }
+        public string Category { get; set; } = InterEtabTransferAttachmentCategories.Pdf;
+        public string Title { get; set; } = string.Empty;
+        public string? FileName { get; set; }
+        public string? RelativePath { get; set; }
+        public IBrowserFile? PendingFile { get; set; }
+    }
+
+    private static string Display(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? "—" : value.Trim();
+
+    private string OriginHeaderLine()
+    {
+        if (_printData is null)
+        {
+            return AppBranding.TaglineFr;
+        }
+
+        var city = Display(_printData.OriginCity);
+        return city == "—"
+            ? AppBranding.TaglineFr
+            : city;
+    }
+
+    private static string UrgencyBadgeClass(string urgencyLevel) =>
+        InterEtabTransferUrgencyLevels.IsGrave(urgencyLevel)
+            ? "xfer-sheet__badge--grave"
+            : "xfer-sheet__badge--standard";
+}

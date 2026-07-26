@@ -83,6 +83,9 @@ public class PatientAdmission
     [MaxLength(40)]
     public string AdmissionStatus { get; set; } = "Ouverte";
 
+    /// <summary>Horodatage de clôture administratives (UTC).</summary>
+    public DateTime? ClosedAtUtc { get; set; }
+
     /// <summary>Forfait hospitalisation appliqué : la facturation ne retient que le séjour (les actes/soins saisis sont ignorés).</summary>
     public bool ForfaitApplied { get; set; }
 
@@ -91,6 +94,9 @@ public class PatientAdmission
     [Required]
     [MaxLength(40)]
     public string ConsultationStatus { get; set; } = "En attente";
+
+    /// <summary>Horodatage du clic « Prendre en charge » — fige le temps d'attente affiché.</summary>
+    public DateTime? ConsultationStartedAtUtc { get; set; }
 
     public DateTime CreatedAt { get; set; }
 

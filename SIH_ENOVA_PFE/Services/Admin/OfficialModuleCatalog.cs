@@ -10,7 +10,7 @@ namespace SIH_ENOVA_PFE.Services.Admin;
 
 /// <summary>
 
-/// Référentiel unique des 10 modules VitaCore officiels (menu, RBAC, formulaires admin, seed).
+/// Référentiel des modules officiels du SIH (menu, RBAC, formulaires admin, seed).
 
 /// </summary>
 
@@ -32,7 +32,7 @@ public static class OfficialModuleCatalog
 
 
 
-    /// <summary>Ordre d'affichage canonique (Enova Santé).</summary>
+    /// <summary>Ordre d'affichage dans le menu principal.</summary>
 
     public static readonly IReadOnlyList<OfficialModuleDefinition> Definitions =
 
@@ -40,7 +40,7 @@ public static class OfficialModuleCatalog
 
         new(1, "/menu", "Tableau de bord BI", "menu-dashboard", "grid"),
 
-        new(6, "/mod/dossier-consultation", "Dossier de Consultation", "dossier-consultation", "folder"),
+        new(6, "/mod/dossier-consultation", "Dossier médical", "dossier-consultation", "folder"),
 
         new(9, "/mod/rdv", "Planification Hospitalière (Gestion RDV)", "planification-rdv", "calendar"),
 

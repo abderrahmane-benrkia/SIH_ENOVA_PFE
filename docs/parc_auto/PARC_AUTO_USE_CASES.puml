@@ -1,0 +1,57 @@
+@startuml PARC_AUTO_USE_CASES
+
+left to right direction
+skinparam shadowing false
+skinparam defaultFontSize 11
+skinparam usecase {
+  BackgroundColor #FEFEFE
+  BorderColor #2C3E50
+}
+
+title Cas d utilisation — Module Parc Automobile
+
+actor "Gestionnaire\nParc Auto" as GEST
+actor "Medecin" as MED
+
+rectangle "Parc Automobile" {
+
+  package "Flotte" {
+    usecase "Consulter le tableau de bord" as UC_DASH
+    usecase "Gerer les vehicules" as UC_VEH
+    usecase "Gerer les missions ambulance" as UC_MISS
+    usecase "Gerer la maintenance" as UC_MAINT
+    usecase "Gerer le carburant" as UC_FUEL
+  }
+
+  package "Transferts inter-etablissements" {
+    usecase "Consulter la boite de reception" as UC_INBOX
+    usecase "Traiter les transferts en attente" as UC_TRAIT
+    usecase "Demander la validation au HP destination" as UC_VALID_REQ
+    usecase "Accepter ou refuser un transfert" as UC_VALID_DEC
+    usecase "Affecter une ambulance et depart" as UC_AFFECT
+    usecase "Confirmer la passation logistique" as UC_PASS
+    usecase "Consulter l historique des transferts" as UC_HIST
+  }
+}
+
+GEST --> UC_DASH
+GEST --> UC_VEH
+GEST --> UC_MISS
+GEST --> UC_MAINT
+GEST --> UC_FUEL
+GEST --> UC_INBOX
+GEST --> UC_TRAIT
+GEST --> UC_VALID_REQ
+GEST --> UC_VALID_DEC
+GEST --> UC_AFFECT
+GEST --> UC_PASS
+GEST --> UC_HIST
+
+MED ..> UC_TRAIT : <<include>>\nprescrire un transfert\n(module consultation)
+
+UC_TRAIT ..> UC_VALID_REQ : <<include>>
+UC_TRAIT ..> UC_AFFECT : <<include>>
+UC_AFFECT ..> UC_PASS : <<include>>
+UC_VALID_REQ ..> UC_VALID_DEC : <<include>>
+
+@enduml

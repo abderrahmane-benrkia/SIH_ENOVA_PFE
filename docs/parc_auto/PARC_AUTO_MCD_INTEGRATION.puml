@@ -1,0 +1,90 @@
+@startuml PARC_AUTO_MCD_INTEGRATION
+' MCD Merise - Integrations inter-modules du Parc Auto
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 10
+skinparam entity {
+  BackgroundColor #FEFEFE
+  BorderColor #2C3E50
+}
+skinparam ArrowColor #2C3E50
+
+title MCD Parc Auto - Integrations inter-modules\n(entites externes + FK du code source)
+
+entity "SEJOUR_HOSPITALISATION" as SEJ <<externe>> {
+  * Id : entier
+  --
+  table HospitalStays
+  module Hospitalisation
+}
+
+entity "PATIENT" as PAT <<externe>> {
+  * Id : entier
+  --
+  table Patients
+  module Dossier patient
+}
+
+entity "TRANSFERT_INTER_ETAB" as TRT <<externe>> {
+  * Id : entier
+  --
+  table PatientInterEtabTransfers
+  OriginHospitalStayId
+  VehicleMissionId
+}
+
+entity "FICHE_AMBULANCIER" as FAM <<externe>> {
+  * Id : entier
+  --
+  table InterEtabTransferAmbulanceSheets
+}
+
+entity "ETABLISSEMENT" as ETAB {
+  * Id : entier
+  --
+  table Etablissements
+}
+
+entity "VEHICULE" as VEH {
+  * Id : entier
+  --
+  table Vehicles
+}
+
+entity "MISSION_VEHICULE" as MIS {
+  * Id : entier
+  --
+  table VehicleMissions
+  HospitalStayId FK nullable
+  PatientId FK nullable
+  OriginEtablissementId FK nullable
+  DestinationEtablissementId FK nullable
+}
+
+ETAB ||--o{ VEH : posseder (1,1)-(0,n)
+VEH ||--o{ MIS : effectuer (1,1)-(0,n)
+
+PAT ||--o{ MIS : transporter (0,1)-(0,n)
+SEJ ||--o{ MIS : lier (0,1)-(0,n)
+ETAB ||--o{ MIS : origine destination (0,1)-(0,n)
+
+TRT ||--o| MIS : assigner (0,1)-(0,1)
+TRT ||--o| FAM : documenter (1,1)-(0,1)
+VEH ||--o{ FAM : utiliser (0,1)-(0,n)
+SEJ ||--o{ TRT : provenir (0,1)-(0,n)
+
+note bottom of SEJ
+  SEJOUR_HOSPITALISATION n est PAS une table Parc Auto.
+  Lien via VehicleMission.HospitalStayId nullable.
+  Parc Auto ne cree ni ne gere les sejours.
+  Usage : transfert ambulancier depuis un sejour actif
+  et consultation ListForHospitalStayAsync.
+end note
+
+note bottom of TRT
+  Module Transferts : AssignAmbulanceAndDispatchAsync
+  cree ou lie une VehicleMission via VehicleMissionId.
+end note
+
+@enduml

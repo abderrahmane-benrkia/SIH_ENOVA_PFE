@@ -60,7 +60,7 @@ public sealed class VehicleMissionService
         ClaimsPrincipal user,
         CancellationToken ct = default)
     {
-        var (_, etabId, _, ok) = await ResolveMissionScopeAsync(user, allowHospitalOnly: true, ct: ct);
+        var (_, etabId, _, ok) = await ResolveMissionScopeAsync(user, allowHospitalRead: true, ct: ct);
         if (!ok || etabId is null)
         {
             return Array.Empty<HospitalAmbulanceMissionDto>();
@@ -97,10 +97,10 @@ public sealed class VehicleMissionService
         ClaimsPrincipal user,
         CancellationToken ct = default)
     {
-        var (_, etabId, _, ok) = await ResolveMissionScopeAsync(user, allowHospitalOnly: true, ct: ct);
+        var (_, etabId, _, ok) = await ResolveMissionScopeAsync(user, requireManage: true, ct: ct);
         if (!ok || etabId is null)
         {
-            return (false, "Accès refusé.", null);
+            return (false, "Accès réservé au gestionnaire Parc Automobile.", null);
         }
 
         if (model.VehicleId <= 0 || string.IsNullOrWhiteSpace(model.DriverName) || string.IsNullOrWhiteSpace(model.Destination))
@@ -164,10 +164,10 @@ public sealed class VehicleMissionService
 
     public async Task<(bool Ok, string? Error)> StartMissionAsync(int missionId, ClaimsPrincipal user, CancellationToken ct = default)
     {
-        var (_, etabId, _, ok) = await ResolveMissionScopeAsync(user, ct: ct);
+        var (_, etabId, _, ok) = await ResolveMissionScopeAsync(user, requireManage: true, ct: ct);
         if (!ok || etabId is null)
         {
-            return (false, "Accès refusé.");
+            return (false, "Accès réservé au gestionnaire Parc Automobile.");
         }
 
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
@@ -198,10 +198,10 @@ public sealed class VehicleMissionService
         ClaimsPrincipal user,
         CancellationToken ct = default)
     {
-        var (_, etabId, _, ok) = await ResolveMissionScopeAsync(user, ct: ct);
+        var (_, etabId, _, ok) = await ResolveMissionScopeAsync(user, requireManage: true, ct: ct);
         if (!ok || etabId is null)
         {
-            return (false, "Accès refusé.");
+            return (false, "Accès réservé au gestionnaire Parc Automobile.");
         }
 
         if (returnKm <= 0)
@@ -242,10 +242,10 @@ public sealed class VehicleMissionService
 
     public async Task<(bool Ok, string? Error)> CancelMissionAsync(int missionId, ClaimsPrincipal user, CancellationToken ct = default)
     {
-        var (_, etabId, _, ok) = await ResolveMissionScopeAsync(user, ct: ct);
+        var (_, etabId, _, ok) = await ResolveMissionScopeAsync(user, requireManage: true, ct: ct);
         if (!ok || etabId is null)
         {
-            return (false, "Accès refusé.");
+            return (false, "Accès réservé au gestionnaire Parc Automobile.");
         }
 
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
@@ -269,18 +269,22 @@ public sealed class VehicleMissionService
 
     private async Task<(int? UserId, int? EtabId, string Role, bool Ok)> ResolveMissionScopeAsync(
         ClaimsPrincipal user,
-        bool allowHospitalOnly = false,
+        bool requireManage = false,
+        bool allowHospitalRead = false,
         CancellationToken ct = default)
     {
         var role = user.FindFirstValue(ClaimTypes.Role) ?? string.Empty;
-        var canPark = ParkAutoScope.CanAccess(role);
-        var canHos = Rbac.IsIn(role, Rbac.HospitalizationModule);
-        if (!canPark && !(allowHospitalOnly && canHos))
-        {
-            return (null, null, role, false);
-        }
+        var canParkView = ParkAutoScope.CanAccess(user);
+        var canParkManage = ParkAutoScope.CanManage(user);
+        var canHosRead = Rbac.IsIn(role, Rbac.HospitalizationModule);
 
-        if (!canPark && canHos && !allowHospitalOnly)
+        var allowed = requireManage
+            ? canParkManage
+            : allowHospitalRead
+                ? canParkView || canHosRead
+                : canParkView;
+
+        if (!allowed)
         {
             return (null, null, role, false);
         }

@@ -27,6 +27,9 @@ public sealed class RegieEncaissementRowDto
 {
     public int? EncaissementId { get; init; }
     public int FactureId { get; init; }
+    public int AdmissionId { get; init; }
+    public int PatientId { get; init; }
+    public bool AwaitingFacture { get; init; }
     public DateTime? EncaissementDateUtc { get; init; }
     public DateTime AdmissionDateUtc { get; init; }
     public string OperatorName { get; init; } = string.Empty;

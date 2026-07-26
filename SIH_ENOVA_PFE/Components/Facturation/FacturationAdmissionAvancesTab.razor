@@ -43,9 +43,9 @@
                             <td class="text-end">@a.Amount.ToString("N2")</td>
                             <td><span class="badge text-bg-light border">@a.Status</span></td>
                             <td class="text-end">
-                                @if (CanRegie && a.Status == AdmissionAdvanceStatuses.Nouveau)
+                                @if (CanEncaisser && a.Status == AdmissionAdvanceStatuses.Nouveau)
                                 {
-                                    <button type="button" class="btn btn-sm btn-outline-success" @onclick="() => EncashAsync(a.Id)">Encaisser</button>
+                                    <a class="btn btn-sm btn-outline-primary" href="/mod/regie" title="Encaissement au guichet régie">Régie</a>
                                 }
                                 @if (CanGenerate && a.Status == AdmissionAdvanceStatuses.Encaisse && _targetFactureId is int fid)
                                 {
@@ -62,10 +62,11 @@
             </table>
         </div>
     }
-    @if (CanRegie)
+    @if (CanGenerate)
     {
         <div class="border rounded p-3 bg-light small">
             <h3 class="h6">Nouvelle avance</h3>
+            <p class="text-muted small mb-2">L'encaissement de l'avance est réalisé par le régisseur (module Régie).</p>
             <div class="row g-2 align-items-end">
                 <div class="col-md-3">
                     <select class="form-select form-select-sm" @bind="_type">
@@ -84,7 +85,7 @@
 @code {
     [Parameter] public int AdmissionId { get; set; }
     [Parameter] public int PatientId { get; set; }
-    [Parameter] public bool CanRegie { get; set; }
+    [Parameter] public bool CanEncaisser { get; set; }
     [Parameter] public bool CanGenerate { get; set; }
     [Parameter] public IReadOnlyList<FactureListItemDto> Factures { get; set; } = Array.Empty<FactureListItemDto>();
     [Parameter] public EventCallback OnChanged { get; set; }
@@ -117,23 +118,6 @@
         _error = null;
         var user = (await AuthState.GetAuthenticationStateAsync()).User;
         var (ok, err, _) = await Billing.CreateAdvanceAsync(AdmissionId, PatientId, _type, _amount, user, CancellationToken.None);
-        _busy = false;
-        if (!ok)
-        {
-            _error = err;
-            return;
-        }
-
-        await LoadAsync();
-        await OnChanged.InvokeAsync();
-    }
-
-    private async Task EncashAsync(int id)
-    {
-        _busy = true;
-        _error = null;
-        var user = (await AuthState.GetAuthenticationStateAsync()).User;
-        var (ok, err) = await Billing.EncashAdvanceAsync(id, AdmissionId, PatientId, "Espèces", "Caisse principale", "Avance", user, CancellationToken.None);
         _busy = false;
         if (!ok)
         {

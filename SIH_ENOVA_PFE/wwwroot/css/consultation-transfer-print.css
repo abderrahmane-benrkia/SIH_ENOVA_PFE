@@ -1,0 +1,544 @@
+/* Fiche de transfert inter-établissement — impression A4 une page */
+
+/* Hors écran à l'affichage ; visible uniquement à l'impression (body.vc-print-transfer) */
+.transfer-print-preview {
+    position: fixed;
+    left: -10000px;
+    top: 0;
+    width: 210mm;
+    max-width: 210mm;
+    background: #fff;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0;
+}
+
+.xfer-sheet {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 190mm;
+    margin: 0 auto;
+    padding: 0;
+    background: #fff;
+    color: #0f172a;
+    font-family: "Segoe UI", "Inter", system-ui, sans-serif;
+    font-size: 9pt;
+    line-height: 1.35;
+    border: 1px solid #94a3b8;
+    overflow: visible;
+}
+
+.xfer-sheet,
+.xfer-sheet * {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+}
+
+.xfer-sheet *,
+.xfer-sheet *::before,
+.xfer-sheet *::after {
+    box-sizing: border-box;
+}
+
+/* —— En-tête officiel —— */
+.xfer-sheet__letterhead {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 1rem 1.5rem;
+    align-items: start;
+    padding: 0.85rem 1rem;
+    border-bottom: 2px solid #1e40af;
+    background: linear-gradient(180deg, #f8fafc 0%, #fff 100%);
+}
+
+.xfer-sheet__letterhead-brand {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    min-width: 0;
+}
+
+.xfer-sheet__logo-wrap {
+    flex: 0 0 auto;
+    padding: 0.35rem 0.5rem;
+    border-radius: 10px;
+    border: 1px solid rgba(37, 99, 235, 0.2);
+    background: #fff;
+}
+
+.xfer-sheet__logo {
+    display: block;
+    width: 140px;
+    height: auto;
+    max-height: 38px;
+    object-fit: contain;
+    object-position: left center;
+}
+
+.xfer-sheet__establishment-kicker {
+    display: block;
+    margin: 0 0 0.15rem;
+    font-size: 7pt;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.xfer-sheet__establishment-name {
+    margin: 0;
+    font-size: 13pt;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #0f172a;
+    line-height: 1.15;
+}
+
+.xfer-sheet__establishment-sub {
+    margin: 0.2rem 0 0;
+    font-size: 8pt;
+    color: #475569;
+}
+
+.xfer-sheet__meta-box {
+    flex-shrink: 0;
+    min-width: 168px;
+    max-width: 42%;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #fff;
+}
+
+.xfer-sheet__meta-box table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8pt;
+}
+
+.xfer-sheet__meta-box th,
+.xfer-sheet__meta-box td {
+    padding: 0.35rem 0.55rem;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: left;
+    vertical-align: top;
+}
+
+.xfer-sheet__meta-box tr:last-child th,
+.xfer-sheet__meta-box tr:last-child td {
+    border-bottom: none;
+}
+
+.xfer-sheet__meta-box th {
+    width: 5.4rem;
+    background: #f1f5f9;
+    font-weight: 700;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    font-size: 6.5pt;
+    white-space: nowrap;
+}
+
+.xfer-sheet__meta-box td {
+    font-weight: 700;
+    color: #0f172a;
+    word-break: break-word;
+}
+
+/* —— Bandeau titre —— */
+.xfer-sheet__ribbon {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.55rem 1rem;
+    background: linear-gradient(90deg, #1e40af 0%, #2563eb 45%, #0ea5e9 100%);
+    color: #fff;
+}
+
+.xfer-sheet__ribbon h2 {
+    margin: 0;
+    font-size: 10.5pt;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.xfer-sheet__badge {
+    flex-shrink: 0;
+    padding: 0.22rem 0.65rem;
+    border-radius: 999px;
+    font-size: 7pt;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border: 1px solid rgba(255, 255, 255, 0.45);
+}
+
+.xfer-sheet__badge--standard {
+    background: rgba(255, 255, 255, 0.18);
+    color: #fff;
+}
+
+.xfer-sheet__badge--grave {
+    background: #fef2f2;
+    color: #b91c1c;
+    border-color: #fecaca;
+}
+
+/* —— Infos dossier —— */
+.xfer-sheet__context {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.xfer-sheet__context-item {
+    padding: 0.45rem 0.75rem;
+    border-right: 1px solid #e2e8f0;
+    min-width: 0;
+}
+
+.xfer-sheet__context-item:last-child {
+    border-right: none;
+}
+
+.xfer-sheet__context-item span {
+    display: block;
+    font-size: 6.5pt;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #64748b;
+}
+
+.xfer-sheet__context-item strong {
+    display: block;
+    margin-top: 0.12rem;
+    font-size: 8.5pt;
+    font-weight: 700;
+    color: #0f172a;
+    word-break: break-word;
+}
+
+/* —— Corps principal —— */
+.xfer-sheet__body {
+    padding: 0.65rem 1rem 0.75rem;
+}
+
+.xfer-sheet__grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.55rem;
+    margin-bottom: 0.55rem;
+}
+
+.xfer-sheet__panel {
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #fff;
+}
+
+.xfer-sheet__panel-head {
+    margin: 0;
+    padding: 0.35rem 0.65rem;
+    font-size: 7pt;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #1e40af;
+    background: #eff6ff;
+    border-bottom: 1px solid #bfdbfe;
+}
+
+.xfer-sheet__kv {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    margin: 0;
+}
+
+.xfer-sheet__kv div {
+    padding: 0.4rem 0.65rem;
+    border-bottom: 1px solid #f1f5f9;
+    border-right: 1px solid #f1f5f9;
+}
+
+.xfer-sheet__kv div:nth-child(2n) {
+    border-right: none;
+}
+
+.xfer-sheet__kv div:nth-last-child(-n+2) {
+    border-bottom: none;
+}
+
+.xfer-sheet__kv dt {
+    margin: 0;
+    font-size: 6.5pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #64748b;
+}
+
+.xfer-sheet__kv dd {
+    margin: 0.1rem 0 0;
+    font-size: 8.5pt;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.xfer-sheet__kv .xfer-sheet__kv-wide {
+    grid-column: 1 / -1;
+    border-right: none;
+}
+
+/* —— Itinéraire —— */
+.xfer-sheet__route-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 0.55rem;
+    padding: 0.55rem 0.65rem 0.65rem;
+    align-items: stretch;
+}
+
+.xfer-sheet__route-node {
+    min-width: 0;
+    padding: 0.5rem 0.55rem;
+    border-radius: 6px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    text-align: center;
+}
+
+.xfer-sheet__route-node--dest {
+    border-color: #99f6e4;
+    background: #f0fdfa;
+}
+
+.xfer-sheet__route-node-label {
+    display: block;
+    font-size: 6.5pt;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #64748b;
+}
+
+.xfer-sheet__route-node-name {
+    margin: 0.25rem 0 0;
+    font-size: 9pt;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.3;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+
+.xfer-sheet__route-node-city {
+    margin: 0.15rem 0 0;
+    font-size: 7.5pt;
+    color: #475569;
+}
+
+.xfer-sheet__route-arrow {
+    display: grid;
+    place-items: center;
+    align-self: center;
+    width: 1.65rem;
+    height: 1.65rem;
+    border-radius: 999px;
+    background: #1e40af;
+    color: #fff;
+    font-size: 10pt;
+    font-weight: 900;
+    line-height: 1;
+}
+
+/* —— Prescription —— */
+.xfer-sheet__prescription {
+    margin-bottom: 0.55rem;
+}
+
+.xfer-sheet__data-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.xfer-sheet__data-table th,
+.xfer-sheet__data-table td {
+    padding: 0.45rem 0.65rem;
+    border: 1px solid #cbd5e1;
+    vertical-align: top;
+    text-align: left;
+}
+
+.xfer-sheet__data-table th {
+    width: 26%;
+    background: #f8fafc;
+    font-size: 7pt;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #475569;
+}
+
+.xfer-sheet__data-table td {
+    font-size: 8.5pt;
+    font-weight: 500;
+    color: #0f172a;
+}
+
+.xfer-sheet__motif {
+    white-space: pre-wrap;
+    line-height: 1.45;
+}
+
+.xfer-sheet__transport-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.45rem 0.65rem;
+    margin-bottom: 0.65rem;
+    border-radius: 6px;
+    border: 1px dashed #93c5fd;
+    background: #eff6ff;
+    font-size: 8pt;
+    color: #1e3a8a;
+}
+
+.xfer-sheet__transport-note strong {
+    font-weight: 800;
+}
+
+/* —— Pied de page —— */
+.xfer-sheet__footer {
+    display: grid;
+    grid-template-columns: 1fr 1.1fr;
+    gap: 0.75rem;
+    padding: 0.55rem 1rem 0.75rem;
+    border-top: 2px solid #e2e8f0;
+    background: #fafafa;
+}
+
+.xfer-sheet__legal {
+    margin: 0;
+    font-size: 6.5pt;
+    color: #64748b;
+    line-height: 1.45;
+}
+
+.xfer-sheet__legal strong {
+    color: #334155;
+}
+
+.xfer-sheet__signatures {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.65rem;
+}
+
+.xfer-sheet__sign {
+    text-align: center;
+}
+
+.xfer-sheet__sign-label {
+    display: block;
+    font-size: 6.5pt;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #1e40af;
+}
+
+.xfer-sheet__sign-line {
+    height: 32px;
+    margin: 0.25rem 0 0.35rem;
+    border-bottom: 1px solid #0f172a;
+}
+
+.xfer-sheet__sign-name {
+    display: block;
+    font-size: 8pt;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 7mm 9mm;
+    }
+
+    body.vc-print-transfer .vc-print-area {
+        padding: 0 !important;
+    }
+
+    body.vc-print-transfer .xfer-sheet {
+        max-width: none;
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        border: none;
+        font-size: 8.5pt;
+        page-break-inside: avoid;
+        break-inside: avoid;
+        page-break-after: avoid;
+        break-after: avoid;
+    }
+
+    body.vc-print-transfer .xfer-sheet__body {
+        padding: 0.5rem 0.85rem 0.55rem;
+    }
+
+    body.vc-print-transfer .xfer-sheet__footer {
+        padding: 0.45rem 0.85rem 0.55rem;
+    }
+
+    body.vc-print-transfer .xfer-sheet__logo {
+        width: 120px;
+        max-height: 34px;
+    }
+
+    body.vc-print-transfer .xfer-sheet__ribbon,
+    body.vc-print-transfer .xfer-sheet__letterhead,
+    body.vc-print-transfer .xfer-sheet__route-arrow,
+    body.vc-print-transfer .xfer-sheet__route-node--dest,
+    body.vc-print-transfer .xfer-sheet__badge--grave,
+    body.vc-print-transfer .xfer-sheet__transport-note {
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+
+    body.vc-print-transfer .xfer-sheet__footer {
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
+}
+
+@media (max-width: 640px) {
+    .xfer-sheet__letterhead {
+        grid-template-columns: 1fr;
+    }
+
+    .xfer-sheet__context {
+        grid-template-columns: 1fr;
+    }
+
+    .xfer-sheet__context-item {
+        border-right: none;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .xfer-sheet__grid {
+        grid-template-columns: 1fr;
+    }
+
+    .xfer-sheet__footer {
+        grid-template-columns: 1fr;
+    }
+}

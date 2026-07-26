@@ -10,11 +10,16 @@ public sealed class DoctorConsultationService
 {
     private readonly IDbContextFactory<ApplicationDbContext> _dbFactory;
     private readonly PatientService _patientService;
+    private readonly PatientMedicalHistoryService _medicalHistory;
 
-    public DoctorConsultationService(IDbContextFactory<ApplicationDbContext> dbFactory, PatientService patientService)
+    public DoctorConsultationService(
+        IDbContextFactory<ApplicationDbContext> dbFactory,
+        PatientService patientService,
+        PatientMedicalHistoryService medicalHistory)
     {
         _dbFactory = dbFactory;
         _patientService = patientService;
+        _medicalHistory = medicalHistory;
     }
 
     public async Task<IReadOnlyList<TodayAdmissionForDoctorDto>> ListTodayAdmissionsForMyServiceAsync(
@@ -58,6 +63,7 @@ public sealed class DoctorConsultationService
                 a.RealAdmissionDate,
                 a.CreatedAt,
                 a.ConsultationStatus,
+                a.ConsultationStartedAtUtc,
                 PatientFirst = a.Patient!.FirstName,
                 PatientLast = a.Patient.LastName,
                 Birth = a.Patient.BirthDate,
@@ -75,7 +81,7 @@ public sealed class DoctorConsultationService
                 AdmissionDate = r.RealAdmissionDate,
                 CreatedAt = r.CreatedAt,
                 Status = NormalizeConsultationStatus(r.ConsultationStatus),
-                WaitingMinutes = Math.Max(0, (int)Math.Round((now - r.CreatedAt).TotalMinutes)),
+                WaitingMinutes = ComputeWaitingMinutes(r.CreatedAt, now, r.ConsultationStatus, r.ConsultationStartedAtUtc),
                 DoctorName = $"Dr. {r.DoctorFirst} {r.DoctorLast}".Trim(),
             })
             .ToList();
@@ -108,6 +114,7 @@ public sealed class DoctorConsultationService
         if (NormalizeConsultationStatus(admission.ConsultationStatus) == "En attente")
         {
             admission.ConsultationStatus = "En cours";
+            admission.ConsultationStartedAtUtc ??= DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
         }
 
@@ -135,6 +142,7 @@ public sealed class DoctorConsultationService
         var bilans = await ListBilansForPatientAsync(db, patientId, ct);
         var ordonnances = await ListOrdonnancesForPatientAsync(db, patientId, ct);
         var avis = await ListAvisForPatientAsync(db, patientId, ct);
+        var medicalHistory = await _medicalHistory.GetForPatientAsync(patientId, user, includeResolved: true, ct);
 
         return new ConsultationSessionDto
         {
@@ -153,18 +161,22 @@ public sealed class DoctorConsultationService
                 FullName = $"{p.FirstName} {p.LastName}".Trim(),
                 AgeYears = AgeYears(p.BirthDate, today),
                 Gender = p.Gender,
-                Cin = p.Cin,
+                Cin = p.Cin ?? string.Empty,
+                IdentityDisplay = PatientIdentityRules.FormatDisplay(p),
                 Ipp = p.Ipp,
             },
             Antecedents = new AntecedentsDto
             {
                 HistoryNotes = string.IsNullOrWhiteSpace(p.Notes) ? p.Commentaire : p.Notes,
-                Allergies = p.Allergies,
-                ChronicDiseases = p.ChronicDiseases,
-                SurgicalHistory = p.SurgicalHistory,
-                CurrentTreatments = p.CurrentTreatments,
-                MedicalObservations = string.IsNullOrWhiteSpace(p.Commentaire) ? p.Notes : p.Commentaire,
+                Allergies = medicalHistory?.LegacyAllergies ?? p.Allergies,
+                ChronicDiseases = medicalHistory?.LegacyChronicDiseases ?? p.ChronicDiseases,
+                SurgicalHistory = medicalHistory?.LegacySurgicalHistory ?? p.SurgicalHistory,
+                CurrentTreatments = medicalHistory?.LegacyCurrentTreatments ?? p.CurrentTreatments,
+                MedicalObservations = medicalHistory?.LegacyMedicalObservations
+                    ?? (string.IsNullOrWhiteSpace(p.Commentaire) ? p.Notes : p.Commentaire),
+                Entries = medicalHistory?.Entries ?? Array.Empty<PatientMedicalHistoryEntryDto>(),
             },
+            MedicalHistory = medicalHistory,
             Timeline = timeline,
             PreviousConsultations = previous,
             Bilans = bilans,
@@ -193,14 +205,19 @@ public sealed class DoctorConsultationService
             return (false, "Patient introuvable.");
         }
 
-        admission.Patient.Allergies = Clean(request.Allergies, 500);
-        admission.Patient.ChronicDiseases = Clean(request.ChronicDiseases, 1000);
-        admission.Patient.SurgicalHistory = Clean(request.SurgicalHistory, 1000);
-        admission.Patient.CurrentTreatments = Clean(request.CurrentTreatments, 1000);
-        admission.Patient.Commentaire = Clean(request.MedicalObservations, 1000);
+        var patientId = admission.PatientId;
+        var (ok, err) = await _medicalHistory.SyncLegacyTextFieldsAsync(
+            patientId,
+            request.SourceAdmissionId ?? request.AdmissionId,
+            request.Allergies,
+            request.ChronicDiseases,
+            request.SurgicalHistory,
+            request.CurrentTreatments,
+            request.MedicalObservations,
+            user,
+            ct);
 
-        await db.SaveChangesAsync(ct);
-        return (true, null);
+        return ok ? (true, null) : (false, err);
     }
 
     public async Task<(bool Ok, string? Error)> SaveConsultationAsync(
@@ -701,6 +718,21 @@ public sealed class DoctorConsultationService
         string.Equals(roleName, "AdminNational", StringComparison.OrdinalIgnoreCase)
         || string.Equals(roleName, "AdminLocal", StringComparison.OrdinalIgnoreCase)
         || string.Equals(roleName, "Admin", StringComparison.OrdinalIgnoreCase);
+
+    private static int ComputeWaitingMinutes(
+        DateTime createdAtUtc,
+        DateTime nowUtc,
+        string? consultationStatus,
+        DateTime? consultationStartedAtUtc)
+    {
+        if (NormalizeConsultationStatus(consultationStatus) == "En attente")
+        {
+            return Math.Max(0, (int)Math.Round((nowUtc - createdAtUtc).TotalMinutes));
+        }
+
+        var endUtc = consultationStartedAtUtc ?? createdAtUtc;
+        return Math.Max(0, (int)Math.Round((endUtc - createdAtUtc).TotalMinutes));
+    }
 
     private static string NormalizeConsultationStatus(string? status)
     {

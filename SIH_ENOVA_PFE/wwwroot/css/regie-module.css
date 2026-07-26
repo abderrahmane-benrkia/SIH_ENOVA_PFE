@@ -1,7 +1,9 @@
-/* Module Régie — style Enova */
+/* eSanté Maroc — module Régie */
 .reg-module-sidebar {
-    background: linear-gradient(180deg, #312e81 0%, #1e1b4b 100%);
-    color: #e0e7ff;
+    background: linear-gradient(180deg, #1e3a5f 0%, #1e40af 48%, #2563eb 100%) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.12) !important;
+    box-shadow: 8px 0 32px rgba(30, 58, 95, 0.35);
+    color: #fff;
 }
 
 .reg-module-sidebar__brand {
@@ -177,6 +179,30 @@
     border-radius: 999px;
     font-size: 0.72rem;
     font-weight: 600;
+}
+
+/* Lien facture cliquable — styles détaillés aussi dans regie-facture-print.css */
+.reg-facture-link {
+    display: inline-block;
+    background: #fed7aa;
+    color: #9a3412;
+    border: none;
+    padding: 0.15rem 0.45rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.reg-facture-link:hover,
+.reg-facture-link:focus-visible {
+    background: #fdba74;
+    color: #7c2d12;
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.2);
 }
 
 .reg-btn-create {

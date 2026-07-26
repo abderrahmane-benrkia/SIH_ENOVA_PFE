@@ -1,0 +1,342 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Services.Patients
+
+@inject PatientMedicalHistoryService HistoryService
+@inject AuthenticationStateProvider AuthState
+
+@if (_loading)
+{
+    <p class="text-muted mb-0">Chargement des antécédents…</p>
+}
+else if (_history is null)
+{
+    <div class="alert alert-warning border-0 mb-0">Antécédents indisponibles (accès refusé ou patient introuvable).</div>
+}
+else
+{
+    @if (!string.IsNullOrEmpty(_message))
+    {
+        <div class="alert alert-success border-0 py-2 mb-3">@_message</div>
+    }
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger border-0 py-2 mb-3">@_error</div>
+    }
+
+    <div class="pmh-panel">
+        <div class="pmh-panel__head">
+            <div>
+                <h3 class="pmh-panel__title">Dossier antécédents</h3>
+                <p class="pmh-panel__hint mb-0">Historique permanent du patient, indépendant des consultations.</p>
+            </div>
+            @if (Editable)
+            {
+                <button type="button" class="btn btn-primary btn-sm" @onclick="OpenCreate">+ Ajouter</button>
+            }
+        </div>
+
+        @if (_history.Entries.Count == 0)
+        {
+            <p class="text-muted mb-0">Aucun antécédent structuré enregistré.</p>
+        }
+        else
+        {
+            @foreach (var group in _history.Entries.GroupBy(e => e.Category).OrderBy(g => CategoryOrder(g.Key)))
+            {
+                <section class="pmh-group">
+                    <h4 class="pmh-group__title">@PatientMedicalHistoryCategories.Label(group.Key)</h4>
+                    <div class="pmh-list">
+                        @foreach (var entry in group.OrderByDescending(e => e.RecordedAtUtc))
+                        {
+                            <article class="pmh-item @StatusClass(entry.Status)">
+                                <div class="pmh-item__main">
+                                    <strong>@entry.Title</strong>
+                                    @if (!string.IsNullOrWhiteSpace(entry.Details))
+                                    {
+                                        <p class="mb-1 small">@entry.Details</p>
+                                    }
+                                    <div class="pmh-item__meta small">
+                                        <span class="badge text-bg-light border text-dark">@entry.StatusLabel</span>
+                                        <span>@entry.RecordedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                                        @if (!string.IsNullOrWhiteSpace(entry.RecordedByName))
+                                        {
+                                            <span>· @entry.RecordedByName</span>
+                                        }
+                                    </div>
+                                </div>
+                                @if (Editable)
+                                {
+                                    <div class="pmh-item__actions">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => OpenEdit(entry)">Modifier</button>
+                                        @if (entry.Status == PatientMedicalHistoryStatuses.Active)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-outline-warning" @onclick="() => SetStatusAsync(entry.Id, PatientMedicalHistoryStatuses.Resolved)">Résolu</button>
+                                            <button type="button" class="btn btn-sm btn-outline-dark" @onclick="() => SetStatusAsync(entry.Id, PatientMedicalHistoryStatuses.Inactive)">Inactif</button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="btn btn-sm btn-outline-success" @onclick="() => SetStatusAsync(entry.Id, PatientMedicalHistoryStatuses.Active)">Réactiver</button>
+                                        }
+                                    </div>
+                                }
+                            </article>
+                        }
+                    </div>
+                </section>
+            }
+        }
+
+        @if (ShowClinicalRecords && _history.ClinicalRecords.Count > 0)
+        {
+            <section class="pmh-group mt-4">
+                <h4 class="pmh-group__title">Bilans, examens et documents</h4>
+                <div class="pmh-list">
+                    @foreach (var rec in _history.ClinicalRecords.Take(30))
+                    {
+                        <article class="pmh-item pmh-item--record">
+                            <div class="pmh-item__main">
+                                <div class="d-flex flex-wrap gap-2 align-items-center">
+                                    <strong>@rec.Title</strong>
+                                    <span class="badge text-bg-light border text-dark">@rec.RecordTypeLabel</span>
+                                    <span class="badge text-bg-light border text-dark">@rec.SourceLabel</span>
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(rec.Content))
+                                {
+                                    <p class="mb-1 small">@rec.Content</p>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(rec.ResultText))
+                                {
+                                    <p class="mb-0 small pmh-item__result"><b>Résultat :</b> @rec.ResultText</p>
+                                }
+                                <div class="pmh-item__meta small">
+                                    @rec.RecordDateUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                </div>
+                            </div>
+                        </article>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+
+    @if (_showForm)
+    {
+        <div class="pmh-modal-backdrop" @onclick="CloseForm"></div>
+        <div class="pmh-modal" role="dialog" aria-modal="true">
+            <div class="pmh-modal__head">
+                <h3 class="h6 mb-0">@(_editId is null ? "Nouvel antécédent" : "Modifier l'antécédent")</h3>
+                <button type="button" class="btn-close" @onclick="CloseForm" aria-label="Fermer"></button>
+            </div>
+            <div class="pmh-modal__body">
+                <div class="mb-3">
+                    <label class="form-label">Catégorie</label>
+                    <select class="form-select" @bind="_formCategory" disabled="@(_editId is not null)">
+                        @foreach (var cat in PatientMedicalHistoryCategories.All)
+                        {
+                            <option value="@cat">@PatientMedicalHistoryCategories.Label(cat)</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Libellé</label>
+                    <input class="form-control" @bind="_formTitle" maxlength="200" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Détails (optionnel)</label>
+                    <textarea class="form-control" rows="3" @bind="_formDetails" maxlength="2000"></textarea>
+                </div>
+                @if (_editId is not null)
+                {
+                    <div class="mb-0">
+                        <label class="form-label">Statut</label>
+                        <select class="form-select" @bind="_formStatus">
+                            <option value="@PatientMedicalHistoryStatuses.Active">@PatientMedicalHistoryStatuses.Label(PatientMedicalHistoryStatuses.Active)</option>
+                            <option value="@PatientMedicalHistoryStatuses.Resolved">@PatientMedicalHistoryStatuses.Label(PatientMedicalHistoryStatuses.Resolved)</option>
+                            <option value="@PatientMedicalHistoryStatuses.Inactive">@PatientMedicalHistoryStatuses.Label(PatientMedicalHistoryStatuses.Inactive)</option>
+                        </select>
+                    </div>
+                }
+            </div>
+            <div class="pmh-modal__foot">
+                <button type="button" class="btn btn-outline-secondary" @onclick="CloseForm">Annuler</button>
+                <button type="button" class="btn btn-primary" @onclick="SaveFormAsync" disabled="@_saving">@(_saving ? "Enregistrement…" : "Enregistrer")</button>
+            </div>
+        </div>
+    }
+}
+
+<style>
+    .pmh-panel__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: .75rem; margin-bottom: 1rem; }
+    .pmh-panel__title { font-size: 1.05rem; margin: 0 0 .25rem; }
+    .pmh-panel__hint { font-size: .85rem; color: #64748b; }
+    .pmh-group { margin-bottom: 1.25rem; }
+    .pmh-group__title { font-size: .95rem; color: #0f766e; margin-bottom: .5rem; }
+    .pmh-list { display: flex; flex-direction: column; gap: .5rem; }
+    .pmh-item { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem; padding: .75rem 1rem; border: 1px solid #e2e8f0; border-radius: .5rem; background: #fff; color: #0f172a; }
+    .pmh-item--resolved, .pmh-item--inactive { background: #f8fafc; }
+    .pmh-item__main strong, .pmh-item__main p, .pmh-item__result { color: #0f172a; }
+    .pmh-item__actions { display: flex; flex-wrap: wrap; gap: .35rem; align-items: flex-start; }
+    .pmh-item__meta { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .35rem; color: #0f172a; }
+    .pmh-item__meta .badge { color: #0f172a; font-weight: 700; }
+    .pmh-modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 1040; }
+    .pmh-modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100vw - 2rem)); background: #fff; border-radius: .75rem; box-shadow: 0 20px 50px rgba(15,23,42,.2); z-index: 1050; }
+    .pmh-modal__head, .pmh-modal__foot { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .85rem 1rem; border-bottom: 1px solid #e2e8f0; }
+    .pmh-modal__foot { border-bottom: 0; border-top: 1px solid #e2e8f0; justify-content: flex-end; }
+    .pmh-modal__body { padding: 1rem; }
+</style>
+
+@code {
+    [Parameter] public int PatientId { get; set; }
+    [Parameter] public int? SourceAdmissionId { get; set; }
+    [Parameter] public bool Editable { get; set; } = true;
+    [Parameter] public bool ShowClinicalRecords { get; set; } = true;
+    [Parameter] public bool IncludeResolved { get; set; } = true;
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private PatientMedicalHistoryDto? _history;
+    private bool _loading = true;
+    private bool _saving;
+    private bool _showForm;
+    private int? _editId;
+    private string _formCategory = PatientMedicalHistoryCategories.Medical;
+    private string _formTitle = string.Empty;
+    private string? _formDetails;
+    private string _formStatus = PatientMedicalHistoryStatuses.Active;
+    private string? _message;
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            _history = await HistoryService.GetForPatientAsync(PatientId, state.User, IncludeResolved);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            _history = null;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OpenCreate()
+    {
+        _editId = null;
+        _formCategory = PatientMedicalHistoryCategories.Medical;
+        _formTitle = string.Empty;
+        _formDetails = null;
+        _formStatus = PatientMedicalHistoryStatuses.Active;
+        _showForm = true;
+        _message = null;
+        _error = null;
+    }
+
+    private void OpenEdit(PatientMedicalHistoryEntryDto entry)
+    {
+        _editId = entry.Id;
+        _formCategory = entry.Category;
+        _formTitle = entry.Title;
+        _formDetails = entry.Details;
+        _formStatus = entry.Status;
+        _showForm = true;
+        _message = null;
+        _error = null;
+    }
+
+    private void CloseForm() => _showForm = false;
+
+    private async Task SaveFormAsync()
+    {
+        _saving = true;
+        _message = null;
+        _error = null;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            var (ok, err, _) = await HistoryService.SaveEntryAsync(new PatientMedicalHistorySaveRequest
+            {
+                Id = _editId,
+                PatientId = PatientId,
+                SourceAdmissionId = SourceAdmissionId,
+                Category = _formCategory,
+                Title = _formTitle,
+                Details = _formDetails,
+                Status = _formStatus,
+            }, state.User);
+
+            if (!ok)
+            {
+                _error = err;
+                return;
+            }
+
+            _showForm = false;
+            _message = "Antécédent enregistré.";
+            await LoadAsync();
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task SetStatusAsync(int entryId, string status)
+    {
+        _message = null;
+        _error = null;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            var (ok, err) = await HistoryService.SetEntryStatusAsync(entryId, status, state.User);
+            if (!ok)
+            {
+                _error = err;
+                return;
+            }
+
+            _message = "Statut mis à jour.";
+            await LoadAsync();
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private static int CategoryOrder(string category) => category switch
+    {
+        PatientMedicalHistoryCategories.Allergy => 0,
+        PatientMedicalHistoryCategories.ChronicDisease => 1,
+        PatientMedicalHistoryCategories.Medical => 2,
+        PatientMedicalHistoryCategories.Surgical => 3,
+        PatientMedicalHistoryCategories.Treatment => 4,
+        PatientMedicalHistoryCategories.FamilyHistory => 5,
+        PatientMedicalHistoryCategories.ClinicalNote => 6,
+        _ => 99,
+    };
+
+    private static string StatusClass(string status) => status switch
+    {
+        PatientMedicalHistoryStatuses.Resolved => "pmh-item--resolved",
+        PatientMedicalHistoryStatuses.Inactive => "pmh-item--inactive",
+        _ => string.Empty,
+    };
+}

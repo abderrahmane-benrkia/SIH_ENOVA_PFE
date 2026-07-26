@@ -1,5 +1,5 @@
-@page "/mod/regie/transferts"
-@attribute [Authorize(Roles = Rbac.RegieModule)]
+﻿@page "/mod/regie/transferts"
+@attribute [Authorize(Policy = AuthPolicies.RegieModuleAccess)]
 @layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
 @rendermode InteractiveServer
 
@@ -28,7 +28,7 @@
         <h2 class="reg-enova-filter__title">Critères de recherche</h2>
         <div class="row g-2">
             <div class="col-md-3">
-                <label class="form-label small">Caisse <span class="text-danger">*</span></label>
+                <label class="form-label small">Caisse <FormRequiredMark /></label>
                 <select class="form-select form-select-sm" @bind="_caisse">
                     @foreach (var c in RegieCashRegisters.All)
                     {

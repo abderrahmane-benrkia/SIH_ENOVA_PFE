@@ -95,14 +95,6 @@ public sealed record HospitalAmbulanceMissionDto(
     string Priority,
     string Status);
 
-public sealed class HospitalAmbulanceMissionPrefill
-{
-    public int HospitalStayId { get; set; }
-    public string PatientName { get; set; } = string.Empty;
-    public string ServiceName { get; set; } = string.Empty;
-    public string UnitName { get; set; } = string.Empty;
-}
-
 public sealed class VehicleMissionFormModel
 {
     public int Id { get; set; }
@@ -140,7 +132,7 @@ public sealed class VehicleMaintenanceFormModel
 {
     public int Id { get; set; }
     public int VehicleId { get; set; }
-    public string MaintenanceType { get; set; } = string.Empty;
+    public string MaintenanceType { get; set; } = Models.VehicleMaintenanceTypes.RevisionGenerale;
     public string Description { get; set; } = string.Empty;
     public decimal Cost { get; set; }
     public DateOnly MaintenanceDate { get; set; } = DateOnly.FromDateTime(DateTime.Today);

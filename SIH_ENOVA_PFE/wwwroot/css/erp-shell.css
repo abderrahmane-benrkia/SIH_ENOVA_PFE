@@ -1,4 +1,4 @@
-/* VitaCore — modales et écrans ERP (phases facturation / régie) */
+/* eSanté Maroc — modales et écrans métier */
 
 :root {
     --vc-page-pad-x: clamp(0.5rem, 3vw, 1.25rem);
@@ -87,57 +87,11 @@
 }
 
 @media print {
-    body * {
-        visibility: hidden;
-    }
-
-    .vc-print-area,
-    .vc-print-area *,
-    .rx-print-area,
-    .rx-print-area * {
-        visibility: visible;
-    }
-
-    .vc-print-area,
-    .rx-print-area {
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 100%;
-        padding: 1rem;
-        background: #fff;
-    }
-
-    body.vc-print-rx #sih-ds-shell,
-    body.vc-print-rx #sih-ds-shell .ds-shell__main,
-    body.vc-print-rx #sih-ds-shell .ds-content {
-        min-height: 0 !important;
-        height: auto !important;
-    }
-
-    .no-print,
-    .vc-modal__backdrop {
-        display: none !important;
-    }
-
-    .app-modal-overlay {
-        position: static;
-        inset: auto;
-        padding: 0;
-        display: block;
-        overflow: visible;
-    }
-
-    .app-modal-root.vc-modal__panel {
-        max-height: none;
-        box-shadow: none;
-        width: 100%;
-        height: auto;
-        animation: none;
-    }
-
-    .app-modal-body.vc-modal__body {
-        overflow: visible;
+    body.vc-print-invoice .vc-invoice-print,
+    body.vc-print-invoice .vc-receipt-print {
+        width: 100% !important;
+        padding: 0 !important;
+        background: #fff !important;
     }
 }
 

@@ -9,6 +9,8 @@ namespace SIH_ENOVA_PFE.Services.ParkAuto;
 public static class ParkAutoDataBootstrap
 {
     public const int ParkAutoModuleId = 12;
+    public const int ParkAutoServiceHospitalId = 22;
+    public const int ParkAutoHospitalUnitId = 57;
 
     public static async Task EnsureAsync(ApplicationDbContext db, ILogger logger, CancellationToken ct = default)
     {
@@ -30,10 +32,31 @@ public static class ParkAutoDataBootstrap
             changed = true;
         }
 
+        if (!await db.ServiceHospitals.AnyAsync(s => s.Id == ParkAutoServiceHospitalId, ct))
+        {
+            db.ServiceHospitals.Add(new ServiceHospital
+            {
+                Id = ParkAutoServiceHospitalId,
+                Name = HospitalOrgLabels.ParkAutoServiceDisplayName,
+            });
+            changed = true;
+        }
+
+        if (!await db.HospitalUnits.AnyAsync(u => u.Id == ParkAutoHospitalUnitId, ct))
+        {
+            db.HospitalUnits.Add(new HospitalUnit
+            {
+                Id = ParkAutoHospitalUnitId,
+                Name = HospitalOrgLabels.ParkAutoUnitDisplayName,
+                ServiceHospitalId = ParkAutoServiceHospitalId,
+            });
+            changed = true;
+        }
+
         if (changed)
         {
             await db.SaveChangesAsync(ct);
-            logger.LogInformation("[PARK_AUTO_BOOTSTRAP] module_registered");
+            logger.LogInformation("[PARK_AUTO_BOOTSTRAP] module_and_service_registered");
         }
 
         db.ChangeTracker.Clear();

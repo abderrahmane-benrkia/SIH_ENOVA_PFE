@@ -56,6 +56,9 @@ internal static class NationalDemoSeedCatalog
         new("HP_LAY", "Hôpital Laâyoune", "Laâyoune", "HP", "Avenue Smara, Laâyoune", "28"),
     ];
 
+    public static readonly HashSet<string> CanonicalEstablishmentCodes =
+        Establishments.Select(e => e.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
     public static readonly (string Code, string Label, decimal Price, string ServiceName)[] PrestationTemplates =
     [
         ("CONS-GEN", "Consultation médecine générale", 180m, "Médecine"),

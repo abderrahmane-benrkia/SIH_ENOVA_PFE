@@ -45,13 +45,13 @@
                 <table class="pat-table pat-table--compact pat-adm-table">
                     <thead>
                         <tr>
-                            <th><button type="button" class="pat-sort" @onclick='() => ToggleSort("num")'>N°@SortIcon("num")</button></th>
-                            <th><button type="button" class="pat-sort" @onclick='() => ToggleSort("date")'>Date@SortIcon("date")</button></th>
-                            <th><button type="button" class="pat-sort" @onclick='() => ToggleSort("service")'>Service@SortIcon("service")</button></th>
-                            <th><button type="button" class="pat-sort" @onclick='() => ToggleSort("unit")'>Unité@SortIcon("unit")</button></th>
-                            <th><button type="button" class="pat-sort" @onclick='() => ToggleSort("debtor")'>Débiteur@SortIcon("debtor")</button></th>
-                            <th><button type="button" class="pat-sort" @onclick='() => ToggleSort("doc")'>Médecin@SortIcon("doc")</button></th>
-                            <th><button type="button" class="pat-sort" @onclick='() => ToggleSort("adm")'>Statut@SortIcon("adm")</button></th>
+                            <th><button type="button" class="pat-sort" @onclick='() => ToggleSort("num")'>@ColumnHeader("N° admission", "num")</button></th>
+                            <th><button type="button" class="pat-sort" @onclick='() => ToggleSort("date")'>@ColumnHeader("Date", "date")</button></th>
+                            <th><button type="button" class="pat-sort" @onclick='() => ToggleSort("service")'>@ColumnHeader("Service", "service")</button></th>
+                            <th><button type="button" class="pat-sort" @onclick='() => ToggleSort("unit")'>@ColumnHeader("Unité", "unit")</button></th>
+                            <th><button type="button" class="pat-sort" @onclick='() => ToggleSort("debtor")'>@ColumnHeader("Débiteur", "debtor")</button></th>
+                            <th><button type="button" class="pat-sort" @onclick='() => ToggleSort("doc")'>@ColumnHeader("Médecin", "doc")</button></th>
+                            <th><button type="button" class="pat-sort" @onclick='() => ToggleSort("adm")'>@ColumnHeader("Statut", "adm")</button></th>
                             <th class="text-end">Actions</th>
                         </tr>
                     </thead>
@@ -130,7 +130,7 @@
     {
         var state = await AuthState.GetAuthenticationStateAsync();
         var role = state.User.FindFirstValue(ClaimTypes.Role);
-        _canHospitalize = HospitalisationService.ResolvePermissions(role).CanCreateStay;
+        _canHospitalize = Rbac.CanHospitalizeFromAdmission(role);
         _canFacturation = Rbac.CanShowFacturationHub(role);
         await LoadAsync();
     }
@@ -230,6 +230,8 @@
             _sortAsc = key is "num" or "service" or "unit" or "debtor" or "doc";
         }
     }
+
+    private string ColumnHeader(string label, string key) => $"{label}{SortIcon(key)}";
 
     private string SortIcon(string key) => _sortKey == key ? (_sortAsc ? " ▲" : " ▼") : "";
 

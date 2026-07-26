@@ -1,5 +1,5 @@
 /**
- * VitaCore — draggable ERP modals (native JS, no dependencies).
+ * eSanté Maroc — modales déplaçables (JS natif).
  * Usage: AppModalDrag.bind(modalRootElement, options?)
  *        AppModalDrag.prepareOpen(overlay, modalRoot)
  *        AppModalDrag.teardownOverlay(overlay)
@@ -45,7 +45,9 @@
 
         var m = modalRoot && modalRoot.classList ? modalRoot : null;
         if (!m && o) {
-            m = o.querySelector(".app-modal-root--user-form");
+            m =
+                o.querySelector(".app-modal-root--user-form") ||
+                o.querySelector(".app-modal-root");
         }
 
         return { overlay: o, modalRoot: m };
@@ -71,6 +73,58 @@
         };
         getTeleportHost().appendChild(overlay);
         overlay.dataset.appModalPortaled = "1";
+    }
+
+    function clearAdminModalOpenClass() {
+        if (!document.querySelector(".admin-modal-scope.app-modal-overlay")) {
+            document.documentElement.classList.remove("admin-modal-open");
+        }
+    }
+
+    /** Téléporte + centre une modale admin (CSS flex, sans position fixed JS). */
+    function prepareCenteredOpen(overlay, modalRoot) {
+        if (!isLiveOverlay(overlay)) {
+            return false;
+        }
+
+        if (!modalRoot || !modalRoot.classList) {
+            modalRoot = overlay.querySelector(".app-modal-root");
+        }
+
+        if (modalRoot) {
+            reset(modalRoot);
+        }
+
+        portalOverlayToBody(overlay);
+
+        if (overlay) {
+            overlay.scrollTop = 0;
+        }
+
+        if (modalRoot) {
+            var body = modalRoot.querySelector(".app-modal-body");
+            if (body) {
+                body.scrollTop = 0;
+            }
+        }
+
+        document.documentElement.classList.add("admin-modal-open");
+        return overlay.dataset.appModalPortaled === "1";
+    }
+
+    function teardownAdminModal(overlay, modalRoot) {
+        if (modalRoot) {
+            reset(modalRoot);
+        }
+
+        if (isLiveOverlay(overlay)) {
+            clearLayoutTimers(overlay);
+            disablePageScrollBehind(overlay);
+            restoreOverlayPortal(overlay);
+            overlay.classList.remove("um-user-drawer-scope--ready", "um-user-drawer-scope--positioning");
+        }
+
+        clearAdminModalOpenClass();
     }
 
     function restoreOverlayPortal(overlay) {
@@ -499,6 +553,8 @@
         bind: bind,
         reset: reset,
         prepareOpen: prepareOpen,
+        prepareCenteredOpen: prepareCenteredOpen,
+        teardownAdminModal: teardownAdminModal,
         relayout: relayout,
         layoutInitialPosition: layoutInitialPosition,
         teardownOverlay: teardownOverlay,

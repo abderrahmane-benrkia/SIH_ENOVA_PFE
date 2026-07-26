@@ -1,6 +1,6 @@
 namespace SIH_ENOVA_PFE.Components.Hospitalisation;
 
-/// <summary>Référentiel lits/chambres (aligné maquettes Enova).</summary>
+/// <summary>Référentiel lits/chambres.</summary>
 public static class HospitalBedCatalog
 {
     public const string NonDefini = "<< Non défini >>";

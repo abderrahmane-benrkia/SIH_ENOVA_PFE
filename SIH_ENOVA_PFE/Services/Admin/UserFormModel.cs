@@ -28,10 +28,6 @@ public sealed class UserFormModel : IValidatableObject
     [MaxLength(20)]
     public string? Cin { get; set; }
 
-    public string Password { get; set; } = string.Empty;
-
-    public string ConfirmPassword { get; set; } = string.Empty;
-
     [Range(1, int.MaxValue, ErrorMessage = "Veuillez sélectionner un rôle.")]
     public int RoleId { get; set; }
 
@@ -40,8 +36,6 @@ public sealed class UserFormModel : IValidatableObject
     public int? HospitalUnitId { get; set; }
 
     public bool IsActive { get; set; } = true;
-
-    public bool RequirePassword { get; set; }
 
     /// <summary>Modules autorisés (table Modules en base).</summary>
     public List<int> ModuleIds { get; set; } = new();
@@ -53,23 +47,6 @@ public sealed class UserFormModel : IValidatableObject
             yield return new ValidationResult("Veuillez sélectionner au moins un module autorisé.", new[] { nameof(ModuleIds) });
         }
 
-        if (RequirePassword)
-        {
-            if (string.IsNullOrWhiteSpace(Password))
-            {
-                yield return new ValidationResult("Le mot de passe est requis.", new[] { nameof(Password) });
-            }
-            if (string.IsNullOrWhiteSpace(ConfirmPassword))
-            {
-                yield return new ValidationResult("Veuillez confirmer le mot de passe.", new[] { nameof(ConfirmPassword) });
-            }
-            if (!string.IsNullOrWhiteSpace(Password) &&
-                !string.IsNullOrWhiteSpace(ConfirmPassword) &&
-                !string.Equals(Password, ConfirmPassword, StringComparison.Ordinal))
-            {
-                yield return new ValidationResult("Les mots de passe ne correspondent pas.", new[] { nameof(Password), nameof(ConfirmPassword) });
-            }
-        }
     }
 }
 

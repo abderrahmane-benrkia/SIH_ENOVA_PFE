@@ -1,0 +1,208 @@
+@startuml
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 8
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+
+title MCD - Domaine 6 : Transferts inter-établissements
+
+entity PATIENT {
+  * Id : ENTIER <<PK>>
+  --
+  o IPP : TEXTE(40)
+  Prenom : TEXTE(80)
+  Nom : TEXTE(80)
+  Cin : TEXTE(20)
+  EtablissementId : ENTIER <<FK>>
+}
+
+entity ETABLISSEMENT {
+  * Id : ENTIER <<PK>>
+  --
+  Nom : TEXTE(200)
+  Code : TEXTE(50)
+  Ville : TEXTE(120)
+  EstActif : BOOLEEN
+}
+
+entity ADMISSION {
+  * Id : ENTIER <<PK>>
+  --
+  PatientId : ENTIER <<FK>>
+  EtablissementId : ENTIER <<FK>>
+  NumeroAdmission : TEXTE(32)
+  StatutAdmission : TEXTE(40)
+}
+
+entity SEJOUR_HOSPITALISATION {
+  * Id : ENTIER <<PK>>
+  --
+  PatientId : ENTIER <<FK>>
+  AdmissionId : ENTIER <<FK>>
+  EtablissementId : ENTIER <<FK>>
+  DateEntreeUtc : DATE_HEURE
+  Statut : TEXTE(40)
+}
+
+entity SERVICE_HOSPITALIER {
+  * Id : ENTIER <<PK>>
+  --
+  Nom : TEXTE(120)
+}
+
+entity UTILISATEUR {
+  * Id : ENTIER <<PK>>
+  --
+  NomUtilisateur : TEXTE(50)
+  Prenom : TEXTE(80)
+  Nom : TEXTE(80)
+  EstActif : BOOLEEN
+}
+
+entity VEHICULE {
+  * Id : ENTIER <<PK>>
+  --
+  EtablissementId : ENTIER <<FK>>
+  Matricule : TEXTE(20)
+  Type : TEXTE(40)
+  Statut : TEXTE(40)
+}
+
+entity MISSION_VEHICULE {
+  * Id : ENTIER <<PK>>
+  --
+  VehiculeId : ENTIER <<FK>>
+  o PatientId : ENTIER <<FK>>
+  MotifTransfert : TEXTE(500)
+  DateDepart : DATE_HEURE
+  Statut : TEXTE(20)
+}
+
+entity TRANSFERT_INTER_ETABL {
+  * Id : ENTIER <<PK>>
+  --
+  PatientId : ENTIER <<FK>>
+  NomPatientAffiche : TEXTE(160)
+  CinPatientSnapshot : TEXTE(20)
+  EtablissementOrigineId : ENTIER <<FK>>
+  EtablissementDestinationId : ENTIER <<FK>>
+  o ServiceDestinationId : ENTIER <<FK>>
+  o AdmissionOrigineId : ENTIER <<FK>>
+  o SejourOrigineId : ENTIER <<FK>>
+  o AdmissionDestinationId : ENTIER <<FK>>
+  o MissionVehiculeId : ENTIER <<FK>>
+  Motif : TEXTE(500)
+  ResumeClinique : TEXTE(2000)
+  NiveauUrgence : TEXTE(20)
+  Statut : TEXTE(40)
+  DateInitiationUtc : DATE_HEURE
+  DateMiseAJourUtc : DATE_HEURE
+  o InitieParUtilisateurId : ENTIER <<FK>>
+  DateDemandeValidationUtc : DATE_HEURE
+  o DemandeValidationParUtilisateurId : ENTIER <<FK>>
+  DateDecisionUtc : DATE_HEURE
+  o DecisionParUtilisateurId : ENTIER <<FK>>
+  NotesDecision : TEXTE(1000)
+  MotifRefus : TEXTE(1000)
+  o MissionCreeeParUtilisateurId : ENTIER <<FK>>
+  DateReceptionUtc : DATE_HEURE
+  o RecuParUtilisateurId : ENTIER <<FK>>
+  DateNotificationDestinationUtc : DATE_HEURE
+  DateDepartUtc : DATE_HEURE
+  DateArriveePrevueUtc : DATE_HEURE
+  MarqueurSimulation : TEXTE(80)
+}
+
+entity FICHE_AMBULANCIER {
+  * Id : ENTIER <<PK>>
+  --
+  TransfertId : ENTIER <<FK>>
+  NomAmbulancier : TEXTE(120)
+  MatriculeAmbulancier : TEXTE(40)
+  NomChauffeur : TEXTE(120)
+  o VehiculeId : ENTIER <<FK>>
+  Priorite : TEXTE(20)
+  SignesVitauxDepart : TEXTE(500)
+  EquipementBord : TEXTE(500)
+  InstructionsTransport : TEXTE(1000)
+  LieuPriseEnCharge : TEXTE(200)
+  HeureDepartUtc : DATE_HEURE
+  ArriveeEstimeeUtc : DATE_HEURE
+  ObservationsTransport : TEXTE(2000)
+  CompleteLeUtc : DATE_HEURE
+  o CompleteParUtilisateurId : ENTIER <<FK>>
+}
+
+entity FICHE_INFIRMIER {
+  * Id : ENTIER <<PK>>
+  --
+  TransfertId : ENTIER <<FK>>
+  RoleAccompagnant : TEXTE(40)
+  o AccompagnantUtilisateurId : ENTIER <<FK>>
+  NomInfirmier : TEXTE(120)
+  MatriculeInfirmier : TEXTE(40)
+  ResumeDiagnostic : TEXTE(500)
+  TraitementEnCours : TEXTE(500)
+  AllergiesAlertes : TEXTE(300)
+  SurveillanceTransport : TEXTE(500)
+  NotesPassationClinique : TEXTE(2000)
+  ContactServiceDestination : TEXTE(300)
+  CompleteLeUtc : DATE_HEURE
+  o CompleteParUtilisateurId : ENTIER <<FK>>
+}
+
+entity PIECE_JOINTE {
+  * Id : ENTIER <<PK>>
+  --
+  TransfertId : ENTIER <<FK>>
+  Categorie : TEXTE(40)
+  Titre : TEXTE(200)
+  NomFichier : TEXTE(260)
+  CheminRelatif : TEXTE(300)
+  DateCreationUtc : DATE_HEURE
+  o CreeParUtilisateurId : ENTIER <<FK>>
+}
+
+entity NOTIFICATION_ETABLISSEMENT {
+  * Id : ENTIER <<PK>>
+  --
+  EtablissementDestinationId : ENTIER <<FK>>
+  EtablissementOrigineId : ENTIER <<FK>>
+  Type : TEXTE(40)
+  ModuleCible : TEXTE(40)
+  o TransfertId : ENTIER <<FK>>
+  o MissionVehiculeId : ENTIER <<FK>>
+  Titre : TEXTE(200)
+  Message : TEXTE(2000)
+  DateEnvoiUtc : DATE_HEURE
+  DateArriveePrevueUtc : DATE_HEURE
+  DateCreationUtc : DATE_HEURE
+  DateLectureUtc : DATE_HEURE
+  o LuParUtilisateurId : ENTIER <<FK>>
+}
+
+PATIENT ||--o{ TRANSFERT_INTER_ETABL : transfere
+ETABLISSEMENT ||--o{ TRANSFERT_INTER_ETABL : emet
+ETABLISSEMENT ||--o{ TRANSFERT_INTER_ETABL : recoit
+ADMISSION |o--o{ TRANSFERT_INTER_ETABL : origine
+SEJOUR_HOSPITALISATION |o--o{ TRANSFERT_INTER_ETABL : origine
+SERVICE_HOSPITALIER |o--o{ TRANSFERT_INTER_ETABL : cible
+MISSION_VEHICULE ||--|| TRANSFERT_INTER_ETABL : assigne
+TRANSFERT_INTER_ETABL ||--|| FICHE_AMBULANCIER : documente
+TRANSFERT_INTER_ETABL ||--|| FICHE_INFIRMIER : accompagne
+TRANSFERT_INTER_ETABL ||--o{ PIECE_JOINTE : joint
+VEHICULE |o--o{ FICHE_AMBULANCIER : utilise
+UTILISATEUR |o--o{ TRANSFERT_INTER_ETABL : pilote
+UTILISATEUR |o--o{ FICHE_AMBULANCIER : complete
+UTILISATEUR |o--o{ FICHE_INFIRMIER : complete
+UTILISATEUR |o--o{ PIECE_JOINTE : ajoute
+ETABLISSEMENT ||--o{ NOTIFICATION_ETABLISSEMENT : notifie
+TRANSFERT_INTER_ETABL |o--o{ NOTIFICATION_ETABLISSEMENT : reference
+MISSION_VEHICULE |o--o{ NOTIFICATION_ETABLISSEMENT : reference
+UTILISATEUR |o--o{ NOTIFICATION_ETABLISSEMENT : lit
+
+@enduml

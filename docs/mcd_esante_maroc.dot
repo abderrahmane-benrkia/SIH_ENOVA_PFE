@@ -1,0 +1,57 @@
+digraph MCD_eSante_Maroc {
+  graph [
+    rankdir=TB
+    splines=ortho
+    nodesep=0.7
+    ranksep=0.85
+    bgcolor="white"
+    fontname="Times-Roman"
+    label="Modèle conceptuel de données — eSanté Maroc"
+    labelloc=t
+    fontsize=14
+  ]
+  node [
+    shape=box
+    style=solid
+    color=black
+    fontname="Times-Roman"
+    fontsize=11
+    margin="0.18,0.10"
+  ]
+  edge [
+    color=black
+    fontname="Times-Roman"
+    fontsize=10
+    arrowsize=0.7
+  ]
+
+  { rank=same; ETABLISSEMENT; }
+  { rank=same; SERVICE; UTILISATEUR; VEHICULE; }
+  { rank=same; ROLE; PATIENT; }
+  { rank=same; PARTAGE; ADMISSION; }
+  { rank=same; CONSULTATION; SEJOUR; FACTURE; TRANSFERT; }
+  { rank=same; ENCAISSEMENT; MISSION; }
+
+  ETABLISSEMENT -> SERVICE [label="possède (1,n)"]
+  ETABLISSEMENT -> UTILISATEUR [label="emploie (1,n)"]
+  UTILISATEUR -> ROLE [label="possède (n,1)"]
+
+  ETABLISSEMENT -> PATIENT [label="héberge (1,n)"]
+  PATIENT -> PARTAGE [label="partage (1,n)"]
+  PARTAGE -> ETABLISSEMENT [label="vers (n,1)"]
+
+  PATIENT -> ADMISSION [label="concerne (1,n)"]
+  ETABLISSEMENT -> ADMISSION [label="enregistre (1,n)"]
+  SERVICE -> ADMISSION [label="accueille (1,n)"]
+
+  ADMISSION -> CONSULTATION [label="comporte (1,n)"]
+  ADMISSION -> SEJOUR [label="donne lieu à (1,n)"]
+  ADMISSION -> FACTURE [label="produit (1,n)"]
+  FACTURE -> ENCAISSEMENT [label="règle (1,n)"]
+
+  PATIENT -> TRANSFERT [label="transféré (1,n)"]
+  ADMISSION -> TRANSFERT [label="lie (1,n)"]
+  TRANSFERT -> MISSION [label="mobilise (0,1)"]
+  ETABLISSEMENT -> VEHICULE [label="dispose de (1,n)"]
+  VEHICULE -> MISSION [label="effectue (1,n)"]
+}

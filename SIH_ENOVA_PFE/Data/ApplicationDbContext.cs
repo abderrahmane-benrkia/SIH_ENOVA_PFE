@@ -18,6 +18,10 @@ public class ApplicationDbContext : DbContext
     public DbSet<Patient> Patients => Set<Patient>();
     public DbSet<PatientEstablishmentShare> PatientEstablishmentShares => Set<PatientEstablishmentShare>();
     public DbSet<PatientInterEtabTransfer> PatientInterEtabTransfers => Set<PatientInterEtabTransfer>();
+    public DbSet<InterEtabTransferAmbulanceSheet> InterEtabTransferAmbulanceSheets => Set<InterEtabTransferAmbulanceSheet>();
+    public DbSet<InterEtabTransferNurseSheet> InterEtabTransferNurseSheets => Set<InterEtabTransferNurseSheet>();
+    public DbSet<InterEtabTransferAttachment> InterEtabTransferAttachments => Set<InterEtabTransferAttachment>();
+    public DbSet<EtablissementNotification> EtablissementNotifications => Set<EtablissementNotification>();
     public DbSet<ServiceHospital> ServiceHospitals => Set<ServiceHospital>();
     public DbSet<HospitalUnit> HospitalUnits => Set<HospitalUnit>();
     public DbSet<Doctor> Doctors => Set<Doctor>();
@@ -59,6 +63,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<VehicleMission> VehicleMissions => Set<VehicleMission>();
     public DbSet<VehicleMaintenance> VehicleMaintenances => Set<VehicleMaintenance>();
     public DbSet<FuelLog> FuelLogs => Set<FuelLog>();
+    public DbSet<PatientMedicalHistoryEntry> PatientMedicalHistoryEntries => Set<PatientMedicalHistoryEntry>();
+    public DbSet<PatientClinicalRecord> PatientClinicalRecords => Set<PatientClinicalRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -140,8 +146,15 @@ public class ApplicationDbContext : DbContext
         {
             entity.Property(x => x.WeightKg).HasPrecision(9, 2);
             entity.Property(x => x.HeightCm).HasPrecision(9, 2);
+            entity.Property(x => x.IdentityType).HasDefaultValue(PatientIdentityTypes.CinMarocaine);
 
-            entity.HasIndex(x => new { x.EtablissementId, x.Cin }).IsUnique();
+            entity.HasIndex(x => new { x.EtablissementId, x.Cin })
+                .IsUnique()
+                .HasFilter("[Cin] IS NOT NULL AND [Cin] <> N''");
+
+            entity.HasIndex(x => new { x.EtablissementId, x.IdentityType, x.IdentityReference })
+                .IsUnique()
+                .HasFilter("[IdentityReference] IS NOT NULL AND [IdentityType] = N'Passport'");
 
             entity.HasIndex(x => new { x.EtablissementId, x.Ipp })
                 .IsUnique()
@@ -151,6 +164,56 @@ public class ApplicationDbContext : DbContext
                 .WithMany(x => x.Patients)
                 .HasForeignKey(x => x.EtablissementId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PatientMedicalHistoryEntry>(entity =>
+        {
+            entity.HasIndex(x => new { x.PatientId, x.Category, x.Status });
+
+            entity.HasOne(x => x.Patient)
+                .WithMany(x => x.MedicalHistoryEntries)
+                .HasForeignKey(x => x.PatientId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.RecordedByUser)
+                .WithMany()
+                .HasForeignKey(x => x.RecordedByUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(x => x.SourceAdmission)
+                .WithMany()
+                .HasForeignKey(x => x.SourceAdmissionId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<PatientClinicalRecord>(entity =>
+        {
+            entity.HasIndex(x => new { x.PatientId, x.RecordType });
+
+            entity.HasOne(x => x.Patient)
+                .WithMany(x => x.ClinicalRecords)
+                .HasForeignKey(x => x.PatientId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.SourceConsultation)
+                .WithMany()
+                .HasForeignKey(x => x.SourceConsultationId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(x => x.SourceAdmission)
+                .WithMany()
+                .HasForeignKey(x => x.SourceAdmissionId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(x => x.SourceHospitalStay)
+                .WithMany()
+                .HasForeignKey(x => x.SourceHospitalStayId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(x => x.CreatedByUser)
+                .WithMany()
+                .HasForeignKey(x => x.CreatedByUserId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<PatientInterEtabTransfer>(entity =>
@@ -200,9 +263,111 @@ public class ApplicationDbContext : DbContext
                 .HasForeignKey(x => x.InitiatedByUserId)
                 .OnDelete(DeleteBehavior.NoAction);
 
+            entity.HasOne(x => x.DestinationServiceHospital)
+                .WithMany()
+                .HasForeignKey(x => x.DestinationServiceHospitalId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasOne(x => x.ValidationRequestedByUser)
+                .WithMany()
+                .HasForeignKey(x => x.ValidationRequestedByUserId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasOne(x => x.DecisionByUser)
+                .WithMany()
+                .HasForeignKey(x => x.DecisionByUserId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasOne(x => x.MissionCreatedByUser)
+                .WithMany()
+                .HasForeignKey(x => x.MissionCreatedByUserId)
+                .OnDelete(DeleteBehavior.NoAction);
+
             entity.HasOne(x => x.ReceivedByUser)
                 .WithMany()
                 .HasForeignKey(x => x.ReceivedByUserId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasIndex(x => x.DestinationEtablissementId);
+            entity.HasIndex(x => new { x.OriginAdmissionId, x.Status });
+        });
+
+        modelBuilder.Entity<InterEtabTransferAttachment>(entity =>
+        {
+            entity.HasIndex(x => x.TransferId);
+            entity.HasOne(x => x.Transfer)
+                .WithMany(x => x.Attachments)
+                .HasForeignKey(x => x.TransferId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.CreatedByUser)
+                .WithMany()
+                .HasForeignKey(x => x.CreatedByUserId)
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<InterEtabTransferAmbulanceSheet>(entity =>
+        {
+            entity.HasIndex(x => x.TransferId).IsUnique();
+            entity.HasOne(x => x.Transfer)
+                .WithOne(x => x.AmbulanceSheet)
+                .HasForeignKey<InterEtabTransferAmbulanceSheet>(x => x.TransferId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Vehicle)
+                .WithMany()
+                .HasForeignKey(x => x.VehicleId)
+                .OnDelete(DeleteBehavior.NoAction);
+            entity.HasOne(x => x.CompletedByUser)
+                .WithMany()
+                .HasForeignKey(x => x.CompletedByUserId)
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<EtablissementNotification>(entity =>
+        {
+            entity.HasIndex(x => new { x.DestinationEtablissementId, x.ReadAtUtc, x.CreatedAtUtc });
+            entity.HasIndex(x => x.TransferId);
+
+            entity.HasOne(x => x.DestinationEtablissement)
+                .WithMany()
+                .HasForeignKey(x => x.DestinationEtablissementId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.OriginEtablissement)
+                .WithMany()
+                .HasForeignKey(x => x.OriginEtablissementId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.Transfer)
+                .WithMany()
+                .HasForeignKey(x => x.TransferId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(x => x.VehicleMission)
+                .WithMany()
+                .HasForeignKey(x => x.VehicleMissionId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(x => x.ReadByUser)
+                .WithMany()
+                .HasForeignKey(x => x.ReadByUserId)
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<InterEtabTransferNurseSheet>(entity =>
+        {
+            entity.HasIndex(x => x.TransferId).IsUnique();
+            entity.HasOne(x => x.Transfer)
+                .WithOne(x => x.NurseSheet)
+                .HasForeignKey<InterEtabTransferNurseSheet>(x => x.TransferId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.CompletedByUser)
+                .WithMany()
+                .HasForeignKey(x => x.CompletedByUserId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasOne(x => x.AccompanyingUser)
+                .WithMany()
+                .HasForeignKey(x => x.AccompanyingUserId)
                 .OnDelete(DeleteBehavior.NoAction);
         });
 
@@ -853,6 +1018,7 @@ public class ApplicationDbContext : DbContext
         var infirmier = new Role { Id = 5, Name = "Infirmier" };
         var adminNational = new Role { Id = 6, Name = "AdminNational" };
         var pharmacien = new Role { Id = 7, Name = "Pharmacien" };
+        var regisseur = new Role { Id = 8, Name = "Regisseur" };
 
         modelBuilder.Entity<Role>().HasData(
             adminLocal,
@@ -861,7 +1027,8 @@ public class ApplicationDbContext : DbContext
             infirmierChef,
             infirmier,
             adminNational,
-            pharmacien);
+            pharmacien,
+            regisseur);
 
         var etabOujda = new Etablissement
         {
@@ -1221,7 +1388,7 @@ public class ApplicationDbContext : DbContext
             FirstName = "Karim",
             LastName = "Guichet",
             FullName = "Karim Guichet",
-            RoleId = administratif.Id,
+            RoleId = regisseur.Id,
             IsActive = true,
             PasswordHash = testPasswordHash,
             ServiceHospitalId = svcSaa.Id,
@@ -1371,7 +1538,7 @@ public class ApplicationDbContext : DbContext
             IsActive = true,
             PasswordHash = testPasswordHash,
             ServiceHospitalId = svcSaa.Id,
-            HospitalUnitId = unitSaaRegie.Id,
+            HospitalUnitId = unitSaaCore.Id,
             EtablissementId = etabOujda.Id,
             CreatedAt = createdAt,
         };

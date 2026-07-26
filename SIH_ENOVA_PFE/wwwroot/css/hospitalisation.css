@@ -1,10 +1,10 @@
-/* Hospitalisation — VitaCore / ENOVA */
+/* eSanté Maroc — module Hospitalisation */
 
-/* Sidebar module dédiée (comme Enova Santé) */
+/* Sidebar module hospitalisation */
 .hos-module-sidebar {
-    background: linear-gradient(180deg, #2e1065 0%, #4c1d95 42%, #5b21b6 100%) !important;
+    background: linear-gradient(180deg, #1e3a5f 0%, #1e40af 48%, #2563eb 100%) !important;
     border-right: 1px solid rgba(255, 255, 255, 0.12) !important;
-    box-shadow: 8px 0 32px rgba(46, 16, 101, 0.35);
+    box-shadow: 8px 0 32px rgba(30, 58, 95, 0.35);
     color: #fff;
 }
 
@@ -774,7 +774,7 @@
     }
 }
 
-/* ---------- Pages Enova (entrée patient) ---------- */
+/* ---------- Pages entrée patient ---------- */
 .hos-enova-page {
     max-width: 1320px;
     margin: 0 auto;
@@ -1123,7 +1123,7 @@
     border-top: 1px solid #e2e8f0;
 }
 
-/* Évaluation initiale Enova */
+/* Évaluation initiale */
 .hos-eval-enova .hos-eval-section {
     margin-bottom: 1.25rem;
     padding-bottom: 1rem;
@@ -1141,7 +1141,7 @@
     color: #4c1d95;
 }
 
-/* Prescriptions Enova */
+/* Prescriptions hospitalisation */
 .hos-rx-enova__toolbar {
     display: flex;
     justify-content: space-between;
@@ -1176,7 +1176,7 @@
     width: min(96vw, 720px);
 }
 
-/* Pancarte Enova */
+/* Pancarte patient */
 .hos-pancarte-enova__lead {
     font-size: 0.88rem;
     color: #64748b;

@@ -1,0 +1,108 @@
+@startgantt
+' Diagramme de Gantt - SIH eSante Maroc (PFE)
+' Presentation jury - coller dans PlantText (1 seul @startgantt)
+' Periode : mars 2026 -> juin 2026 (4 mois)
+
+title Planification PFE - SIH eSante Maroc\nPlateforme hospitaliere modulaire (.NET 8 / Blazor / SQL Server)
+
+printscale weekly
+Project starts 2026-03-01
+saturday are closed
+sunday are closed
+
+-- PHASE 1 : Analyse et cadrage (4 sem.) --
+
+[Etude contexte eSante Maroc] as [A1] starts 2026-03-01 and lasts 14 days
+[Analyse acteurs et parcours patient] as [A2] starts at [A1]'s end and lasts 10 days
+[Cahier des charges fonctionnel] as [A3] starts at [A2]'s end and lasts 7 days
+[Jalon validation cahier des charges] as [J1] happens at [A3]'s end
+[J1] is colored in #C0392B
+
+-- PHASE 2 : Conception (5 sem.) --
+
+[Modelisation MERISE MCD MLD MPD] as [C1] starts 2026-03-22 and lasts 12 days
+[Diagrammes UML cas usage classes] as [C2] starts at [C1]'s end and lasts 10 days
+[Architecture 3 tiers et securite RBAC] as [C3] starts 2026-03-29 and lasts 10 days
+[Maquettage interfaces 11 modules] as [C4] starts at [C2]'s end and lasts 7 days
+[Jalon validation conception] as [J2] happens at [C4]'s end
+[J2] is colored in #C0392B
+
+-- PHASE 3 : Socle technique (3 sem.) --
+
+[Initialisation .NET 8 Blazor Server] as [D1] starts 2026-04-15 and lasts 3 days
+[Authentification et 8 roles metier] as [D2] starts 2026-04-15 and lasts 7 days
+[Multi-etablissements et partage patient] as [D3] starts at [D2]'s end and lasts 5 days
+[Administration nationale et locale] as [D4] starts at [D2]'s end and lasts 5 days
+[Jalon socle operationnel] as [J3] happens 2026-04-28
+[J3] is colored in #2980B9
+
+-- PHASE 4 : Modules coeur - Parcours clinique (6 sem.) --
+
+[Gestion patients et dossier medical] as [M1] starts 2026-04-21 and lasts 8 days
+[Admissions prestations NGAP] as [M2] starts 2026-05-05 and lasts 10 days
+[Consultation ambulatoire DMC] as [M3] starts 2026-04-28 and lasts 10 days
+[Dossier clinique et antecedents] as [M5] starts at [M1]'s end and lasts 6 days
+
+-- PHASE 5 : Modules financiers (3 sem.) --
+
+[Facturation hospitaliere] as [F1] starts 2026-05-18 and lasts 6 days
+[Generation PDF factures quittances] as [F3] starts at [F1]'s end and lasts 4 days
+[Jalon circuit financier complet] as [J4] happens at [F3]'s end
+[J4] is colored in #2980B9
+
+-- PHASE 6 : Modules avances inter-etablissements (3 sem.) --
+
+[Parc automobile missions entretien] as [P1] starts 2026-05-19 and lasts 6 days
+[Transferts inter-etablissements] as [T1] starts 2026-05-23 and lasts 8 days
+[Notifications et fiches ambulance] as [T2] starts at [T1]'s end and lasts 4 days
+[Jalon demo inter-etablissements] as [J5] happens at [T2]'s end
+[J5] is colored in #2980B9
+
+-- PHASE 7 : Tests integration et securite (2 sem.) --
+
+[Tests fonctionnels par module] as [S1] starts 2026-05-25 and lasts 10 days
+[RBAC Administratif Regisseur Pharmacien] as [S2] starts 2026-05-26 and lasts 5 days
+[Politique mot de passe et audit] as [S3] starts at [S2]'s end and lasts 3 days
+[Jeu de donnees demonstration 4 etabl.] as [S4] starts 2026-05-23 and lasts 6 days
+[Jalon application prete demo] as [J6] happens at [S1]'s end
+[J6] is colored in #27AE60
+
+-- PHASE 8 : Documentation et soutenance (3 sem.) --
+
+[Redaction rapport PFE] as [R1] starts 2026-05-28 and lasts 14 days
+[Diagrammes MERISE UML annexes] as [R2] starts 2026-06-01 and lasts 8 days
+[Preparation demo et oral jury] as [R3] starts 2026-06-08 and lasts 10 days
+[Relecture encadrant et corrections] as [R4] starts at [R1]'s end and lasts 5 days
+
+[SOUTENANCE DEVANT JURY] as [JFIN] happens 2026-06-20
+[JFIN] is colored in #C0392B
+
+' Marquage taches realisees (projet livre)
+[A1] is 100% completed
+[A2] is 100% completed
+[A3] is 100% completed
+[C1] is 100% completed
+[C2] is 100% completed
+[C3] is 100% completed
+[C4] is 100% completed
+[D1] is 100% completed
+[D2] is 100% completed
+[D3] is 100% completed
+[D4] is 100% completed
+[M1] is 100% completed
+[M2] is 100% completed
+[M3] is 100% completed
+[M5] is 100% completed
+[F1] is 100% completed
+[F3] is 100% completed
+[P1] is 100% completed
+[T1] is 100% completed
+[T2] is 100% completed
+[S1] is 100% completed
+[S2] is 100% completed
+[S3] is 100% completed
+[S4] is 100% completed
+[R1] is 100% completed
+[R2] is 100% completed
+
+@endgantt

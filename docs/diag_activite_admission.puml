@@ -1,0 +1,120 @@
+@startuml diag_activite_admission
+!theme plain
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam defaultFontSize 10
+skinparam activity {
+  BackgroundColor #F7FBFF
+  BorderColor #2F5597
+  FontSize 10
+}
+skinparam partition {
+  BackgroundColor #FFFFFF
+  BorderColor #666666
+  FontSize 10
+  FontStyle bold
+}
+skinparam arrowColor #333333
+
+title Diagramme d'activité — Processus d'admission\n(eSanté Maroc — aligné sur AdmissionService & HospitalisationService)
+
+|Agent de Saisie|
+start
+:Rechercher ou ouvrir\nle dossier patient;
+note right
+  PatientService.GetDetailForUserAsync
+  CanAccessPatientIdAsync
+end note
+
+if (Patient identifié ?) then (non)
+  :Créer le patient\n(CIN unique / établissement);
+  note right
+    PatientService.CreateAsync
+    IPP = {CodeEtab}-{Id:D6}
+  end note
+else (oui)
+endif
+
+:Ouvrir le formulaire\nd'admission;
+note right
+  /patients/{id}/admissions/create
+  PatientAdmissionFormPanel
+end note
+
+:Saisir service, unité,\nmotif, type, date,\nmédecin responsable,\ncatégorie débiteur;
+
+if (Données valides ?) then (non)
+  :Afficher message d'erreur;
+  stop
+else (oui)
+endif
+
+|#E8F4FD|AdmissionService|
+:CreateAsync;
+note right
+  Vérifier service / unité / médecins
+  AdmissionDebtorRules.Validate
+  Numéro ADM-{année}-{seq}
+  Statut = **Ouverte**
+  PaymentStatus = Non facturé
+end note
+
+if (Catégorie = Payant direct ?) then (oui)
+  |#E8F8E8|FacturationService|
+  :PreparePayantDirectAdmissionForRegieAsync;
+  note right
+    Prestation catalogue par défaut
+    SyncTotals + génération facture
+  end note
+else (non)
+endif
+
+|Agent de Saisie|
+:Admission enregistrée\n(statut Ouverte);
+
+if (Hospitalisation requise ?) then (non)
+  :Fin du processus\n(consultation ambulatoire\nou suivi administratif);
+  stop
+else (oui)
+endif
+
+|Admin Local|
+note right
+  **PFE** : Admin Local
+  **Code** : Infirmier / Infirmier chef
+  ou Admin (CanCreateStay)
+end note
+
+:Consulter la liste\ndes patients entrants;
+note right
+  ListEntryRequestsAsync
+  Admissions sans séjour actif
+end note
+
+:Sélectionner l'admission\net ouvrir l'entrée patient;
+note right
+  PatientsEntrantsAjouter.razor
+end note
+
+:Saisir date/heure d'entrée,\nmotif, choisir chambre et lit;
+
+if (Lit disponible ?) then (non)
+  :Erreur : lit occupé\nou champs manquants;
+  stop
+else (oui)
+endif
+
+|#E8F4FD|HospitalisationService|
+:CreateStayAsync;
+note right
+  HospitalStay Status = Active
+  HospitalStayMovement
+  (AdmissionToWard)
+end note
+
+|Admin Local|
+:Patient hospitalisé\n(dossier de séjour ouvert);
+stop
+
+@enduml

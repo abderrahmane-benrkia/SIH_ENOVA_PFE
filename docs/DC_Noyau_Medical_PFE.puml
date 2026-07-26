@@ -1,0 +1,216 @@
+@startuml DC_Noyau_Medical_PFE
+' Diagramme de Classes 1/2 — Noyau Métier Médical
+' Source : ApplicationDbContext.OnModelCreating — 15 entités
+' Format : A4 paysage — rapport PFE
+
+left to right direction
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 50
+skinparam ranksep 45
+skinparam classAttributeIconSize 0
+skinparam defaultFontSize 10
+skinparam class {
+  BackgroundColor #FEFEFE
+  BorderColor #2C3E50
+  FontSize 10
+}
+skinparam package {
+  BackgroundColor #F8FAFC
+  BorderColor #5D6D7E
+  FontStyle bold
+}
+
+title Diagramme de Classes — Noyau Métier Médical\n(SIH eSanté Maroc — 15 entités EF Core)
+
+' ── Identité & admission ─────────────────────────────────────────────────────
+together {
+  class Patient {
+    +Id : int <<PK>>
+    --
+    +Ipp : string?
+    +Cin : string
+    +FirstName : string
+    +LastName : string
+    +BirthDate : DateOnly
+    +EtablissementId : int
+  }
+
+  class PatientAdmission {
+    +Id : int <<PK>>
+    --
+    +PatientId : int <<FK>>
+    +AdmissionNumber : string
+    +TypeAdmission : string
+    +RealAdmissionDate : DateOnly
+    +AdmissionStatus : string
+    +TotalGlobal : decimal
+    +PaymentStatus : string
+  }
+}
+
+' ── Dossier de consultation ───────────────────────────────────────────────────
+together {
+  class Consultation {
+    +Id : int <<PK>>
+    --
+    +PatientAdmissionId : int <<FK>>
+    +DoctorId : int <<FK>>
+    +ConsultedAtUtc : DateTime
+    +Motif : string
+    +Diagnostic : string
+    +DecisionCode : string
+  }
+
+  class Prescription {
+    +Id : int <<PK>>
+    --
+    +ConsultationId : int <<FK>>
+  }
+
+  class PrescriptionItem {
+    +Id : int <<PK>>
+    --
+    +PrescriptionId : int <<FK>>
+    +MedicineName : string
+    +Dosage : string
+    +Duration : string
+  }
+
+  class RequestedExam {
+    +Id : int <<PK>>
+    --
+    +ConsultationId : int <<FK>>
+    +Category : string
+    +Description : string
+    +Status : string
+  }
+
+  class SpecialistOpinionRequest {
+    +Id : int <<PK>>
+    --
+    +ConsultationId : int <<FK>>
+    +Reason : string
+    +Status : string
+    +Response : string?
+  }
+}
+
+' ── Hospitalisation ───────────────────────────────────────────────────────────
+together {
+  class HospitalStay {
+    +Id : int <<PK>>
+    --
+    +PatientId : int <<FK>>
+    +PatientAdmissionId : int <<FK>>
+    +RoomCode : string
+    +BedCode : string
+    +EntryDateUtc : DateTime
+    +Status : string
+  }
+
+  class HospitalObservation {
+    +Id : int <<PK>>
+    --
+    +HospitalStayId : int <<FK>>
+    +Category : string
+    +Text : string
+    +CreatedAtUtc : DateTime
+  }
+
+  class HospitalPrescription {
+    +Id : int <<PK>>
+    --
+    +HospitalStayId : int <<FK>>
+    +Section : string
+    +Status : string
+  }
+
+  class HospitalPrescriptionLine {
+    +Id : int <<PK>>
+    --
+    +HospitalPrescriptionId : int <<FK>>
+    +DrugName : string
+    +Dosage : string?
+  }
+
+  class HospitalDischargeSummary {
+    +Id : int <<PK>>
+    --
+    +HospitalStayId : int <<FK>>
+    +ClinicalSummary : string?
+    +Diagnosis : string?
+    +Status : string
+  }
+}
+
+' ── Facturation & encaissement ────────────────────────────────────────────────
+together {
+  class Facture {
+    +Id : int <<PK>>
+    --
+    +FactureNumber : string
+    +PatientAdmissionId : int <<FK>>
+    +PatientId : int <<FK>>
+    +TotalGlobal : decimal
+    +TotalPatient : decimal
+    +Status : string
+  }
+
+  class FactureLine {
+    +Id : int <<PK>>
+    --
+    +FactureId : int <<FK>>
+    +LineOrder : int
+    +Code : string
+    +Label : string
+    +LineTotal : decimal
+  }
+
+  class Encaissement {
+    +Id : int <<PK>>
+    --
+    +FactureId : int? <<FK>>
+    +PatientAdmissionId : int <<FK>>
+    +PatientId : int <<FK>>
+    +Amount : decimal
+    +PaymentMethod : string
+    +Status : string
+    +ReceiptNumber : string?
+  }
+}
+
+' ── Relations EF (uniquement entre classes du diagramme) ─────────────────────
+
+Patient "1" *-- "0..*" PatientAdmission
+
+PatientAdmission "1" o-- "0..*" Consultation
+Consultation "1" *-- "0..1" Prescription
+Prescription "1" *-- "1..*" PrescriptionItem
+Consultation "1" *-- "0..*" RequestedExam
+Consultation "1" *-- "0..*" SpecialistOpinionRequest
+
+Patient "1" o-- "0..*" HospitalStay
+PatientAdmission "1" o-- "0..*" HospitalStay
+HospitalStay "1" *-- "0..*" HospitalObservation
+HospitalStay "1" *-- "0..*" HospitalPrescription
+HospitalPrescription "1" *-- "1..*" HospitalPrescriptionLine
+HospitalStay "1" *-- "0..1" HospitalDischargeSummary
+
+PatientAdmission "1" o-- "0..*" Facture
+Patient "1" o-- "0..*" Facture
+Facture "1" *-- "1..*" FactureLine
+Facture "0..1" o-- "0..*" Encaissement
+PatientAdmission "1" o-- "0..*" Encaissement
+Patient "1" o-- "0..*" Encaissement
+
+legend bottom left
+  |= Symbole |= EF OnDelete |
+  | *-- | Cascade (composition) |
+  | o-- | Restrict / NoAction |
+  |---|
+  | FK hors diagramme : DoctorId, EtablissementId, AuthorUserId… |
+  | Source : ApplicationDbContext.cs |
+endlegend
+
+@enduml

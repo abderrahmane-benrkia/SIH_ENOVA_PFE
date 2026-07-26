@@ -26,9 +26,10 @@ public sealed class HospitalisationService
         var isMed = IsMedecinRole(roleName);
         var isChef = string.Equals(roleName, Rbac.InfirmierChef, StringComparison.OrdinalIgnoreCase);
         var isInf = string.Equals(roleName, Rbac.Infirmier, StringComparison.OrdinalIgnoreCase);
+        var canHospitalizeAdmission = Rbac.CanHospitalizeFromAdmission(roleName);
 
         return new HospitalStayUiPermissions(
-            CanCreateStay: isAdmin || isChef || isInf,
+            CanCreateStay: isAdmin || canHospitalizeAdmission,
             CanTransferOrDischarge: isAdmin || isChef,
             ShowClinicalTabs: isAdmin || isMed || isChef || isInf,
             CanWriteClinical: isAdmin || isMed,
@@ -425,10 +426,17 @@ public sealed class HospitalisationService
         int? treatingId = cmd.TreatingDoctorId ?? admission.TreatingDoctorId;
         if (treatingId is int tid)
         {
-            var docOk = await db.Doctors.AnyAsync(d => d.Id == tid && d.ServiceHospitalId == cmd.ServiceHospitalId, ct);
+            var docOk = await db.Doctors.AsNoTracking()
+                .Where(d => d.Id == tid && d.ServiceHospitalId == cmd.ServiceHospitalId)
+                .Join(
+                    db.Users.AsNoTracking(),
+                    d => d.UserId,
+                    u => u.Id,
+                    (d, u) => u.EtablissementId)
+                .AnyAsync(eid => eid == etabId.Value, ct);
             if (!docOk)
             {
-                return (false, "Médecin traitant invalide pour ce service.", null);
+                return (false, "Médecin traitant invalide pour ce service et cet établissement.", null);
             }
         }
 

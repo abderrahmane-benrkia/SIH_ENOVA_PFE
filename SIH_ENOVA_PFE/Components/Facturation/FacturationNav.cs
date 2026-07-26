@@ -1,6 +1,6 @@
 namespace SIH_ENOVA_PFE.Components.Facturation;
 
-/// <summary>Routes module facturation (aligné Enova — dossier facturation).</summary>
+/// <summary>Routes module facturation.</summary>
 public static class FacturationNav
 {
     public const string Base = "/mod/facturation";

@@ -1,11 +1,14 @@
-@using Microsoft.AspNetCore.Components.Forms
+﻿@using Microsoft.AspNetCore.Components.Forms
 @using SIH_ENOVA_PFE.Services.Admin
+@using SIH_ENOVA_PFE.Services.Ui
+@implements IAsyncDisposable
+@inject ModalDragInterop ModalPortal
 
 @if (IsVisible)
 {
-    <div class="app-modal-overlay" tabindex="-1" role="dialog" aria-modal="true">
+    <div @ref="_overlayRef" class="app-modal-overlay admin-modal-scope" tabindex="-1" role="dialog" aria-modal="true">
         <button type="button" class="app-modal-backdrop" aria-label="Fermer" @onclick="Cancel"></button>
-        <div class="app-modal-root" @onclick:stopPropagation="true">
+        <div @ref="_modalRootRef" class="app-modal-root admin-modal-content app-modal-root--admin-form" @onclick:stopPropagation="true">
             <header class="app-modal-header admin-modal-header">
                 <div>
                     <h2 class="admin-modal-title">@Title</h2>
@@ -18,17 +21,17 @@
                     <DataAnnotationsValidator />
                     <div class="row g-3">
                         <div class="col-md-8">
-                            <label class="form-label">Nom <span class="text-danger">*</span></label>
+                            <label class="form-label">Nom <FormRequiredMark /></label>
                             <InputText class="form-control" @bind-Value="Model.Name" />
                             <ValidationMessage For="@(() => Model.Name)" />
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label">Code <span class="text-danger">*</span></label>
+                            <label class="form-label">Code <FormRequiredMark /></label>
                             <InputText class="form-control" @bind-Value="Model.Code" />
                             <ValidationMessage For="@(() => Model.Code)" />
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Ville <span class="text-danger">*</span></label>
+                            <label class="form-label">Ville <FormRequiredMark /></label>
                             <InputText class="form-control" @bind-Value="Model.City" />
                             <ValidationMessage For="@(() => Model.City)" />
                         </div>
@@ -92,6 +95,24 @@
     [Parameter]
     public EventCallback OnValidSave { get; set; }
 
+    private ElementReference _overlayRef;
+    private ElementReference _modalRootRef;
+    private bool _portaled;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (IsVisible)
+        {
+            await ModalPortal.PrepareCenteredOpenAsync(_overlayRef, _modalRootRef);
+            _portaled = true;
+        }
+        else if (_portaled)
+        {
+            await ModalPortal.TeardownAdminModalAsync(_overlayRef, _modalRootRef);
+            _portaled = false;
+        }
+    }
+
     private async Task SubmitAsync()
     {
         await OnValidSave.InvokeAsync();
@@ -100,5 +121,13 @@
     private async Task Cancel()
     {
         await OnCancel.InvokeAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_portaled)
+        {
+            await ModalPortal.TeardownAdminModalAsync(_overlayRef, _modalRootRef);
+        }
     }
 }

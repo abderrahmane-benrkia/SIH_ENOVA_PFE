@@ -1,0 +1,191 @@
+@startuml
+top to bottom direction
+skinparam shadowing false
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  FontSize 8
+}
+
+title MLD - Domaine 5 : Hospitalisation (8 tables SQL Server)
+
+class "PatientAdmissions" as ADM <<Table>> { **Id** : INT <<PK>> }
+class "Patients" as PAT <<Table>> { **Id** : INT <<PK>> }
+class "Etablissements" as ETAB <<Table>> { **Id** : INT <<PK>> }
+class "ServiceHospitals" as SVC <<Table>> { **Id** : INT <<PK>> }
+class "HospitalUnits" as UNI <<Table>> { **Id** : INT <<PK>> }
+class "Doctors" as DOC <<Table>> { **Id** : INT <<PK>> }
+class "Users" as USR <<Table>> { **Id** : INT <<PK>> }
+
+class "HospitalStays" as SEJ <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  EtablissementId : INT <<FK>> NOT NULL
+  PatientId : INT <<FK>> NOT NULL
+  PatientAdmissionId : INT <<FK>> NOT NULL
+  ServiceHospitalId : INT <<FK>> NOT NULL
+  HospitalUnitId : INT <<FK>> NOT NULL
+  RoomCode : NVARCHAR(40) NOT NULL
+  BedCode : NVARCHAR(40) NOT NULL
+  HospitalizationType : NVARCHAR(60) NOT NULL
+  Motif : NVARCHAR(500) NOT NULL
+  EntryDateUtc : DATETIME2 NOT NULL
+  ExpectedDischargeDateUtc : DATETIME2 NULL
+  ActualDischargeDateUtc : DATETIME2 NULL
+  Status : NVARCHAR(40) NOT NULL
+  TreatingDoctorId : INT <<FK>> NULL
+  CreatedByUserId : INT <<FK>> NOT NULL
+  CreatedAtUtc : DATETIME2 NOT NULL
+  UpdatedAtUtc : DATETIME2 NULL
+  --
+  UK (EtablissementId, RoomCode, BedCode) filtre Status Active
+  IDX (PatientAdmissionId, Status)
+  FK EtablissementId RESTRICT
+  FK PatientId RESTRICT
+  FK PatientAdmissionId RESTRICT
+  FK ServiceHospitalId RESTRICT
+  FK HospitalUnitId RESTRICT
+  FK TreatingDoctorId RESTRICT
+  FK CreatedByUserId RESTRICT
+}
+
+class "HospitalStayMovements" as MVS <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  HospitalStayId : INT <<FK>> NOT NULL
+  MovementType : NVARCHAR(60) NOT NULL
+  FromRoomCode : NVARCHAR(40) NULL
+  FromBedCode : NVARCHAR(40) NULL
+  ToRoomCode : NVARCHAR(40) NULL
+  ToBedCode : NVARCHAR(40) NULL
+  FromServiceHospitalId : INT <<FK>> NULL
+  ToServiceHospitalId : INT <<FK>> NULL
+  OccurredAtUtc : DATETIME2 NOT NULL
+  PerformedByUserId : INT <<FK>> NOT NULL
+  Notes : NVARCHAR(2000) NULL
+  --
+  FK HospitalStayId CASCADE
+  FK FromServiceHospitalId RESTRICT
+  FK ToServiceHospitalId RESTRICT
+  FK PerformedByUserId RESTRICT
+}
+
+class "HospitalObservations" as OBS <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  HospitalStayId : INT <<FK>> NOT NULL
+  AuthorUserId : INT <<FK>> NOT NULL
+  Category : NVARCHAR(40) NOT NULL
+  Text : NVARCHAR(4000) NOT NULL
+  CreatedAtUtc : DATETIME2 NOT NULL
+  --
+  FK HospitalStayId CASCADE
+  FK AuthorUserId RESTRICT
+}
+
+class "HospitalPrescriptions" as PRH <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  HospitalStayId : INT <<FK>> NOT NULL
+  AuthorDoctorId : INT <<FK>> NOT NULL
+  Section : NVARCHAR(40) NOT NULL
+  Status : NVARCHAR(40) NOT NULL
+  CreatedAtUtc : DATETIME2 NOT NULL
+  ValidatedAtUtc : DATETIME2 NULL
+  --
+  FK HospitalStayId CASCADE
+  FK AuthorDoctorId RESTRICT
+}
+
+class "HospitalPrescriptionLines" as LPH <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  HospitalPrescriptionId : INT <<FK>> NOT NULL
+  DrugName : NVARCHAR(200) NOT NULL
+  Dosage : NVARCHAR(120) NULL
+  Route : NVARCHAR(80) NULL
+  Frequency : NVARCHAR(120) NULL
+  Duration : NVARCHAR(120) NULL
+  Notes : NVARCHAR(1000) NULL
+  --
+  FK HospitalPrescriptionId CASCADE
+}
+
+class "HospitalBiologyOrders" as BIO <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  HospitalStayId : INT <<FK>> NOT NULL
+  AuthorDoctorId : INT <<FK>> NOT NULL
+  AnalysisType : NVARCHAR(80) NOT NULL
+  Priority : NVARCHAR(40) NOT NULL
+  Status : NVARCHAR(40) NOT NULL
+  Notes : NVARCHAR(2000) NULL
+  ResultText : NVARCHAR(4000) NULL
+  OrderedAtUtc : DATETIME2 NOT NULL
+  ResultAtUtc : DATETIME2 NULL
+  --
+  FK HospitalStayId CASCADE
+  FK AuthorDoctorId RESTRICT
+}
+
+class "HospitalTransfusions" as TRS <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  HospitalStayId : INT <<FK>> NOT NULL
+  AuthorDoctorId : INT <<FK>> NOT NULL
+  ProductType : NVARCHAR(80) NOT NULL
+  PatientBloodGroup : NVARCHAR(20) NULL
+  PerformedAtUtc : DATETIME2 NOT NULL
+  Incidents : NVARCHAR(2000) NULL
+  Notes : NVARCHAR(2000) NULL
+  --
+  FK HospitalStayId CASCADE
+  FK AuthorDoctorId RESTRICT
+}
+
+class "HospitalDischargeSummaries" as CRH <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  HospitalStayId : INT <<FK>> NOT NULL
+  AuthorDoctorId : INT <<FK>> NOT NULL
+  ClinicalSummary : NVARCHAR(4000) NULL
+  Diagnosis : NVARCHAR(2000) NULL
+  Interventions : NVARCHAR(4000) NULL
+  DischargePrescription : NVARCHAR(4000) NULL
+  Recommendations : NVARCHAR(2000) NULL
+  Orientation : NVARCHAR(500) NULL
+  FollowUpAppointment : NVARCHAR(500) NULL
+  Status : NVARCHAR(40) NOT NULL
+  ValidatedAtUtc : DATETIME2 NULL
+  ValidatedByDoctorId : INT <<FK>> NULL
+  UpdatedAtUtc : DATETIME2 NOT NULL
+  --
+  UK (HospitalStayId)
+  FK HospitalStayId CASCADE
+  FK AuthorDoctorId RESTRICT
+  FK ValidatedByDoctorId RESTRICT
+}
+
+class "VehicleMissions" as MIS <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+}
+
+ADM "1" -- "0..*" SEJ : PatientAdmissionId
+PAT "1" -- "0..*" SEJ : PatientId
+ETAB "1" -- "0..*" SEJ : EtablissementId
+SVC "1" -- "0..*" SEJ : ServiceHospitalId
+UNI "1" -- "0..*" SEJ : HospitalUnitId
+DOC "0..1" -- "0..*" SEJ : TreatingDoctorId
+USR "1" -- "0..*" SEJ : CreatedByUserId
+SEJ "1" -- "0..*" MVS : HospitalStayId
+SEJ "1" -- "0..*" OBS : HospitalStayId
+SEJ "1" -- "0..*" PRH : HospitalStayId
+PRH "1" -- "0..*" LPH : HospitalPrescriptionId
+SEJ "1" -- "0..*" BIO : HospitalStayId
+SEJ "1" -- "0..*" TRS : HospitalStayId
+SEJ "1" -- "0..1" CRH : HospitalStayId
+SEJ "0..1" -- "0..*" MIS : HospitalStayId
+DOC "1" -- "0..*" PRH : AuthorDoctorId
+DOC "1" -- "0..*" BIO : AuthorDoctorId
+DOC "1" -- "0..*" TRS : AuthorDoctorId
+DOC "1" -- "0..*" CRH : AuthorDoctorId
+USR "1" -- "0..*" MVS : PerformedByUserId
+USR "1" -- "0..*" OBS : AuthorUserId
+SVC "0..1" -- "0..*" MVS : FromServiceHospitalId
+SVC "0..1" -- "0..*" MVS : ToServiceHospitalId
+
+@enduml

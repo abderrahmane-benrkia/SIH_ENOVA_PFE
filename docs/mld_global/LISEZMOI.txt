@@ -1,0 +1,45 @@
+MLD Global SIH eSante Maroc - Guide
+=====================================
+
+SGBD : Microsoft SQL Server (EF Core 8)
+Source : ApplicationDbContextModelSnapshot.cs
+
+Fichiers PlantUML (1 diagramme par fichier, compatible PlantText)
+
+00_VUE_GLOBALE.puml
+  Vue synthetique : tables principales + colonnes cles + FK
+
+01_Organisation_Securite.puml  -> 11 tables
+02_Patient_Dossier.puml        ->  4 tables
+03_Admission_Facturation.puml  -> 16 tables
+04_Consultation.puml           ->  5 tables
+05_Hospitalisation.puml        ->  8 tables
+06_Transferts.puml             ->  5 tables
+07_Parc_Auto.puml              ->  4 tables
+
+Total : 53 tables
+
+Legende MLD :
+  PK     = Cle primaire (INT IDENTITY)
+  FK     = Cle etrangere
+  UK     = Contrainte unicite
+  IDX    = Index non unique
+  NN     = NOT NULL
+  CASCADE / RESTRICT / SET NULL / NO ACTION = ON DELETE
+
+Syntaxe relations PlantText :
+  TableA "1" -- "0..*" TableB : NomColonneFK
+
+Coller TOUT le fichier (de @startuml a @enduml) dans PlantText.
+
+PlantText - erreurs a eviter :
+  - skinparam sur plusieurs lignes (pas de ; sur une seule ligne)
+  - alias NOT, MOD, CON = mots reserves PlantUML
+  - utiliser NOTIF, MODUL, CONS a la place
+
+Detail complet colonne par colonne : fichiers 01 a 07.
+
+Relation MCD -> MLD :
+  ENTITE devient TABLE (nom pluriel EF)
+  Attribut devient COLONNE (type SQL Server)
+  Association N:N devient table de jonction (RoleModules, UserModules, etc.)

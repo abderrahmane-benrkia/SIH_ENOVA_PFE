@@ -1,0 +1,35 @@
+@startuml PARC_AUTO_SEQUENCE_FLOTTE
+
+skinparam shadowing false
+skinparam defaultFontSize 12
+autonumber
+
+title Mission ambulance — Parc Automobile
+
+actor "Gestionnaire\nParc Auto" as G
+
+participant "Interface\nParc Auto" as P
+participant "Service\nmissions" as M
+database "Base de\ndonnees" as B
+
+== Creer une mission ==
+
+G -> P : Nouvelle mission ambulance
+P -> M : Enregistrer mission
+M -> B : Verifier vehicule disponible
+M -> B : Creer VehicleMission\n(statut En cours)
+M -> B : Vehicule en mission
+M --> P : Mission creee
+P --> G : Confirmation
+
+== Terminer une mission ==
+
+G -> P : Saisir retour\n(kilometrage, date)
+P -> M : Cloturer mission
+M -> B : Mission terminee
+M -> B : Mettre a jour kilometrage
+M -> B : Vehicule disponible
+M --> P : OK
+P --> G : Mission cloturee
+
+@enduml

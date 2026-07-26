@@ -1,4 +1,4 @@
-/* VitaCore — Module Patients (premium healthcare SaaS) */
+/* eSanté Maroc — module Patients */
 
 .pat-page {
   max-width: 1480px;
@@ -145,6 +145,20 @@
   background: rgba(245, 158, 11, 0.12);
   color: #b45309;
   border: 1px solid rgba(245, 158, 11, 0.35);
+  margin-top: 0.25rem;
+}
+
+.pat-badge-imported {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.1);
+  color: #1d4ed8;
+  border: 1px solid rgba(37, 99, 235, 0.28);
   margin-top: 0.25rem;
 }
 

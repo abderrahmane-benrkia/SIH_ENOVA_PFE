@@ -1,0 +1,69 @@
+@startuml UC_Medecin
+title Cas d'utilisation — Médecin (Medecin)
+
+left to right direction
+skinparam actorStyle awesome
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam defaultFontSize 12
+
+actor "Médecin" as ACT
+
+package "Connexion" {
+  usecase "Se connecter" as UC01
+  usecase "Menu modules" as UC03
+}
+
+package "Patients (lecture)" #DCFCE7 {
+  usecase "Rechercher patient" as UC20
+  usecase "Consulter dossier\n(patients du service)" as UC23
+}
+
+package "Dossier médical consultation" #FEF9C3 {
+  usecase "Patients du jour" as UC50
+  usecase "Session consultation" as UC51
+  usecase "Enregistrer consultation" as UC52
+  usecase "Ordonnance, bilans, avis" as UC53
+  usecase "Rédiger CRH" as UC73
+}
+
+package "Transfert inter-hôpital" #FEE2E2 {
+  usecase "Prescrire transfert" as UC60
+  usecase "Imprimer fiche transfert" as UC61
+}
+
+package "Hospitalisation (clinique)" #FCE7F3 {
+  usecase "Dossier hospitalisé" as UC71
+  usecase "Prescriptions & CRH" as UC72
+  usecase "Pancarte service" as UC75
+}
+
+package "Parc auto (consultation)" #E2E8F0 {
+  usecase "Consulter transferts\net notifications" as UC63
+}
+
+ACT --> UC01
+ACT --> UC03
+ACT --> UC20
+ACT --> UC23
+ACT --> UC50
+ACT --> UC51
+ACT --> UC52
+ACT --> UC53
+ACT --> UC73
+ACT --> UC60
+ACT --> UC61
+ACT --> UC71
+ACT --> UC72
+ACT --> UC75
+ACT --> UC63
+
+note right of ACT
+  **Code** : Rbac.Medecin
+  DossierConsultationModule + HospitalizationModule.
+  Accès patient limité aux admissions
+  dont il est médecin traitant.
+  CanWriteClinical = Medecin + admins.
+end note
+
+@enduml

@@ -1,4 +1,4 @@
-@if (Visible)
+﻿@if (Visible)
 {
     <div class="app-modal-overlay" tabindex="-1" role="dialog" aria-modal="true">
         <button type="button" class="app-modal-backdrop" @onclick="Close"></button>
@@ -10,11 +10,11 @@
             <div class="app-modal-body">
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label class="form-label small">Date sortie <span class="text-danger">*</span></label>
+                        <label class="form-label small">Date sortie <FormRequiredMark /></label>
                         <input type="date" class="form-control form-control-sm" value="@_dateLocal" @onchange="OnDateChange" />
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label small">Type sortie <span class="text-danger">*</span></label>
+                        <label class="form-label small">Type sortie <FormRequiredMark /></label>
                         <select class="form-select form-select-sm" @bind="_dischargeType">
                             <option value="Sortie Simple">Sortie Simple</option>
                             <option value="Décès">Décès</option>

@@ -1,0 +1,211 @@
+@page "/mod/park-auto/notifications-entrantes"
+@attribute [Authorize(Policy = AuthPolicies.ParkAutoModuleAccess)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+@implements IDisposable
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Components.ParkAuto
+@using SIH_ENOVA_PFE.Services.Transfers
+
+@inject ConsultationInterEtabTransferService TransferSvc
+@inject AuthenticationStateProvider AuthState
+@inject NavigationManager Nav
+
+<PageTitle>Actions en attente — Parc Auto</PageTitle>
+
+<section class="pa-page">
+    <header class="pa-banner mb-4">
+        <div>
+            <p class="pa-banner__kicker">Parc Automobile</p>
+            <h1 class="pa-banner__title">Actions en attente</h1>
+            <p class="text-muted small mb-0">
+                Uniquement les transferts nécessitant une intervention. Les éléments traités sont dans l'historique.
+            </p>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <a class="btn btn-outline-warning btn-sm" href="@ParkAutoNav.Transferts">Transferts prescrits</a>
+            <a class="btn btn-outline-primary btn-sm" href="@ParkAutoNav.InitierTransfert">Initier un transfert</a>
+            <a class="btn btn-outline-secondary btn-sm" href="@ParkAutoNav.HistoriqueTransferts">Historique des transferts</a>
+        </div>
+    </header>
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger border-0">@_error</div>
+    }
+    @if (!string.IsNullOrEmpty(_success))
+    {
+        <div class="alert alert-success border-0">@_success</div>
+    }
+
+    @if (_loading)
+    {
+        <p class="text-muted">Chargement…</p>
+    }
+    else if (_items.Count == 0)
+    {
+        <div class="pa-card p-4 text-muted">
+            Aucune action en attente pour votre établissement.
+            <a class="ms-1" href="@ParkAutoNav.HistoriqueTransferts">Consulter l'historique</a>
+        </div>
+    }
+    else
+    {
+        <div class="vstack gap-3">
+            @foreach (var item in _items)
+            {
+                <article class="pa-card p-3 border-warning border-2">
+                    <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+                        <div>
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <span class="badge text-bg-warning">À traiter</span>
+                                <span class="badge text-bg-light text-dark">@item.StatusLabel</span>
+                                @if (!string.IsNullOrEmpty(item.UrgencyLabel))
+                                {
+                                    <span class="badge text-bg-secondary">@item.UrgencyLabel</span>
+                                }
+                            </div>
+                            <h2 class="h6 mb-1">@item.Title</h2>
+                            <p class="small mb-2">@item.Summary</p>
+                            <ul class="small text-muted mb-0 list-unstyled">
+                                <li><strong>Patient :</strong> @item.PatientName (CIN @item.PatientCin)</li>
+                                <li><strong>@(item.IsOriginPerspective ? "Destination" : "Provenance") :</strong> @item.CounterpartyLabel</li>
+                                <li><strong>Mis à jour :</strong> @item.SortAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</li>
+                            </ul>
+                        </div>
+                        <div class="d-flex flex-column gap-2">
+                            @if (item.ActionKind == ParkTransferInboxActionKinds.AwaitingServiceAlert)
+                            {
+                                <button type="button"
+                                        class="btn btn-sm btn-warning"
+                                        disabled="@(_busyTransferId == item.TransferId)"
+                                        @onclick="() => ConfirmHandoffAsync(item.TransferId)">
+                                    @if (_busyTransferId == item.TransferId)
+                                    {
+                                        <span>En cours…</span>
+                                    }
+                                    else
+                                    {
+                                        <span>@item.PrimaryActionLabel</span>
+                                    }
+                                </button>
+                                <a class="btn btn-sm btn-outline-secondary" href="@ParkAutoNav.HistoriqueTransferts?transferId=@item.TransferId">Détail</a>
+                            }
+                            else
+                            {
+                                <a class="btn btn-sm btn-warning" href="@item.PrimaryActionHref">@item.PrimaryActionLabel</a>
+                            }
+                        </div>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private List<ParkTransferInboxItemDto> _items = new();
+    private bool _loading = true;
+    private string? _error;
+    private string? _success;
+    private int? _busyTransferId;
+    private CancellationTokenSource? _pollCts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ReloadAsync();
+
+        var uri = Nav.ToAbsoluteUri(Nav.Uri);
+        if (Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query)
+            .TryGetValue("handoff", out var handoffVal)
+            && int.TryParse(handoffVal, out var transferId))
+        {
+            await ConfirmHandoffAsync(transferId);
+            Nav.NavigateTo(ParkAutoNav.NotificationsEntrantes, replace: true);
+        }
+
+        _pollCts = new CancellationTokenSource();
+        _ = PollLoopAsync(_pollCts.Token);
+    }
+
+    private async Task ConfirmHandoffAsync(int transferId)
+    {
+        _busyTransferId = transferId;
+        _error = null;
+        _success = null;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            var (ok, err) = await TransferSvc.ConfirmLogisticHandoffAsync(
+                new ConfirmLogisticHandoffCommand { TransferId = transferId },
+                state.User);
+            if (!ok)
+            {
+                _error = err ?? "Impossible de clôturer le circuit logistique.";
+            }
+            else
+            {
+                _success = "Notification traitée — alertez oralement le service clinique pour la réception du patient.";
+                await ReloadAsync(silent: true);
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busyTransferId = null;
+        }
+    }
+
+    private async Task PollLoopAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(30), ct);
+                await InvokeAsync(async () =>
+                {
+                    await ReloadAsync(silent: true);
+                    StateHasChanged();
+                });
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+        }
+    }
+
+    private async Task ReloadAsync(bool silent = false)
+    {
+        if (!silent)
+        {
+            _loading = true;
+        }
+
+        _error = null;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            _items = (await TransferSvc.ListParkAutoInboxAsync(state.User)).ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _pollCts?.Cancel();
+        _pollCts?.Dispose();
+    }
+}

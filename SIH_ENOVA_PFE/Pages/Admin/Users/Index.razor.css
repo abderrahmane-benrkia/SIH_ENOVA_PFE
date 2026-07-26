@@ -1,9 +1,16 @@
 .um-page {
     min-width: 0;
     max-width: 100%;
+    width: 100%;
     padding: clamp(0.75rem, 2vw, 1.25rem) 0 clamp(1rem, 2.5vw, 2rem);
     background: linear-gradient(160deg, #f8fbff 0%, #eef4ff 100%);
     border-radius: 1.5rem;
+    overflow-x: clip;
+}
+
+.ds-shell--facturation .ds-content .um-page,
+.ds-content .um-page {
+    max-width: 100%;
 }
 
 .um-hero {
@@ -108,14 +115,14 @@
     border: 1px solid rgba(148, 163, 184, 0.28);
     border-radius: 22px;
     box-shadow: 0 20px 60px rgba(15, 23, 42, 0.08);
-    overflow: hidden;
+    overflow: visible;
+    min-width: 0;
 }
 
 .um-toolbar {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(16rem, 1fr) auto;
     align-items: center;
-    justify-content: space-between;
     gap: 0.75rem 1rem;
     padding: 1rem 1rem 0.75rem;
     border-bottom: 1px solid rgba(148, 163, 184, 0.22);
@@ -173,16 +180,117 @@
 }
 
 /* ===== Table ===== */
-.um-table {
+.um-table-scroll {
+    display: block;
     width: 100%;
-    overflow: auto;
+    max-width: 100%;
+    margin: 0 0 1rem;
+    padding: 0 0.75rem 0.85rem;
+    overflow-x: auto;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-gutter: stable;
+}
+
+.um-table-scroll:focus-visible {
+    outline: 2px solid rgba(37, 99, 235, 0.45);
+    outline-offset: 2px;
+}
+
+.um-table-grid {
+    width: 100%;
+    min-width: 920px;
+    margin-bottom: 0;
+    table-layout: fixed;
+}
+
+.um-table-grid th,
+.um-table-grid td {
+    vertical-align: middle;
+    padding: 0.65rem 0.75rem;
+    white-space: nowrap;
+}
+
+.um-table-grid td.um-td-actions,
+.um-table-grid th.um-th-actions {
+    width: 7.5rem;
+    min-width: 7.5rem;
+    max-width: 7.5rem;
+    text-align: center;
+}
+
+.um-service-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    max-width: 14rem;
+    white-space: normal;
+}
+
+.um-service-cell__unit {
+    font-size: 0.8rem;
+    color: #64748b;
+}
+
+.um-role-badge {
+    display: inline-block;
+    max-width: 100%;
+    padding: 0.28rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #1e40af;
+    background: rgba(37, 99, 235, 0.1);
+    border: 1px solid rgba(37, 99, 235, 0.2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.um-modules-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.75rem;
+    padding: 0.2rem 0.45rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: #0f172a;
+    background: rgba(148, 163, 184, 0.15);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.um-email {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.875rem;
+    color: #334155;
+}
+
+.um-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    justify-content: flex-end;
+    align-items: center;
+    min-width: 16rem;
+}
+
+.um-actions .btn {
+    white-space: nowrap;
+    border-radius: 12px;
+    flex: 0 0 auto;
 }
 
 .um-name {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    min-width: 240px;
+    min-width: 0;
 }
 
 .um-avatar {
@@ -296,17 +404,36 @@
 
 /* Reset password — compact, responsive dialog */
 .um-reset-overlay {
-    align-items: flex-start;
+    align-items: center !important;
+    justify-content: center;
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
+    padding: max(1rem, env(safe-area-inset-top, 0px))
+        max(1rem, env(safe-area-inset-right, 0px))
+        max(1rem, env(safe-area-inset-bottom, 0px))
+        max(1rem, env(safe-area-inset-left, 0px));
 }
 
 .um-modal--reset {
-    width: min(26rem, calc(100vw - 2 * var(--app-modal-pad, 1rem)));
-    max-width: 100%;
-    margin-block: auto;
+    width: min(26rem, calc(100vw - 2 * var(--app-modal-pad, 1rem))) !important;
+    max-width: calc(100vw - 2rem) !important;
+    max-height: min(88dvh, calc(100dvh - 2rem));
+    margin: auto;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.um-modal--reset .um-modal__body--reset {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.um-modal--reset .um-modal__foot--reset {
     flex-shrink: 0;
 }
 
@@ -432,5 +559,23 @@
 @media (max-width: 720px) {
     .um-hero { flex-direction: column; align-items: flex-start; }
     .um-stats { grid-template-columns: 1fr; }
+    .um-toolbar { grid-template-columns: 1fr; }
+    .um-search { max-width: none; flex: 1 1 auto; }
+    .um-toolbar__actions { width: 100%; justify-content: stretch; }
+    .um-toolbar__actions .btn { flex: 1 1 auto; }
+    .um-table-grid td.um-td-actions,
+    .um-table-grid th.um-th-actions {
+        position: static;
+        box-shadow: none;
+        min-width: 0;
+    }
+    .um-actions {
+        min-width: 0;
+        justify-content: flex-start;
+    }
+}
+
+@media (max-width: 1100px) {
+    .um-panel { margin-inline: 0.75rem; }
 }
 

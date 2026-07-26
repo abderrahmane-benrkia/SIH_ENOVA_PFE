@@ -144,6 +144,22 @@
     width: 100%;
 }
 
+.menu-page--compact {
+    min-height: calc(100dvh - 7.5rem);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.menu-page--park-auto .menu-page__head {
+    margin-bottom: 2rem;
+}
+
+.menu-page--park-auto .menu-grid--balanced.menu-grid--count-1 {
+    max-width: 300px;
+    margin-inline: auto;
+}
+
 .menu-page__head {
     margin-bottom: 1.5rem;
     text-align: center;
@@ -206,12 +222,25 @@
 .menu-grid--balanced {
     grid-template-columns: repeat(auto-fit, minmax(240px, 280px));
     justify-content: center;
+    justify-items: center;
     max-width: 980px;
     margin-left: auto;
     margin-right: auto;
+    align-content: center;
 }
 
-/* ========= Carte AdminLocal (raccourci premium) ========= */
+.menu-grid--balanced.menu-grid--count-2 {
+    grid-template-columns: repeat(2, minmax(240px, 280px));
+    max-width: 620px;
+    gap: 1.5rem;
+}
+
+.menu-grid--balanced.menu-grid--count-1 {
+    grid-template-columns: minmax(240px, 280px);
+    max-width: 320px;
+}
+
+/* ========= Carte AdminLocal ========= */
 .menu-admin {
     margin: 0 auto 1.35rem;
     max-width: 1040px;
@@ -308,9 +337,16 @@
         grid-template-columns: 1fr;
     }
 
-    .menu-grid--balanced {
+    .menu-grid--balanced,
+    .menu-grid--balanced.menu-grid--count-2,
+    .menu-grid--balanced.menu-grid--count-1 {
         grid-template-columns: 1fr;
         max-width: 440px;
+    }
+
+    .menu-page--compact {
+        min-height: auto;
+        justify-content: flex-start;
     }
 }
 

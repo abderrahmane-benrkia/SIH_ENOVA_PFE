@@ -3,13 +3,13 @@
 
 <div class="hos-panel hos-amb-history">
     <div class="hos-panel__head">
-        <h2 class="hos-panel__title">Historique des transferts ambulanciers</h2>
+        <h2 class="hos-panel__title">État du transport ambulance</h2>
         <span class="hos-badge hos-badge--info">@Missions.Count mission(s)</span>
     </div>
 
     @if (Missions.Count == 0)
     {
-        <p class="text-muted small mb-0">Aucun transfert ambulancier enregistré pour ce séjour.</p>
+        <p class="text-muted small mb-0">Aucune mission ambulance liée à ce séjour. La création des missions relève du module Parc Automobile.</p>
     }
     else
     {

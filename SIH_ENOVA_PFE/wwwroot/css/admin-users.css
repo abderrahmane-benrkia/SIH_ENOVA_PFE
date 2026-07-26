@@ -1,0 +1,220 @@
+/* Administration — liste utilisateurs */
+
+.um-page .um-panel {
+  overflow: visible !important;
+}
+
+.um-page .um-toolbar {
+  display: grid;
+  grid-template-columns: minmax(16rem, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+@media (max-width: 720px) {
+  .um-page .um-toolbar {
+    grid-template-columns: 1fr;
+  }
+
+  .um-page .um-toolbar__actions {
+    width: 100%;
+  }
+
+  .um-page .um-toolbar__actions .btn {
+    flex: 1 1 auto;
+  }
+}
+
+.um-page .um-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto !important;
+  overflow-y: visible !important;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 0.75rem 1rem;
+}
+
+.um-page .um-table-grid {
+  width: 100%;
+  min-width: 920px;
+  table-layout: fixed;
+}
+
+.um-page .um-table-grid th,
+.um-page .um-table-grid td {
+  vertical-align: middle;
+  overflow: visible;
+}
+
+.um-page .um-table-grid th:nth-child(1),
+.um-page .um-table-grid td:nth-child(1) {
+  width: 22%;
+}
+
+.um-page .um-table-grid th:nth-child(2),
+.um-page .um-table-grid td:nth-child(2) {
+  width: 11%;
+}
+
+.um-page .um-table-grid th:nth-child(3),
+.um-page .um-table-grid td:nth-child(3) {
+  width: 20%;
+  white-space: normal;
+}
+
+.um-page .um-table-grid th:nth-child(4),
+.um-page .um-table-grid td:nth-child(4) {
+  width: 5%;
+}
+
+.um-page .um-table-grid th:nth-child(5),
+.um-page .um-table-grid td:nth-child(5) {
+  width: 22%;
+  white-space: normal;
+}
+
+.um-page .um-table-grid th:nth-child(6),
+.um-page .um-table-grid td:nth-child(6) {
+  width: 9%;
+}
+
+.um-page .um-table-grid th:nth-child(7),
+.um-page .um-table-grid td:nth-child(7) {
+  width: 11%;
+}
+
+.um-page .um-col-email-h {
+  max-width: none;
+}
+
+.um-page .um-email {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+  font-size: 0.875rem;
+  color: #334155;
+}
+
+.um-page .um-th-actions,
+.um-page .um-td-actions {
+  width: 7.5rem;
+  min-width: 7.5rem;
+  max-width: 7.5rem;
+  text-align: center;
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: #fff;
+  box-shadow: -6px 0 12px rgba(15, 23, 42, 0.06);
+}
+
+.um-page .um-table-grid thead .um-th-actions {
+  background: #f8fafc;
+  z-index: 3;
+}
+
+.um-page .um-table-grid tbody tr.um-row-menu-open {
+  position: relative;
+  z-index: 40;
+}
+
+.um-page .um-table-grid tbody tr.um-row-menu-open .um-td-actions {
+  z-index: 41;
+  overflow: visible;
+  box-shadow: -8px 0 16px rgba(15, 23, 42, 0.1);
+}
+
+.um-page .um-action-menu-wrap {
+  position: relative;
+  display: inline-block;
+  z-index: 1;
+}
+
+.um-page .um-action-menu-btn {
+  min-width: 6.5rem;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 0.8125rem;
+}
+
+.um-page .um-action-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10600;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: default;
+}
+
+.um-page .um-action-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 10610;
+  min-width: 12.5rem;
+  margin: 0;
+  padding: 0.35rem;
+  list-style: none;
+  background: #fff;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 14px;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.18);
+}
+
+.um-page .um-action-menu__item {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #0f172a;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.um-page .um-action-menu__item:hover {
+  background: rgba(37, 99, 235, 0.08);
+  color: #1d4ed8;
+}
+
+.um-page .um-action-menu__item--danger {
+  color: #b91c1c;
+}
+
+.um-page .um-action-menu__item--danger:hover {
+  background: rgba(239, 68, 68, 0.1);
+}
+
+.um-page .um-action-menu__item--success {
+  color: #15803d;
+}
+
+.um-page .um-action-menu__item--success:hover {
+  background: rgba(34, 197, 94, 0.12);
+}
+
+@media (max-width: 991.98px) {
+  .um-page .um-table-grid {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .um-page .um-col-email-h {
+    display: none;
+  }
+
+  .um-page .um-th-actions,
+  .um-page .um-td-actions {
+    position: static;
+    box-shadow: none;
+  }
+}

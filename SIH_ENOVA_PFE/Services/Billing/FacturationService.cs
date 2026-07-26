@@ -35,8 +35,18 @@ public sealed class FacturationService
         return Rbac.IsIn(r, Rbac.FacturationGestionBillingRoles) || Rbac.IsIn(r, Rbac.RegieModule);
     }
 
+    private static bool CanViewFactureDocuments(ClaimsPrincipal user) =>
+        CanUseFacturationModule(user) || ModuleAccessAuthorization.CanAccessRegieModule(user);
+
     private static bool CanGenerate(ClaimsPrincipal user) =>
-        Rbac.IsIn(RoleOf(user), Rbac.FacturationGestionBillingRoles);
+        Rbac.CanGenerateFacture(RoleOf(user));
+
+    /// <summary>Préparation automatique payant direct — agent SAA uniquement (pas le régisseur).</summary>
+    private static bool CanPreparePayantDirectRegie(ClaimsPrincipal user)
+    {
+        var r = RoleOf(user);
+        return Rbac.CanGenerateFacture(r) || Rbac.IsIn(r, Rbac.AdmissionsModule);
+    }
 
     public async Task<bool> EnsureEtablissementAccessAsync(int etablissementId, ClaimsPrincipal user, CancellationToken ct = default)
     {
@@ -214,9 +224,10 @@ public sealed class FacturationService
         int patientId,
         ClaimsPrincipal user,
         FactureGenerationKind kind,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool payantDirectRegieFlow = false)
     {
-        if (!CanGenerate(user))
+        if (!CanGenerate(user) && !(payantDirectRegieFlow && CanPreparePayantDirectRegie(user)))
         {
             return (false, "Droits insuffisants pour générer une facture.", null);
         }
@@ -248,6 +259,13 @@ public sealed class FacturationService
         if (admission is null)
         {
             return (false, "Admission introuvable.", null);
+        }
+
+        if (payantDirectRegieFlow
+            && !CanGenerate(user)
+            && !string.Equals(admission.DebtorType, AdmissionDebtorCategories.PayantDirect, StringComparison.Ordinal))
+        {
+            return (false, "Génération réservée aux admissions payant direct.", null);
         }
 
         if (string.Equals(admission.AdmissionStatus, AdmissionWorkflowStatuses.Annulee, StringComparison.Ordinal))
@@ -429,7 +447,7 @@ public sealed class FacturationService
         ClaimsPrincipal user,
         CancellationToken ct = default)
     {
-        if (!CanGenerate(user))
+        if (!CanGenerate(user) && !CanPreparePayantDirectRegie(user))
         {
             return;
         }
@@ -460,7 +478,7 @@ public sealed class FacturationService
             return;
         }
 
-        await TryGenerateFactureAsync(admissionId, patientId, user, ct);
+        await TryGenerateFactureAsync(admissionId, patientId, user, FactureGenerationKind.Final, ct, payantDirectRegieFlow: true);
     }
 
     /// <summary>Admissions payant direct sans prestation (TotalGlobal = 0).</summary>
@@ -523,7 +541,7 @@ public sealed class FacturationService
         ClaimsPrincipal user,
         CancellationToken ct = default)
     {
-        if (!CanGenerate(user))
+        if (!CanPreparePayantDirectRegie(user))
         {
             return (false, "Droits insuffisants pour préparer l'encaissement.");
         }
@@ -593,7 +611,13 @@ public sealed class FacturationService
 
         if (!hasActiveFacture)
         {
-            var (ok, err, _) = await TryGenerateFactureAsync(admissionId, patientId, user, ct);
+            var (ok, err, _) = await TryGenerateFactureAsync(
+                admissionId,
+                patientId,
+                user,
+                FactureGenerationKind.Final,
+                ct,
+                payantDirectRegieFlow: true);
             if (!ok)
             {
                 return (false, err ?? "Facture non générée.");
@@ -601,6 +625,63 @@ public sealed class FacturationService
         }
 
         return (true, null);
+    }
+
+    public async Task<int?> GetActiveFactureIdForAdmissionAsync(
+        int admissionId,
+        ClaimsPrincipal user,
+        CancellationToken ct = default)
+    {
+        if (!CanAccessRegieModule(user))
+        {
+            return null;
+        }
+
+        var etabId = await _patientService.ResolveEffectiveEstablishmentIdAsync(user, ct);
+        if (etabId is null)
+        {
+            return null;
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await db.Factures.AsNoTracking()
+            .Where(f =>
+                f.PatientAdmissionId == admissionId
+                && f.EtablissementId == etabId.Value
+                && (f.Status == FactureStatuses.Generee
+                    || f.Status == FactureStatuses.PayeePartiellement
+                    || f.Status == FactureStatuses.Payee))
+            .OrderByDescending(f => f.DateCreation)
+            .Select(f => (int?)f.Id)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    private static bool CanAccessRegieModule(ClaimsPrincipal user) =>
+        ModuleAccessAuthorization.CanAccessRegieModule(user)
+        || CanPreparePayantDirectRegie(user);
+
+    public async Task<FactureDetailDto?> GetFactureDetailForRegieConsultationAsync(
+        int factureId,
+        ClaimsPrincipal user,
+        CancellationToken ct = default)
+    {
+        if (!CanViewFactureDocuments(user))
+        {
+            return null;
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var f = await db.Factures.AsNoTracking()
+            .Where(x => x.Id == factureId)
+            .Select(x => new { x.Id, x.EtablissementId })
+            .FirstOrDefaultAsync(ct);
+
+        if (f is null || !await EnsureEtablissementAccessAsync(f.EtablissementId, user, ct))
+        {
+            return null;
+        }
+
+        return await LoadFactureDetailCoreAsync(db, factureId, ct);
     }
 
     public async Task<FactureDetailDto?> GetFactureDetailAsync(int factureId, ClaimsPrincipal user, CancellationToken ct = default)
@@ -677,12 +758,19 @@ public sealed class FacturationService
                 PatientFirst = f.Patient!.FirstName,
                 PatientLast = f.Patient.LastName,
                 PatientCin = f.Patient.Cin,
+                PatientIdentityType = f.Patient.IdentityType,
+                PatientIdentityReference = f.Patient.IdentityReference,
                 PatientBirth = f.Patient.BirthDate,
                 EtabName = f.Etablissement!.Name,
                 EtabCity = f.Etablissement.City,
                 EtabPhone = f.Etablissement.Phone,
+                EtabAddress = f.Etablissement.Address,
+                PatientIpp = f.Patient.Ipp,
                 AdmNum = f.PatientAdmission!.AdmissionNumber,
                 AdmDate = f.PatientAdmission.RealAdmissionDate,
+                AdmClosedAtUtc = f.PatientAdmission.ClosedAtUtc,
+                AdmType = f.PatientAdmission.TypeAdmission,
+                AdmPaymentStatus = f.PatientAdmission.PaymentStatus,
                 f.PatientAdmission.DebtorType,
                 f.PatientAdmission.Convention,
                 f.PatientAdmission.Organisme,
@@ -743,13 +831,22 @@ public sealed class FacturationService
             EtablissementPhone = head.EtabPhone,
             PatientId = head.PatientId,
             PatientName = ($"{head.PatientFirst} {head.PatientLast}").Trim(),
-            PatientCin = head.PatientCin,
+            PatientCin = PatientIdentityRules.FormatDisplay(
+                head.PatientIdentityType,
+                head.PatientCin,
+                head.PatientIdentityReference,
+                head.PatientIpp),
             PatientBirthDate = head.PatientBirth,
             AdmissionId = head.PatientAdmissionId,
             AdmissionNumber = head.AdmNum,
             AdmissionDate = head.AdmDate,
+            AdmissionClosedAtUtc = head.AdmClosedAtUtc,
+            TypeAdmission = head.AdmType,
+            PaymentStatus = head.AdmPaymentStatus,
             DebtorSummary = string.Join(" · ", parts),
             Organisme = head.Organisme,
+            PatientIpp = head.PatientIpp,
+            EtablissementAddress = head.EtabAddress,
             Lines = lines,
         };
     }
@@ -759,12 +856,13 @@ public sealed class FacturationService
         ClaimsPrincipal user,
         CancellationToken ct = default)
     {
-        if (!CanUseFacturationModule(user))
+        if (!CanViewFactureDocuments(user))
         {
             return (false, null, null, "Accès refusé.");
         }
 
-        var detail = await GetFactureDetailAsync(factureId, user, ct);
+        var detail = await GetFactureDetailForRegieConsultationAsync(factureId, user, ct)
+            ?? await GetFactureDetailAsync(factureId, user, ct);
         if (detail is null)
         {
             return (false, null, null, "Facture introuvable.");
@@ -867,6 +965,11 @@ public sealed class FacturationService
                     .OrderByDescending(f => f.Id)
                     .Select(f => (int?)f.Id)
                     .FirstOrDefault(),
+                LatestStatus = db.Factures.AsNoTracking()
+                    .Where(f => f.PatientAdmissionId == a.Id)
+                    .OrderByDescending(f => f.Id)
+                    .Select(f => f.Status)
+                    .FirstOrDefault(),
             })
             .ToListAsync(ct);
 
@@ -884,6 +987,7 @@ public sealed class FacturationService
             PaymentStatus = r.PaymentStatus,
             HasActiveFacture = r.Blocking,
             LatestFactureId = r.LatestId,
+            LatestFactureStatus = r.LatestStatus ?? string.Empty,
         });
     }
 

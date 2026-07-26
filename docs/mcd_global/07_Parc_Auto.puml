@@ -1,0 +1,114 @@
+@startuml
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 9
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+
+title MCD - Domaine 7 : Parc automobile
+
+entity ETABLISSEMENT {
+  * Id : ENTIER <<PK>>
+  --
+  Nom : TEXTE(200)
+  Code : TEXTE(50)
+  Ville : TEXTE(120)
+  EstActif : BOOLEEN
+}
+
+entity PATIENT {
+  * Id : ENTIER <<PK>>
+  --
+  o IPP : TEXTE(40)
+  Prenom : TEXTE(80)
+  Nom : TEXTE(80)
+  Cin : TEXTE(20)
+}
+
+entity SEJOUR_HOSPITALISATION {
+  * Id : ENTIER <<PK>>
+  --
+  PatientId : ENTIER <<FK>>
+  AdmissionId : ENTIER <<FK>>
+  DateEntreeUtc : DATE_HEURE
+  Statut : TEXTE(40)
+}
+
+entity VEHICULE {
+  * Id : ENTIER <<PK>>
+  --
+  EtablissementId : ENTIER <<FK>>
+  Matricule : TEXTE(20)
+  Type : TEXTE(40)
+  Marque : TEXTE(60)
+  Modele : TEXTE(60)
+  Annee : ENTIER
+  Kilometrage : ENTIER
+  Statut : TEXTE(40)
+  TypeCarburant : TEXTE(30)
+  DateDernierEntretien : DATE
+  DateExpirationAssurance : DATE
+  DateExpirationVisiteTechnique : DATE
+  Notes : TEXTE(2000)
+  DateCreation : DATE_HEURE
+}
+
+entity MISSION_VEHICULE {
+  * Id : ENTIER <<PK>>
+  --
+  VehiculeId : ENTIER <<FK>>
+  o SejourHospitalisationId : ENTIER <<FK>>
+  o PatientId : ENTIER <<FK>>
+  o EtablissementOrigineId : ENTIER <<FK>>
+  o EtablissementDestinationId : ENTIER <<FK>>
+  MotifTransfert : TEXTE(500)
+  NomChauffeur : TEXTE(120)
+  NomPatient : TEXTE(160)
+  Destination : TEXTE(200)
+  DateDepart : DATE_HEURE
+  DateRetour : DATE_HEURE
+  KilometrageDepart : ENTIER
+  KilometrageRetour : ENTIER
+  Priorite : TEXTE(20)
+  Statut : TEXTE(20)
+  Notes : TEXTE(2000)
+}
+
+entity MAINTENANCE {
+  * Id : ENTIER <<PK>>
+  --
+  VehiculeId : ENTIER <<FK>>
+  TypeMaintenance : TEXTE(80)
+  Description : TEXTE(500)
+  Cout : DECIMAL
+  DateMaintenance : DATE
+  DateProchaineMaintenance : DATE
+  NomPrestataire : TEXTE(120)
+  Statut : TEXTE(20)
+}
+
+entity CARNET_CARBURANT {
+  * Id : ENTIER <<PK>>
+  --
+  VehiculeId : ENTIER <<FK>>
+  Quantite : DECIMAL
+  Prix : DECIMAL
+  Station : TEXTE(120)
+  NomChauffeur : TEXTE(120)
+  DateRavitaillement : DATE_HEURE
+  Kilometrage : ENTIER
+}
+
+ETABLISSEMENT ||--o{ VEHICULE : possede
+VEHICULE ||--o{ MISSION_VEHICULE : effectue
+VEHICULE ||--o{ MAINTENANCE : subit
+VEHICULE ||--o{ CARNET_CARBURANT : enregistre
+PATIENT |o--o{ MISSION_VEHICULE : transporte
+SEJOUR_HOSPITALISATION |o--o{ MISSION_VEHICULE : concerne
+ETABLISSEMENT |o--o{ MISSION_VEHICULE : origine
+ETABLISSEMENT |o--o{ MISSION_VEHICULE : destination
+
+@enduml

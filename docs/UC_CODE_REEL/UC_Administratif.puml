@@ -1,0 +1,59 @@
+@startuml UC_Administratif
+title Cas d'utilisation — Agent de saisie (Administratif)
+
+left to right direction
+skinparam actorStyle awesome
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam defaultFontSize 12
+
+actor "Agent de saisie\n(Administratif)" as ACT
+
+package "Connexion" {
+  usecase "Se connecter" as UC01
+  usecase "Menu modules" as UC03
+}
+
+package "Patients" #DCFCE7 {
+  usecase "Rechercher patient" as UC20
+  usecase "Créer patient" as UC21
+  usecase "Modifier patient" as UC22
+  usecase "Consulter dossier" as UC23
+  usecase "Importer dossier\ninter-hôpital" as UC24
+}
+
+package "Admissions & facturation" #BBF7D0 {
+  usecase "Créer admission" as UC30
+  usecase "Modifier / annuler\nadmission" as UC31
+  usecase "Saisir prestations" as UC33
+  usecase "Suivre dossier\nfacturation" as UC34
+  usecase "Clôturer admission" as UC32
+}
+
+package "Parc auto (si module assigné)" #E2E8F0 {
+  usecase "Affecter ambulance\n(transfert prescrit)" as UC62
+}
+
+ACT --> UC01
+ACT --> UC03
+ACT --> UC20
+ACT --> UC21
+ACT --> UC22
+ACT --> UC23
+ACT --> UC24
+ACT --> UC30
+ACT --> UC31
+ACT --> UC33
+ACT --> UC34
+ACT --> UC32
+ACT --> UC62
+
+note right of ACT
+  **Code** : Rbac.Administratif (alias AgentDeSaisie).
+  **Profil AgentSaisie** : AgentHttpAccess bloque
+  régie, DMC, hospitalisation, park-auto (sauf si autre profil).
+  **Ne génère pas** facture (FacturationGestionBillingRoles).
+  **N'encaisse pas** (Regisseur uniquement).
+end note
+
+@enduml

@@ -1,0 +1,250 @@
+@page "/mod/park-auto/historique-transferts"
+@attribute [Authorize(Policy = AuthPolicies.ParkAutoModuleAccess)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Components.ParkAuto
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Security
+@using SIH_ENOVA_PFE.Services.Transfers
+
+@inject ConsultationInterEtabTransferService TransferSvc
+@inject AuthenticationStateProvider AuthState
+
+<PageTitle>Historique des transferts — Parc Auto</PageTitle>
+
+<section class="pa-page">
+    <header class="pa-banner mb-4">
+        <div>
+            <p class="pa-banner__kicker">Parc Automobile</p>
+            <h1 class="pa-banner__title">Historique des transferts</h1>
+            <p class="text-muted small mb-0">
+                Transferts traités, refusés, en cours ou clôturés. Les actions en attente sont dans la boîte de réception.
+            </p>
+        </div>
+        <a class="btn btn-outline-warning btn-sm" href="@ParkAutoNav.NotificationsEntrantes">Actions en attente</a>
+    </header>
+
+    <div class="pa-card p-3 mb-4">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-2">
+                <label class="form-label small">Du</label>
+                <input type="date" class="form-control form-control-sm" @bind="_fromDate" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">Au</label>
+                <input type="date" class="form-control form-control-sm" @bind="_toDate" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">Patient</label>
+                <InputText class="form-control form-control-sm" @bind-Value="_patientQuery" placeholder="Nom ou CIN" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">HP émetteur</label>
+                <InputText class="form-control form-control-sm" @bind-Value="_originQuery" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">HP destination</label>
+                <InputText class="form-control form-control-sm" @bind-Value="_destQuery" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">Statut</label>
+                <select class="form-select form-select-sm" @bind="_statusFilter">
+                    <option value="">Tous</option>
+                    @foreach (var s in _statusOptions)
+                    {
+                        <option value="@s.Key">@s.Label</option>
+                    }
+                </select>
+            </div>
+            <div class="col-12">
+                <button type="button" class="btn btn-primary btn-sm" disabled="@_loading" @onclick="ReloadAsync">Filtrer</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm ms-1" @onclick="ResetFiltersAsync">Réinitialiser</button>
+            </div>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger border-0">@_error</div>
+    }
+
+    @if (_loading)
+    {
+        <p class="text-muted">Chargement…</p>
+    }
+    else if (_rows.Count == 0)
+    {
+        <div class="pa-card p-4 text-muted">Aucun transfert ne correspond aux critères.</div>
+    }
+    else
+    {
+        <div class="table-responsive pa-card">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Date</th>
+                        <th>Patient</th>
+                        <th>Émetteur</th>
+                        <th>Destination</th>
+                        <th>Statut</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in _rows)
+                    {
+                        <tr>
+                            <td class="small">@row.InitiatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>
+                                <strong>@row.PatientName</strong>
+                                <div class="small text-muted">@row.PatientCin</div>
+                            </td>
+                            <td class="small">@row.OriginName (@row.OriginCity)</td>
+                            <td class="small">@row.DestinationName (@row.DestinationCity)</td>
+                            <td><span class="badge text-bg-light text-dark">@row.StatusLabel</span></td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => OpenDetailAsync(row.TransferId)">
+                                    Détail
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    @if (_detail is not null)
+    {
+        <div class="pa-card p-4 mt-4">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <h2 class="h6 mb-0">Détail transfert #@_detail.TransferId</h2>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => _detail = null">Fermer</button>
+            </div>
+            <dl class="row small mb-0">
+                <dt class="col-sm-3">Patient</dt>
+                <dd class="col-sm-9">@_detail.PatientName — CIN @_detail.PatientCin</dd>
+                <dt class="col-sm-3">Émetteur</dt>
+                <dd class="col-sm-9">@_detail.OriginName (@_detail.OriginCity)</dd>
+                <dt class="col-sm-3">Destination</dt>
+                <dd class="col-sm-9">@_detail.DestinationName (@_detail.DestinationCity) · @(_detail.DestinationServiceName ?? "—")</dd>
+                <dt class="col-sm-3">Statut</dt>
+                <dd class="col-sm-9">@_detail.StatusLabel</dd>
+                <dt class="col-sm-3">Motif</dt>
+                <dd class="col-sm-9">@_detail.Reason</dd>
+                <dt class="col-sm-3">Notes médicales</dt>
+                <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(_detail.MedicalNotes) ? "—" : _detail.MedicalNotes)</dd>
+                <dt class="col-sm-3">Accompagnant</dt>
+                <dd class="col-sm-9">@_detail.AccompanyingName (@_detail.AccompanyingRoleLabel)</dd>
+                @if (!string.IsNullOrWhiteSpace(_detail.RefusalReason))
+                {
+                    <dt class="col-sm-3">Motif refus</dt>
+                    <dd class="col-sm-9">@_detail.RefusalReason</dd>
+                }
+                @if (_detail.DispatchedAtUtc is not null)
+                {
+                    <dt class="col-sm-3">Départ</dt>
+                    <dd class="col-sm-9">@_detail.DispatchedAtUtc.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd>
+                }
+                @if (_detail.ReceivedAtUtc is not null)
+                {
+                    <dt class="col-sm-3">Réception</dt>
+                    <dd class="col-sm-9">@_detail.ReceivedAtUtc.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd>
+                }
+            </dl>
+            @if (_detail.Attachments.Count > 0)
+            {
+                <div class="mt-3 small">
+                    <strong>Documents</strong>
+                    <ul class="mb-0">
+                        @foreach (var att in _detail.Attachments)
+                        {
+                            <li>
+                                @att.CategoryLabel — @att.Title
+                                @if (att.HasFile)
+                                {
+                                    <a href="@att.RelativePath" target="_blank" rel="noopener">(@(att.FileName ?? "PDF"))</a>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </div>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private readonly (string Key, string Label)[] _statusOptions =
+    [
+        (PatientInterEtabTransferStatuses.ValidationRequested, "Validation demandée"),
+        (PatientInterEtabTransferStatuses.Refused, "Refusé"),
+        (PatientInterEtabTransferStatuses.InTransit, "En route"),
+        (PatientInterEtabTransferStatuses.Received, "Reçu"),
+        (PatientInterEtabTransferStatuses.Cancelled, "Annulé"),
+    ];
+
+    private List<ParkTransferHistoryItemDto> _rows = new();
+    private ParkTransferDetailDto? _detail;
+
+    private DateTime? _fromDate;
+    private DateTime? _toDate;
+    private string? _patientQuery;
+    private string? _originQuery;
+    private string? _destQuery;
+    private string _statusFilter = string.Empty;
+
+    private bool _loading = true;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            _rows = (await TransferSvc.ListParkAutoHistoryAsync(
+                new ParkTransferHistoryFilters
+                {
+                    FromUtc = _fromDate?.ToUniversalTime(),
+                    ToUtc = _toDate?.Date.AddDays(1).AddTicks(-1).ToUniversalTime(),
+                    PatientQuery = _patientQuery,
+                    OriginQuery = _originQuery,
+                    DestinationQuery = _destQuery,
+                    Status = string.IsNullOrWhiteSpace(_statusFilter) ? null : _statusFilter,
+                },
+                state.User)).ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task ResetFiltersAsync()
+    {
+        _fromDate = null;
+        _toDate = null;
+        _patientQuery = null;
+        _originQuery = null;
+        _destQuery = null;
+        _statusFilter = string.Empty;
+        _detail = null;
+        await ReloadAsync();
+    }
+
+    private async Task OpenDetailAsync(int transferId)
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _detail = await TransferSvc.GetTransferDetailForParkAutoAsync(transferId, state.User);
+    }
+}

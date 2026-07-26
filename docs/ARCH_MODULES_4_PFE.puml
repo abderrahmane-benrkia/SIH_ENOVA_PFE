@@ -1,0 +1,127 @@
+@startuml ARCH_MODULES_4_PFE
+
+top to bottom direction
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 16
+skinparam ranksep 20
+skinparam defaultFontSize 8
+skinparam componentStyle rectangle
+skinparam ArrowColor #1E3A5F
+skinparam ArrowThickness 1.2
+skinparam PackageFontSize 9
+
+title Architecture SIH eSante Maroc\nBlazor Server .NET 8 - 4 modules metier (vue par colonne)
+
+actor Utilisateur as User
+
+rectangle "Poste client" #F8FAFC {
+  component "Navigateur web\nBlazor Server (HTML/CSS/JS + SignalR)" as Browser
+  component "Partage transversal\nComponents/ · wwwroot/" as Shared
+  Browser -[hidden]down- Shared
+}
+
+component "Program.cs\nDI · Middleware · Endpoints API" as Entry #E8F4FD
+
+component "Securite transversale\nCookie Authentication · RBAC modules\nSecurity/ · AgentHttpAccess" as Auth #FFF8E8
+
+rectangle "Serveur applicatif - modules metier" #FFFFFF {
+
+  left to right direction
+
+  package "1. Administration" #DBEAFE {
+    component "Presentation\n----\nPages/Admin\nPages/Auth\nPages/Menu" as UI_ADM
+    component "Services\n----\nEtablissementService\nUserManagementService\nLocalAdminService\nAuthService\nMenuService" as SVC_ADM
+    UI_ADM -down-> SVC_ADM
+  }
+
+  package "2. Admissions\net Facturation" #FEF3C7 {
+    component "Presentation\n----\nPages/Patients\nPages/Mod/Facturation" as UI_ADF
+    component "Services\n----\nPatientService\nAdmissionService\nPrestationService\nFacturationService\nFacturePdfRenderer" as SVC_ADF
+    UI_ADF -down-> SVC_ADF
+  }
+
+  package "3. Dossier\nconsultation" #FCE7F3 {
+    component "Presentation\n----\nPages/Mod/DossierConsultation\nComponents Consultation" as UI_DMC
+    component "Services\n----\nDoctorConsultationService\nPatientMedicalHistoryService\nConsultationInterEtabTransferService" as SVC_DMC
+    UI_DMC -down-> SVC_DMC
+  }
+
+  package "4. Parc\nAutomobile" #E0F2FE {
+    component "Presentation\n----\nPages/Mod/ParkAuto" as UI_PA
+    component "Services\n----\nVehicleService\nVehicleMissionService\nMaintenanceService\nFuelService\nEstablishmentNotificationService" as SVC_PA
+    UI_PA -down-> SVC_PA
+  }
+
+  UI_ADM -[hidden]right- UI_ADF
+  UI_ADF -[hidden]right- UI_DMC
+  UI_DMC -[hidden]right- UI_PA
+  SVC_ADM -[hidden]right- SVC_ADF
+  SVC_ADF -[hidden]right- SVC_DMC
+  SVC_DMC -[hidden]right- SVC_PA
+}
+
+rectangle "Couche donnees partagee (EF Core 8)" #F5F0FF {
+  component "IDbContextFactory\nApplicationDbContext" as Factory
+  component "Models/\nentites EF Core" as Models
+  component "Migrations/\nschema SQL Server" as Mig
+  Factory -[hidden]right- Models
+  Models -[hidden]right- Mig
+}
+
+database "SQL Server\nSIH_ENOVA_PFE_DB" as DB #D6EAF8
+
+' --- Flux vertical principal (peu de croisements) ---
+
+User --> Browser
+Browser --> Entry : HTTPS
+Entry --> Auth
+Auth --> UI_ADM
+Auth --> UI_ADF
+Auth --> UI_DMC
+Auth --> UI_PA
+
+Shared ..> UI_ADM
+Shared ..> UI_ADF
+Shared ..> UI_DMC
+Shared ..> UI_PA
+
+SVC_ADM --> Factory
+SVC_ADF --> Factory
+SVC_DMC --> Factory
+SVC_PA --> Factory
+Factory --> DB
+
+' --- Liens inter-modules (pointilles) ---
+
+SVC_DMC ..> SVC_ADF : dossier patient / admission
+SVC_DMC ..> SVC_PA : transfert inter-HP
+
+note bottom of UI_ADM
+  **Entites** : User, Role, Etablissement
+end note
+
+note bottom of UI_ADF
+  **Entites** : Patient, PatientAdmission, Facture
+end note
+
+note bottom of UI_DMC
+  **Entites** : Consultation, Prescription, PatientClinicalRecord
+end note
+
+note bottom of UI_PA
+  **Entites** : Vehicle, VehicleMission, PatientInterEtabTransfer
+end note
+
+legend bottom left
+  |= Module |= Pages |= Services |= Entites cles |
+  | Administration | Admin, Auth, Menu | Etablissement, UserManagement, Auth, Menu | User, Role, Etablissement |
+  | Admissions et Facturation | Patients, Facturation | Patient, Admission, Prestation, Facturation | Patient, PatientAdmission, Facture |
+  | Dossier consultation | DossierConsultation | Consultations, Transfers | Consultation, Prescription, PatientClinicalRecord |
+  | Parc Automobile | ParkAuto | Vehicle, Missions, Maintenance, Fuel | Vehicle, VehicleMission, PatientInterEtabTransfer |
+  |---|---|---|---|
+  | Fleche pleine | dependance couche (UI vers service, service vers BDD) |
+  | Fleche pointillee | partage UI ou appel inter-module |
+endlegend
+
+@enduml

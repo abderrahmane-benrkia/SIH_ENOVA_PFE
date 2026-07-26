@@ -1,0 +1,219 @@
+@startuml USE_CASES_GLOBAL_PFE
+
+' Diagramme de cas d utilisation global — eSante Maroc (PFE)
+' A4 paysage · acteurs en ligne · 6 zones · 3 a 5 UC par module
+
+top to bottom direction
+skinparam shadowing false
+skinparam defaultFontSize 10
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam nodesep 20
+skinparam ranksep 22
+skinparam usecase {
+  BackgroundColor #FEFEFE
+  BorderColor #2C3E50
+  FontSize 10
+}
+skinparam actor {
+  BorderColor #2C3E50
+  FontSize 10
+}
+
+title Diagramme de cas d utilisation global\nSysteme d Information Hospitalier multi-etablissements — eSante Maroc
+
+' =============================================================================
+' Ligne d acteurs (haut)
+' =============================================================================
+together {
+  actor "Admin\nNational" as AN
+  actor "Admin\nLocal" as AL
+  actor "Agent de\nSaisie" as ADS
+  actor "Medecin" as MED
+  actor "Infirmier" as INF
+  actor "Infirmier\nChef" as IC
+  actor "Regisseur" as REG
+  actor "Gestionnaire\nParc Auto" as GPA
+
+  AN -[hidden]right- AL
+  AL -[hidden]right- ADS
+  ADS -[hidden]right- MED
+  MED -[hidden]right- INF
+  INF -[hidden]right- IC
+  IC -[hidden]right- REG
+  REG -[hidden]right- GPA
+}
+
+rectangle "SIH eSante Maroc" as SIH {
+
+  ' --- Ligne 1 : Administration (pleine largeur) ---
+  package "1. Administration et securite" as Z1 #E8F4FD {
+    usecase "Se connecter" as UC01
+    usecase "Gerer les\netablissements" as UC02
+    usecase "Gerer utilisateurs\net roles" as UC03
+    usecase "Parametrer\nmodules" as UC04
+    UC01 -[hidden]right- UC02
+    UC02 -[hidden]right- UC03
+    UC03 -[hidden]right- UC04
+  }
+
+  ' --- Ligne 2 : Referentiel · Dossier medical · Hospitalisation ---
+  together {
+    package "2. Referentiel" as Z2 #E8FDF5 {
+      usecase "Gerer la fiche\npatient" as UC10
+      usecase "Enregistrer\nune admission" as UC11
+      usecase "Consulter les\nadmissions" as UC12
+      usecase "Cloturer une\nadmission" as UC13
+      UC10 -[hidden]down- UC11
+      UC11 -[hidden]down- UC12
+      UC12 -[hidden]down- UC13
+    }
+
+    package "3. Dossier medical" as Z3 #FFF8E7 {
+      usecase "Consulter la liste\ndu jour" as UC20
+      usecase "Realiser une\nconsultation" as UC21
+      usecase "Gerer les\nantecedents" as UC22
+      usecase "Initier un transfert\ninter-HP" as UC23
+      UC20 -[hidden]down- UC21
+      UC21 -[hidden]down- UC22
+      UC22 -[hidden]down- UC23
+    }
+
+    package "4. Hospitalisation" as Z4 #F5F0FF {
+      usecase "Consulter les\nsejours" as UC30
+      usecase "Hospitaliser\nun patient" as UC31
+      usecase "Gerer les mouvements\nde sejour" as UC32
+      UC30 -[hidden]down- UC31
+      UC31 -[hidden]down- UC32
+    }
+
+    Z2 -[hidden]right- Z3
+    Z3 -[hidden]right- Z4
+  }
+
+  ' --- Ligne 3 : Facturation · Parc automobile ---
+  together {
+    package "5. Facturation et Regie" as Z5 #D5F5E3 {
+      usecase "Consulter le dossier\nde facturation" as UC40
+      usecase "Emettre\nune facture" as UC41
+      usecase "Enregistrer un\nencaissement" as UC42
+      usecase "Gerer les versements\nde regie" as UC43
+      UC40 -[hidden]down- UC41
+      UC41 -[hidden]down- UC42
+      UC42 -[hidden]down- UC43
+    }
+
+    package "6. Parc Automobile" as Z6 #F5F0E8 {
+      usecase "Gerer la flotte\nvehicules" as UC50
+      usecase "Planifier une mission\nambulance" as UC51
+      usecase "Valider un transfert\ninter-HP" as UC52
+      usecase "Receptionner un patient\ntransfere" as UC53
+      UC50 -[hidden]down- UC51
+      UC51 -[hidden]down- UC52
+      UC52 -[hidden]down- UC53
+    }
+
+    note bottom of Z6
+      Perimetre exclusif :
+      Gestionnaire Parc Auto
+      (hors Agent de saisie)
+    end note
+
+    Z5 -[hidden]right- Z6
+  }
+
+  Z1 -[hidden]down- Z2
+  Z2 -[hidden]down- Z5
+}
+
+' =============================================================================
+' Alignement vertical acteurs / zones (limiter les croisements)
+' =============================================================================
+AN -[hidden]down- Z1
+AL -[hidden]down- Z1
+ADS -[hidden]down- Z2
+MED -[hidden]down- Z3
+INF -[hidden]down- Z4
+IC -[hidden]down- Z4
+REG -[hidden]down- Z5
+GPA -[hidden]down- Z6
+
+' =============================================================================
+' Zone 1 — Administration et securite
+' =============================================================================
+AN --> UC01
+AL --> UC01
+ADS --> UC01
+MED --> UC01
+INF --> UC01
+IC --> UC01
+REG --> UC01
+GPA --> UC01
+
+AN --> UC02
+AN --> UC03
+AN --> UC04
+AL --> UC03
+AL --> UC04
+
+' =============================================================================
+' Zone 2 — Referentiel
+' =============================================================================
+ADS --> UC10
+ADS --> UC11
+ADS --> UC12
+ADS --> UC13
+MED --> UC12
+REG --> UC12
+
+' =============================================================================
+' Zone 3 — Dossier medical
+' =============================================================================
+MED --> UC20
+MED --> UC21
+MED --> UC22
+MED --> UC23
+
+' =============================================================================
+' Zone 4 — Hospitalisation
+' =============================================================================
+INF --> UC30
+INF --> UC31
+INF --> UC32
+IC --> UC30
+IC --> UC31
+IC --> UC32
+
+' =============================================================================
+' Zone 5 — Facturation et Regie
+' =============================================================================
+ADS --> UC40
+ADS --> UC41
+REG --> UC40
+REG --> UC42
+REG --> UC43
+
+' =============================================================================
+' Zone 6 — Parc Automobile
+' =============================================================================
+GPA --> UC50
+GPA --> UC51
+GPA --> UC52
+GPA --> UC53
+
+' =============================================================================
+' Parcours patient (include / extend)
+' =============================================================================
+UC11 ..> UC40 : <<include>>
+UC21 ..> UC23 : <<extend>>
+UC23 ..> UC52 : <<include>>
+UC52 ..> UC53 : <<include>>
+UC41 ..> UC42 : <<extend>>
+
+legend bottom center
+  8 acteurs · 6 zones · 23 cas d utilisation
+  Agent de saisie : Referentiel et Facturation uniquement
+  Parc Automobile : Gestionnaire Parc Auto uniquement
+endlegend
+
+@enduml

@@ -1,0 +1,155 @@
+@startuml
+top to bottom direction
+skinparam shadowing false
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  HeaderBackgroundColor #FFFFFF
+  FontSize 9
+}
+
+title MLD - Domaine 1 : Organisation et Securite (11 tables SQL Server)
+
+class "Etablissements" as ETAB <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  --
+  Name : NVARCHAR(200) NOT NULL
+  Code : NVARCHAR(50) NOT NULL
+  City : NVARCHAR(120) NULL
+  Type : NVARCHAR(80) NULL
+  Address : NVARCHAR(300) NULL
+  Phone : NVARCHAR(40) NULL
+  IsActive : BIT NOT NULL
+  IsDeleted : BIT NOT NULL
+  DeletedAt : DATETIME2 NULL
+  --
+  UK (Code) filtre IsDeleted = 0
+}
+
+class "ServiceHospitals" as SVC <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  Name : NVARCHAR(120) NOT NULL
+  --
+  UK (Name)
+}
+
+class "HospitalUnits" as UNI <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  Name : NVARCHAR(120) NOT NULL
+  ServiceHospitalId : INT <<FK>> NOT NULL
+  --
+  UK (ServiceHospitalId, Name)
+  FK ServiceHospitalId RESTRICT
+}
+
+class "Roles" as ROL <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  Name : NVARCHAR(50) NOT NULL
+  --
+  UK (Name)
+}
+
+class "Modules" as MOD <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  Name : NVARCHAR(200) NOT NULL
+  Route : NVARCHAR(300) NOT NULL
+  --
+  UK (Name)
+}
+
+class "Users" as USR <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  Username : NVARCHAR(50) NOT NULL
+  PasswordHash : NVARCHAR(400) NOT NULL
+  FirstName : NVARCHAR(80) NOT NULL
+  LastName : NVARCHAR(80) NOT NULL
+  FullName : NVARCHAR(200) NULL
+  Cin : NVARCHAR(20) NULL
+  Email : NVARCHAR(200) NULL
+  Phone : NVARCHAR(40) NULL
+  RoleId : INT <<FK>> NOT NULL
+  ServiceHospitalId : INT <<FK>> NULL
+  HospitalUnitId : INT <<FK>> NULL
+  EtablissementId : INT <<FK>> NULL
+  IsActive : BIT NOT NULL
+  MustChangePassword : BIT NOT NULL
+  PasswordChangedAt : DATETIME2 NULL
+  ExpirationDate : DATETIME2 NULL
+  CreatedAt : DATETIME2 NOT NULL
+  --
+  UK (Username)
+  FK RoleId RESTRICT
+  FK ServiceHospitalId RESTRICT
+  FK HospitalUnitId RESTRICT
+  FK EtablissementId RESTRICT
+}
+
+class "Doctors" as DOC <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  UserId : INT <<FK>> NOT NULL
+  Specialty : NVARCHAR(120) NOT NULL
+  ServiceHospitalId : INT <<FK>> NOT NULL
+  --
+  UK (UserId)
+  FK UserId RESTRICT
+  FK ServiceHospitalId RESTRICT
+}
+
+class "RoleModules" as RM <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  RoleId : INT <<FK>> NOT NULL
+  ModuleId : INT <<FK>> NOT NULL
+  --
+  UK (RoleId, ModuleId)
+  FK RoleId CASCADE
+  FK ModuleId CASCADE
+}
+
+class "UserModules" as UM <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  UserId : INT <<FK>> NOT NULL
+  ModuleId : INT <<FK>> NOT NULL
+  IsActive : BIT NOT NULL
+  AssignedAt : DATETIME2 NOT NULL
+  AssignedByUserId : INT NULL
+  --
+  UK (UserId, ModuleId)
+  FK UserId CASCADE
+  FK ModuleId CASCADE
+}
+
+class "LoginHistories" as LOG <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  UserId : INT <<FK>> NOT NULL
+  LoginDate : DATETIME2 NOT NULL
+  IPAddress : NVARCHAR(64) NULL
+  --
+  FK UserId CASCADE
+}
+
+class "AuditLogs" as AUD <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  UserId : INT <<FK>> NOT NULL
+  Action : NVARCHAR(500) NOT NULL
+  ActionDate : DATETIME2 NOT NULL
+  --
+  FK UserId CASCADE
+}
+
+ETAB "1" -- "0..*" USR : EtablissementId
+ROL "1" -- "0..*" USR : RoleId
+SVC "1" -- "0..*" UNI : ServiceHospitalId
+SVC "1" -- "0..*" USR : ServiceHospitalId
+UNI "1" -- "0..*" USR : HospitalUnitId
+USR "1" -- "0..1" DOC : UserId
+SVC "1" -- "0..*" DOC : ServiceHospitalId
+ROL "1" -- "0..*" RM : RoleId
+MOD "1" -- "0..*" RM : ModuleId
+USR "1" -- "0..*" UM : UserId
+MOD "1" -- "0..*" UM : ModuleId
+USR "1" -- "0..*" LOG : UserId
+USR "1" -- "0..*" AUD : UserId
+
+@enduml

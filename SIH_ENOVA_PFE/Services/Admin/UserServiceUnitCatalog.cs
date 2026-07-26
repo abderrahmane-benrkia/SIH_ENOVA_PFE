@@ -23,6 +23,12 @@ public static class UserServiceUnitCatalog
         "Réanimation",
     };
 
+    public static bool IsGeneralMedicalService(string? serviceHospitalName)
+    {
+        var n = (serviceHospitalName ?? string.Empty).Trim();
+        return n.Length > 0 && GeneralMedicalServices.Contains(n);
+    }
+
     /// <summary>Ordre d’affichage et de sélection par défaut.</summary>
     public static IReadOnlyList<string> GetOrderedUnitNames(string? serviceHospitalName)
     {
@@ -72,6 +78,11 @@ public static class UserServiceUnitCatalog
             return ["Consultation", "Hospitalisation", "Accouchement"];
         }
 
+        if (HospitalOrgLabels.IsParkAutoService(n))
+        {
+            return [HospitalOrgLabels.ParkAutoUnitDisplayName];
+        }
+
         if (GeneralMedicalServices.Contains(n))
         {
             return GeneralMedicalUnits;
@@ -91,11 +102,11 @@ public static class UserServiceUnitCatalog
             return list.OrderBy(u => u.Name, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
-        var byName = list.ToDictionary(u => u.Name, StringComparer.OrdinalIgnoreCase);
         var result = new List<HospitalUnit>();
         foreach (var name in order)
         {
-            if (byName.TryGetValue(name, out var u))
+            var u = list.FirstOrDefault(x => UnitMatchesCatalogName(x, name));
+            if (u is not null && result.All(r => r.Id != u.Id))
             {
                 result.Add(u);
             }
@@ -104,6 +115,33 @@ public static class UserServiceUnitCatalog
         return result.Count > 0
             ? result
             : list.OrderBy(u => u.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>Libellé affiché dans le formulaire admin (normalise les noms historiques).</summary>
+    public static string GetDisplayUnitName(HospitalUnit unit, string? serviceHospitalName)
+    {
+        if (HospitalOrgLabels.IsSaaService(serviceHospitalName)
+            && HospitalOrgLabels.IsSaaGuichetUnit(unit.Name))
+        {
+            return HospitalOrgLabels.SaaUnitRegie;
+        }
+
+        return unit.Name;
+    }
+
+    private static bool UnitMatchesCatalogName(HospitalUnit unit, string catalogName)
+    {
+        if (string.Equals(unit.Name, catalogName, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (string.Equals(catalogName, HospitalOrgLabels.SaaUnitRegie, StringComparison.OrdinalIgnoreCase))
+        {
+            return HospitalOrgLabels.IsSaaGuichetUnit(unit.Name);
+        }
+
+        return false;
     }
 
     public static int? PickDefaultUnitId(string? serviceHospitalName, IReadOnlyList<HospitalUnit> filteredUnits)

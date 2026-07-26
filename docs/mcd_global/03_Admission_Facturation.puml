@@ -1,0 +1,367 @@
+@startuml
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 8
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+
+title MCD - Domaine 3 : Admission et Facturation
+
+entity PATIENT {
+  * Id : ENTIER <<PK>>
+  --
+  o IPP : TEXTE(40)
+  Prenom : TEXTE(80)
+  Nom : TEXTE(80)
+  Cin : TEXTE(20)
+  DateNaissance : DATE
+  EtablissementId : ENTIER <<FK>>
+  DateCreation : DATE_HEURE
+}
+
+entity ETABLISSEMENT {
+  * Id : ENTIER <<PK>>
+  --
+  Nom : TEXTE(200)
+  Code : TEXTE(50)
+  Ville : TEXTE(120)
+  Type : TEXTE(80)
+  EstActif : BOOLEEN
+}
+
+entity SERVICE_HOSPITALIER {
+  * Id : ENTIER <<PK>>
+  --
+  Nom : TEXTE(120)
+}
+
+entity UNITE_HOSPITALIERE {
+  * Id : ENTIER <<PK>>
+  --
+  o ServiceHospitalId : ENTIER <<FK>>
+  Nom : TEXTE(120)
+}
+
+entity MEDECIN {
+  * Id : ENTIER <<PK>>
+  --
+  UtilisateurId : ENTIER <<FK>>
+  Specialite : TEXTE(120)
+  o ServiceHospitalId : ENTIER <<FK>>
+}
+
+entity UTILISATEUR {
+  * Id : ENTIER <<PK>>
+  --
+  NomUtilisateur : TEXTE(50)
+  Prenom : TEXTE(80)
+  Nom : TEXTE(80)
+  o RoleId : ENTIER <<FK>>
+  o EtablissementId : ENTIER <<FK>>
+  EstActif : BOOLEEN
+  DateCreation : DATE_HEURE
+}
+
+entity ADMISSION {
+  * Id : ENTIER <<PK>>
+  --
+  PatientId : ENTIER <<FK>>
+  EtablissementId : ENTIER <<FK>>
+  NumeroAdmission : TEXTE(32)
+  ServiceHospitalId : ENTIER <<FK>>
+  UniteHospitaliereId : ENTIER <<FK>>
+  MotifAdmission : TEXTE(200)
+  TypeAdmission : TEXTE(120)
+  DateAdmissionReelle : DATE
+  o MedecinTraitantId : ENTIER <<FK>>
+  o MedecinPrescripteurId : ENTIER <<FK>>
+  TypeDebiteur : TEXTE(80)
+  Convention : TEXTE(120)
+  Organisme : TEXTE(200)
+  NumImmatriculation : TEXTE(80)
+  NomAssure : TEXTE(200)
+  MontantPecDemande : DECIMAL
+  MontantPecAccorde : DECIMAL
+  TauxPecComplementaire : DECIMAL
+  DatePriseEnCharge : DATE
+  ReferencePecExterne : TEXTE(80)
+  Commentaire : TEXTE(2000)
+  TotalPatient : DECIMAL
+  TotalOrganisme : DECIMAL
+  TotalGlobal : DECIMAL
+  StatutPaiement : TEXTE(40)
+  StatutAdmission : TEXTE(40)
+  DateClotureUtc : DATE_HEURE
+  ForfaitApplique : BOOLEEN
+  DateForfaitApplique : DATE_HEURE
+  StatutConsultation : TEXTE(40)
+  DateDebutConsultationUtc : DATE_HEURE
+  DateCreation : DATE_HEURE
+  o CreeParUtilisateurId : ENTIER <<FK>>
+}
+
+entity CATALOGUE_PRESTATION {
+  * Id : ENTIER <<PK>>
+  --
+  EtablissementId : ENTIER <<FK>>
+  ServiceHospitalId : ENTIER <<FK>>
+  Code : TEXTE(32)
+  Libelle : TEXTE(200)
+  PrixUnitaire : DECIMAL
+  EstActif : BOOLEEN
+}
+
+entity LIGNE_PRESTATION {
+  * Id : ENTIER <<PK>>
+  --
+  AdmissionId : ENTIER <<FK>>
+  CataloguePrestationId : ENTIER <<FK>>
+  Quantite : ENTIER
+  PrixUnitaire : DECIMAL
+}
+
+entity MOUVEMENT_ADMISSION {
+  * Id : ENTIER <<PK>>
+  --
+  AdmissionId : ENTIER <<FK>>
+  Libelle : TEXTE(200)
+  DateEntree : DATE_HEURE
+  DateSortie : DATE_HEURE
+  TypeMouvement : TEXTE(80)
+  TypeSejour : TEXTE(120)
+  TypeChambre : TEXTE(120)
+  NomService : TEXTE(120)
+  NomUnite : TEXTE(120)
+}
+
+entity LIGNE_SEJOUR_FACT {
+  * Id : ENTIER <<PK>>
+  --
+  AdmissionId : ENTIER <<FK>>
+  o MouvementAdmissionId : ENTIER <<FK>>
+  Libelle : TEXTE(200)
+  Duree : ENTIER
+  Tarif : DECIMAL
+  Total : DECIMAL
+  PourcentPec : DECIMAL
+  PourcentPecComplementaire : DECIMAL
+  PartPatient : DECIMAL
+  PartOrganisme : DECIMAL
+  PartOrganismeComplementaire : DECIMAL
+  TypeSejour : TEXTE(120)
+  TypeChambre : TEXTE(120)
+  NomService : TEXTE(120)
+  NomUnite : TEXTE(120)
+  EstFacture : BOOLEEN
+}
+
+entity LIGNE_PHARMACIE {
+  * Id : ENTIER <<PK>>
+  --
+  AdmissionId : ENTIER <<FK>>
+  Code : TEXTE(40)
+  Libelle : TEXTE(200)
+  Famille : TEXTE(80)
+  Quantite : ENTIER
+  PrixUnitaire : DECIMAL
+  Total : DECIMAL
+  PourcentPec : DECIMAL
+  PartPatient : DECIMAL
+  PartOrganisme : DECIMAL
+  DateDispensation : DATE_HEURE
+  EstFacture : BOOLEEN
+}
+
+entity AVANCE {
+  * Id : ENTIER <<PK>>
+  --
+  AdmissionId : ENTIER <<FK>>
+  PatientId : ENTIER <<FK>>
+  EtablissementId : ENTIER <<FK>>
+  NumeroAvance : TEXTE(32)
+  TypeAvance : TEXTE(40)
+  Montant : DECIMAL
+  Banque : TEXTE(120)
+  NumBanque : TEXTE(60)
+  NumCheque : TEXTE(60)
+  Statut : TEXTE(40)
+  o FactureId : ENTIER <<FK>>
+  o EncaissementId : ENTIER <<FK>>
+  DateCreation : DATE_HEURE
+  CreeParUtilisateurId : ENTIER <<FK>>
+}
+
+entity ACCOMPAGNANT {
+  * Id : ENTIER <<PK>>
+  --
+  AdmissionId : ENTIER <<FK>>
+  LienParente : TEXTE(80)
+  NomComplet : TEXTE(200)
+  NumIdentite : TEXTE(40)
+  Telephone1 : TEXTE(40)
+  Adresse : TEXTE(500)
+  Commentaire : TEXTE(500)
+}
+
+entity DIAGNOSTIC_ADMISSION {
+  * Id : ENTIER <<PK>>
+  --
+  AdmissionId : ENTIER <<FK>>
+  Nature : TEXTE(20)
+  Libelle : TEXTE(300)
+}
+
+entity DOCUMENT_ADMISSION {
+  * Id : ENTIER <<PK>>
+  --
+  AdmissionId : ENTIER <<FK>>
+  Titre : TEXTE(200)
+  NomFichier : TEXTE(260)
+  Commentaire : TEXTE(1000)
+  DateCreation : DATE_HEURE
+}
+
+entity REMBOURSEMENT {
+  * Id : ENTIER <<PK>>
+  --
+  AdmissionId : ENTIER <<FK>>
+  TypeRemboursement : TEXTE(80)
+  Montant : DECIMAL
+  Description : TEXTE(500)
+  Statut : TEXTE(40)
+  NumRemboursement : TEXTE(40)
+  Caisse : TEXTE(120)
+  DateCreation : DATE_HEURE
+  DateTraitementUtc : DATE_HEURE
+  CreeParUtilisateurId : ENTIER <<FK>>
+}
+
+entity FACTURE {
+  * Id : ENTIER <<PK>>
+  --
+  NumeroFacture : TEXTE(40)
+  AdmissionId : ENTIER <<FK>>
+  PatientId : ENTIER <<FK>>
+  EtablissementId : ENTIER <<FK>>
+  DateCreation : DATE_HEURE
+  TotalGlobal : DECIMAL
+  TotalPatient : DECIMAL
+  TotalOrganisme : DECIMAL
+  Statut : TEXTE(40)
+  GenereParUtilisateurId : ENTIER <<FK>>
+  EstImprimee : BOOLEEN
+}
+
+entity LIGNE_FACTURE {
+  * Id : ENTIER <<PK>>
+  --
+  FactureId : ENTIER <<FK>>
+  OrdreLigne : ENTIER
+  Code : TEXTE(32)
+  Libelle : TEXTE(200)
+  Quantite : ENTIER
+  PrixUnitaire : DECIMAL
+  TotalLigne : DECIMAL
+}
+
+entity ENCAISSEMENT {
+  * Id : ENTIER <<PK>>
+  --
+  o FactureId : ENTIER <<FK>>
+  TypeEncaissement : TEXTE(40)
+  AdmissionId : ENTIER <<FK>>
+  PatientId : ENTIER <<FK>>
+  Montant : DECIMAL
+  ModePaiement : TEXTE(40)
+  Date : DATE_HEURE
+  Statut : TEXTE(40)
+  Reference : TEXTE(120)
+  NumeroRecu : TEXTE(80)
+  Caisse : TEXTE(120)
+  Rubrique : TEXTE(40)
+  NomBanque : TEXTE(80)
+  Observation : TEXTE(500)
+  o TransfertCaisseId : ENTIER <<FK>>
+  o VersementId : ENTIER <<FK>>
+  CreeParUtilisateurId : ENTIER <<FK>>
+  EstSupprime : BOOLEEN
+  DateSuppression : DATE_HEURE
+}
+
+entity TRANSFERT_CAISSE {
+  * Id : ENTIER <<PK>>
+  --
+  EtablissementId : ENTIER <<FK>>
+  DateTransfertUtc : DATE_HEURE
+  CreeParUtilisateurId : ENTIER <<FK>>
+  o RecuParUtilisateurId : ENTIER <<FK>>
+  DateReceptionUtc : DATE_HEURE
+  CaisseOrigine : TEXTE(120)
+  CaisseDestination : TEXTE(120)
+  Statut : TEXTE(40)
+  MontantEspeces : DECIMAL
+  MontantCheque : DECIMAL
+  MontantTpe : DECIMAL
+  MontantVirement : DECIMAL
+  Notes : TEXTE(500)
+}
+
+entity VERSEMENT_REGIE {
+  * Id : ENTIER <<PK>>
+  --
+  EtablissementId : ENTIER <<FK>>
+  DatePaiementUtc : DATE_HEURE
+  DateCreationUtc : DATE_HEURE
+  CreeParUtilisateurId : ENTIER <<FK>>
+  MontantEspeces : DECIMAL
+  MontantCheque : DECIMAL
+  MontantTpe : DECIMAL
+  MontantVirement : DECIMAL
+  Statut : TEXTE(40)
+  NumeroRecu : TEXTE(80)
+  NomBanque : TEXTE(120)
+  CompteBancaire : TEXTE(120)
+  NomFichierPieceJointe : TEXTE(260)
+}
+
+PATIENT ||--o{ ADMISSION : subit
+ETABLISSEMENT ||--o{ ADMISSION : enregistre
+SERVICE_HOSPITALIER ||--o{ ADMISSION : oriente
+UNITE_HOSPITALIERE ||--o{ ADMISSION : place
+MEDECIN |o--o{ ADMISSION : traite
+UTILISATEUR |o--o{ ADMISSION : cree
+ETABLISSEMENT ||--o{ CATALOGUE_PRESTATION : tarifie
+SERVICE_HOSPITALIER ||--o{ CATALOGUE_PRESTATION : classe
+ADMISSION ||--o{ LIGNE_PRESTATION : compose
+CATALOGUE_PRESTATION ||--o{ LIGNE_PRESTATION : référence
+ADMISSION ||--o{ MOUVEMENT_ADMISSION : détaille
+ADMISSION ||--o{ LIGNE_SEJOUR_FACT : détaille
+MOUVEMENT_ADMISSION |o--o{ LIGNE_SEJOUR_FACT : lie
+ADMISSION ||--o{ LIGNE_PHARMACIE : détaille
+ADMISSION ||--o{ AVANCE : détaille
+ADMISSION ||--o{ ACCOMPAGNANT : détaille
+ADMISSION ||--o{ DIAGNOSTIC_ADMISSION : détaille
+ADMISSION ||--o{ DOCUMENT_ADMISSION : détaille
+ADMISSION ||--o{ REMBOURSEMENT : détaille
+ADMISSION ||--o{ FACTURE : produit
+FACTURE ||--o{ LIGNE_FACTURE : comporte
+FACTURE |o--o{ ENCAISSEMENT : regle
+ADMISSION ||--o{ ENCAISSEMENT : encaisse
+PATIENT ||--o{ ENCAISSEMENT : comptabilise
+TRANSFERT_CAISSE |o--o{ ENCAISSEMENT : regroupe
+VERSEMENT_REGIE |o--o{ ENCAISSEMENT : verse
+FACTURE |o--o{ AVANCE : impute
+ENCAISSEMENT |o--o{ AVANCE : couvre
+ETABLISSEMENT ||--o{ TRANSFERT_CAISSE : organise
+UTILISATEUR ||--o{ TRANSFERT_CAISSE : cree
+ETABLISSEMENT ||--o{ VERSEMENT_REGIE : verse
+UTILISATEUR ||--o{ VERSEMENT_REGIE : saisit
+PATIENT ||--o{ AVANCE : verse
+ETABLISSEMENT ||--o{ AVANCE : enregistre
+UTILISATEUR ||--o{ REMBOURSEMENT : cree
+UTILISATEUR ||--o{ FACTURE : genere
+
+@enduml

@@ -1,5 +1,5 @@
 @page "/mod/facturation/admissions"
-@attribute [Authorize(Roles = $"{Rbac.Admins},{Rbac.Administratif},{Rbac.Pharmacien}")]
+@attribute [Authorize(Roles = Rbac.FacturationPortalRoles)]
 @layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
 @rendermode InteractiveServer
 
@@ -17,7 +17,7 @@
     <header class="menu-page__head">
         <h1 id="fact-adm-heading" class="menu-page__title">Admissions — facturation</h1>
         <p class="menu-page__lead">
-            Accès aux admissions à facturer. Les pré-admissions ne font pas partie de ce périmètre VitaCore.
+            Accès aux admissions à facturer. Les pré-admissions ne sont pas gérées dans ce module.
         </p>
     </header>
 

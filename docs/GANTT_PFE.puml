@@ -1,0 +1,65 @@
+@startgantt
+' VERSION JURY : voir GANTT_JURY_PFE.puml (8 phases + jalons)
+' Diagramme de Gantt — SIH eSanté Maroc (PFE)
+' Sources : migrations EF Core, historique Git
+' Coller dans https://www.planttext.com ou tout éditeur PlantUML
+
+title Planification du projet SIH eSanté Maroc — PFE
+printscale weekly
+Project starts 2026-03-01
+
+-- Analyse et cadrage --
+
+[Etude contexte hospitalier] as [A1] starts 2026-03-01 and lasts 14 days
+[Recueil besoins et acteurs] as [A2] starts at [A1]'s end and lasts 10 days
+[Cahier des charges] as [A3] starts at [A2]'s end and lasts 7 days
+
+-- Conception --
+
+[Modelisation MERISE] as [C1] starts 2026-03-22 and lasts 10 days
+[Diagrammes UML] as [C2] starts at [C1]'s end and lasts 12 days
+[Architecture technique] as [C3] starts at [C1]'s end and lasts 8 days
+[Maquettage interfaces] as [C4] starts at [C2]'s end and lasts 7 days
+
+-- Socle technique --
+
+[Init .NET 8 / Blazor] as [D1] starts 2026-04-15 and lasts 2 days
+[Auth et roles] as [D2] starts 2026-04-15 and lasts 5 days
+[Modele multi-etablissements] as [D3] starts 2026-04-19 and lasts 3 days
+[Admin nationale et locale] as [D4] starts 2026-04-19 and lasts 5 days
+
+-- Modules metier : Noyau patient --
+
+[Gestion patients] as [M1] starts 2026-04-21 and lasts 6 days
+[Admissions et prestations NGAP] as [M2] starts 2026-05-06 and lasts 8 days
+[Consultation medicale DMC] as [M3] starts 2026-04-27 and lasts 10 days
+[Catalogue modules hospitaliers] as [M4] starts 2026-05-10 and lasts 5 days
+
+-- Modules metier : Financier --
+
+[Facturation hospitaliere] as [F1] starts 2026-05-18 and lasts 5 days
+[Generation PDF] as [F3] starts at [F1]'s end and lasts 4 days
+
+-- Modules metier : Soins et logistique --
+
+[Parc automobile] as [P1] starts 2026-05-19 and lasts 5 days
+[Transferts inter-etablissements] as [T1] starts 2026-05-23 and lasts 7 days
+[Notifications inter-etablissements] as [T2] starts 2026-05-26 and lasts 3 days
+
+-- Securite et finalisation --
+
+[RBAC Administratif Regisseur] as [S1] starts 2026-05-26 and lasts 4 days
+[Politique mot de passe] as [S2] starts 2026-05-29 and lasts 2 days
+[Tests fonctionnels] as [S3] starts 2026-05-25 and lasts 10 days
+[Donnees demonstration] as [S4] starts 2026-05-23 and lasts 5 days
+
+-- Documentation et soutenance --
+
+[Redaction rapport PFE] as [R1] starts 2026-05-28 and lasts 14 days
+[Diagrammes et annexes] as [R2] starts 2026-06-01 and lasts 7 days
+[Preparation soutenance] as [R3] starts 2026-06-08 and lasts 7 days
+
+[Soutenance PFE] as [MILE] happens at [R3]'s end
+[MILE] is colored in Crimson
+
+@endgantt

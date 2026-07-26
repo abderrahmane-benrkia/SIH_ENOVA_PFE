@@ -1,0 +1,299 @@
+@startuml CLASSES_METIER_PFE
+
+left to right direction
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 10
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam nodesep 45
+skinparam ranksep 40
+
+title Diagramme de classes metier — eSante Maroc\n(vue synthese PFE)
+
+' ==============================================================================
+' REFERENTIEL TRANSVERSAL
+' ==============================================================================
+
+package "Referentiel" #F0F4F8 {
+
+  class Etablissement {
+    - Id : int
+    - Code : string
+    - Nom : string
+    - Ville : string
+    - Statut : string
+  }
+
+  class ServiceHospitalier {
+    - Id : int
+    - Code : string
+    - Nom : string
+    - Type : string
+  }
+
+  class Patient {
+    - Id : int
+    - IPP : string
+    - Nom : string
+    - Prenom : string
+    - CIN : string
+    - DateNaissance : date
+    - Sexe : string
+  }
+
+  class Admission {
+    - Id : int
+    - Numero : string
+    - Motif : string
+    - TypeAdmission : string
+    - DateAdmission : date
+    - Statut : string
+  }
+
+  class OrganismePayeur {
+    - Id : int
+    - Code : string
+    - Libelle : string
+    - TauxPriseEnCharge : decimal
+  }
+
+  Etablissement "1" o-- "0..*" ServiceHospitalier
+  Etablissement "1" o-- "0..*" Patient
+  Patient "1" *-- "0..*" Admission
+  Etablissement "1" o-- "0..*" Admission
+  ServiceHospitalier "1" o-- "0..*" Admission
+  OrganismePayeur "0..1" o-- "0..*" Admission
+}
+
+' ==============================================================================
+' DOSSIER MEDICAL
+' ==============================================================================
+
+package "DossierMedical" #FFF8E7 {
+
+  class DossierMedical {
+    - Id : int
+    - DateCreation : datetime
+    - Statut : string
+    - ResumeClinique : string
+  }
+
+  class Consultation {
+    - Id : int
+    - DateConsultation : datetime
+    - Motif : string
+    - Diagnostic : string
+    - Decision : string
+    - Statut : string
+  }
+
+  class AntecedentMedical {
+    - Id : int
+    - Categorie : string
+    - Libelle : string
+    - DateDebut : date
+    - Statut : string
+  }
+
+  class Ordonnance {
+    - Id : int
+    - DatePrescription : datetime
+    - Statut : string
+    - Observations : string
+  }
+
+  class ExamenDemande {
+    - Id : int
+    - TypeExamen : string
+    - Priorite : string
+    - Statut : string
+    - DateDemande : datetime
+  }
+
+  class AvisSpecialiste {
+    - Id : int
+    - Motif : string
+    - Reponse : string
+    - Statut : string
+    - DateDemande : datetime
+  }
+
+  Patient "1" *-- "1" DossierMedical
+  DossierMedical "1" o-- "0..*" Consultation
+  Patient "1" *-- "0..*" AntecedentMedical
+  Admission "1" o-- "0..*" Consultation
+  Consultation "1" *-- "0..1" Ordonnance
+  Consultation "1" *-- "0..*" ExamenDemande
+  Consultation "1" *-- "0..*" AvisSpecialiste
+}
+
+' ==============================================================================
+' HOSPITALISATION
+' ==============================================================================
+
+package "Hospitalisation" #F5F0FF {
+
+  class Sejour {
+    - Id : int
+    - DateEntree : datetime
+    - DateSortiePrevue : datetime
+    - DateSortieReelle : datetime
+    - Motif : string
+    - Statut : string
+  }
+
+  class Chambre {
+    - Id : int
+    - Code : string
+    - Type : string
+    - Capacite : int
+    - Statut : string
+  }
+
+  class Lit {
+    - Id : int
+    - Code : string
+    - Statut : string
+  }
+
+  class MouvementSejour {
+    - Id : int
+    - TypeMouvement : string
+    - DateMouvement : datetime
+    - Motif : string
+  }
+
+  Admission "1" o-- "0..1" Sejour
+  Patient "1" o-- "0..*" Sejour
+  ServiceHospitalier "1" o-- "0..*" Sejour
+  Sejour "1" o-- "1" Chambre
+  Chambre "1" *-- "1..*" Lit
+  Sejour "1" *-- "0..*" MouvementSejour
+  Lit "0..1" o-- "0..1" Sejour
+}
+
+' ==============================================================================
+' FACTURATION
+' ==============================================================================
+
+package "Facturation" #D5F5E3 {
+
+  class Facture {
+    - Id : int
+    - Numero : string
+    - DateCreation : datetime
+    - MontantTotal : decimal
+    - PartPatient : decimal
+    - PartOrganisme : decimal
+    - Statut : string
+  }
+
+  class LigneFacture {
+    - Id : int
+    - Libelle : string
+    - Quantite : int
+    - PrixUnitaire : decimal
+    - Montant : decimal
+  }
+
+  Admission "1" *-- "0..*" Facture
+  Patient "1" o-- "0..*" Facture
+  OrganismePayeur "0..1" o-- "0..*" Facture
+  Facture "1" *-- "1..*" LigneFacture
+}
+
+' ==============================================================================
+' REGIE
+' ==============================================================================
+
+package "Regie" #FFE8E8 {
+
+  class Encaissement {
+    - Id : int
+    - Montant : decimal
+    - ModePaiement : string
+    - DateEncaissement : datetime
+    - NumeroQuittance : string
+    - Statut : string
+  }
+
+  class Versement {
+    - Id : int
+    - MontantEspeces : decimal
+    - MontantCheque : decimal
+    - MontantCarte : decimal
+    - DateVersement : datetime
+    - Statut : string
+  }
+
+  Facture "1" o-- "0..*" Encaissement
+  Admission "1" o-- "0..*" Encaissement
+  Etablissement "1" o-- "0..*" Versement
+}
+
+' ==============================================================================
+' PARC AUTOMOBILE
+' ==============================================================================
+
+package "ParcAutomobile" #F5F0E8 {
+
+  class Ambulance {
+    - Id : int
+    - Immatriculation : string
+    - Marque : string
+    - Kilometrage : int
+    - Statut : string
+  }
+
+  class Chauffeur {
+    - Id : int
+    - Nom : string
+    - Prenom : string
+    - Matricule : string
+    - Statut : string
+  }
+
+  class MissionAmbulance {
+    - Id : int
+    - Destination : string
+    - DateDepart : datetime
+    - DateRetour : datetime
+    - Priorite : string
+    - Statut : string
+  }
+
+  class TransfertInterHospitalier {
+    - Id : int
+    - Motif : string
+    - Urgence : string
+    - Statut : string
+    - DateInitiation : datetime
+  }
+
+  Etablissement "1" o-- "0..*" Ambulance
+  Ambulance "1" o-- "0..*" MissionAmbulance
+  Chauffeur "1" o-- "0..*" MissionAmbulance
+  Patient "1" o-- "0..*" TransfertInterHospitalier
+  Etablissement "1" o-- "0..*" TransfertInterHospitalier : origine
+  Etablissement "1" o-- "0..*" TransfertInterHospitalier : destination
+  Admission "0..1" o-- "0..1" TransfertInterHospitalier
+  TransfertInterHospitalier "0..1" o-- "0..1" MissionAmbulance
+}
+
+' ==============================================================================
+' LIENS INTER-PACKAGES (METIER)
+' ==============================================================================
+
+Consultation ..> TransfertInterHospitalier : <<declenche>>
+Facture ..> Encaissement : <<regle>>
+Sejour ..> Facture : <<genere>>
+
+Referentiel -[hidden]right- DossierMedical
+DossierMedical -[hidden]right- Hospitalisation
+Hospitalisation -[hidden]right- Facturation
+Facturation -[hidden]right- Regie
+Regie -[hidden]down- ParcAutomobile
+
+@enduml

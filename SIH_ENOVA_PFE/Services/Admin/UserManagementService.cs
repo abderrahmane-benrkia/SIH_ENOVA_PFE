@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using SIH_ENOVA_PFE.Data;
 using SIH_ENOVA_PFE.Models;
+using SIH_ENOVA_PFE.Security;
+using SIH_ENOVA_PFE.Services.Auth;
 using SIH_ENOVA_PFE.Services.Security;
 
 namespace SIH_ENOVA_PFE.Services.Admin;
@@ -31,7 +33,8 @@ public sealed class UserManagementService
     // Roles gérés par AdminLocal
     private static readonly HashSet<int> ManagedRoleIds = new()
     {
-        2, // Administratif (ex-Agent)
+        2, // Administratif (SAA)
+        8, // Regisseur
         3, // Medecin
         4, // InfirmierChef
         5, // Infirmier
@@ -125,7 +128,7 @@ public sealed class UserManagementService
                 x.Id,
                 x.DisplayName,
                 x.Username,
-                x.Role!.Name,
+                x.Role != null ? x.Role.Name : "—",
                 x.ServiceHospital != null ? x.ServiceHospital.Name : null,
                 x.HospitalUnit != null ? x.HospitalUnit.Name : null,
                 db.UserModules.Count(um => um.UserId == x.Id && um.IsActive),
@@ -167,11 +170,6 @@ public sealed class UserManagementService
             return (false, "Rôle non autorisé pour la gestion locale.");
         }
 
-        if (!PasswordRules.IsStrong(model.Password))
-        {
-            return (false, PasswordRules.RequirementsHint);
-        }
-
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
 
         var username = (model.Username ?? string.Empty).Trim();
@@ -197,6 +195,8 @@ public sealed class UserManagementService
             return (false, modCheck.err);
         }
 
+        await NormalizeRegisseurAssignmentAsync(db, model, ct);
+
         var u = new User
         {
             Username = username,
@@ -211,7 +211,9 @@ public sealed class UserManagementService
             HospitalUnitId = model.HospitalUnitId,
             EtablissementId = scope.EtablissementId.Value,
             IsActive = model.IsActive,
-            PasswordHash = PasswordHasher.Hash(model.Password),
+            PasswordHash = AuthSeedDefaults.DefaultNewUserPasswordHash,
+            MustChangePassword = true,
+            PasswordChangedAt = null,
             CreatedAt = DateTime.UtcNow,
         };
 
@@ -272,6 +274,8 @@ public sealed class UserManagementService
             return (false, modCheck.err);
         }
 
+        await NormalizeRegisseurAssignmentAsync(db, model, ct);
+
         user.Username = username;
         user.FirstName = (model.FirstName ?? string.Empty).Trim();
         user.LastName = (model.LastName ?? string.Empty).Trim();
@@ -308,16 +312,11 @@ public sealed class UserManagementService
         return (true, null);
     }
 
-    public async Task<(bool Ok, string? Error)> ResetPasswordAsync(UserScope scope, int userId, string newPassword, CancellationToken ct = default)
+    public async Task<(bool Ok, string? Error)> ResetPasswordAsync(UserScope scope, int userId, CancellationToken ct = default)
     {
         if (!CanWrite(scope, out var err))
         {
             return (false, err);
-        }
-
-        if (!PasswordRules.IsStrong(newPassword))
-        {
-            return (false, PasswordRules.RequirementsHint);
         }
 
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
@@ -327,7 +326,9 @@ public sealed class UserManagementService
             return (false, "Utilisateur introuvable ou hors périmètre.");
         }
 
-        user.PasswordHash = PasswordHasher.Hash(newPassword);
+        user.PasswordHash = AuthSeedDefaults.DefaultNewUserPasswordHash;
+        user.MustChangePassword = true;
+        user.PasswordChangedAt = null;
         await db.SaveChangesAsync(ct);
         return (true, null);
     }
@@ -381,6 +382,29 @@ public sealed class UserManagementService
         }
 
         return tracking ? q : q.AsNoTracking();
+    }
+
+    private static async Task NormalizeRegisseurAssignmentAsync(
+        ApplicationDbContext db,
+        UserFormModel model,
+        CancellationToken ct)
+    {
+        const int regisseurRoleId = 8;
+        var needsRegisseur = model.ModuleIds.Contains(ModuleAccessAuthorization.RegieModuleDatabaseId);
+
+        if (!needsRegisseur && model.HospitalUnitId is int unitId)
+        {
+            var unitName = await db.HospitalUnits.AsNoTracking()
+                .Where(u => u.Id == unitId)
+                .Select(u => u.Name)
+                .FirstOrDefaultAsync(ct);
+            needsRegisseur = HospitalOrgLabels.IsSaaGuichetUnit(unitName);
+        }
+
+        if (needsRegisseur)
+        {
+            model.RoleId = regisseurRoleId;
+        }
     }
 
     private static async Task<bool> ValidateServiceUnitAsync(ApplicationDbContext db, int? serviceId, int? unitId, CancellationToken ct)

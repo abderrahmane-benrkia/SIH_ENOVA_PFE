@@ -75,11 +75,11 @@
                         </select>
                     </div>
                     <div class="col-md-2">
-                        <label class="form-label">Chambre</label>
+                        <label class="form-label">Chambre <FormRequiredMark /></label>
                         <input class="form-control" @bind="_model.RoomCode" />
                     </div>
                     <div class="col-md-2">
-                        <label class="form-label">Lit</label>
+                        <label class="form-label">Lit <FormRequiredMark /></label>
                         <input class="form-control" @bind="_model.BedCode" />
                     </div>
                 </div>
@@ -111,7 +111,7 @@
                         <InputDate class="form-control" @bind-Value="_expectedDischarge" />
                     </div>
                     <div class="col-12">
-                        <label class="form-label">Motif</label>
+                        <label class="form-label">Motif <FormRequiredMark /></label>
                         <textarea class="form-control" rows="2" @bind="_model.Motif"></textarea>
                     </div>
                     <div class="col-12">
@@ -199,7 +199,14 @@
             _model.HospitalUnitId = _units.FirstOrDefault()?.Id ?? 0;
         }
 
-        _doctors = (await Admissions.GetDoctorsForServiceAsync(_model.ServiceHospitalId)).ToList();
+        if (AuthState is null)
+        {
+            _doctors = new();
+            return;
+        }
+
+        var auth = await AuthState;
+        _doctors = (await Admissions.GetDoctorsForServiceAsync(_model.ServiceHospitalId, auth.User)).ToList();
     }
 
     private async Task SaveAsync()

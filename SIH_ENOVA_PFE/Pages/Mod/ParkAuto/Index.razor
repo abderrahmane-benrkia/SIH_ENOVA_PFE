@@ -1,13 +1,15 @@
 @page "/mod/park-auto"
-@attribute [Authorize(Roles = Rbac.ParkAutoModule)]
+@attribute [Authorize(Policy = AuthPolicies.ParkAutoModuleAccess)]
 @layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
 @rendermode InteractiveServer
 
 @using Microsoft.AspNetCore.Components.Authorization
 @using SIH_ENOVA_PFE.Components.ParkAuto
 @using SIH_ENOVA_PFE.Services.ParkAuto
+@using SIH_ENOVA_PFE.Services.Transfers
 
 @inject VehicleService VehicleSvc
+@inject ConsultationInterEtabTransferService TransferSvc
 @inject AuthenticationStateProvider AuthState
 
 <PageTitle>Parc Automobile — Esanté Maroc</PageTitle>
@@ -18,7 +20,18 @@
             <p class="pa-banner__kicker">Module Parc Automobile</p>
             <h1 class="pa-banner__title">Tableau de bord flotte</h1>
         </div>
-        <a class="btn btn-primary shadow-sm" href="@ParkAutoNav.Missions">+ Nouvelle mission</a>
+        <div class="d-flex gap-2">
+            <a class="btn btn-outline-warning shadow-sm position-relative" href="@ParkAutoNav.NotificationsEntrantes">
+                Actions en attente
+                @if (_unreadNotifications > 0)
+                {
+                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill text-bg-danger">@_unreadNotifications</span>
+                }
+            </a>
+            <a class="btn btn-outline-primary shadow-sm" href="@ParkAutoNav.InitierTransfert">Initier un transfert</a>
+            <a class="btn btn-outline-secondary shadow-sm" href="@ParkAutoNav.Transferts">Transferts prescrits</a>
+            <a class="btn btn-primary shadow-sm" href="@ParkAutoNav.Missions">+ Nouvelle mission</a>
+        </div>
     </header>
 
     @if (_loading)
@@ -33,6 +46,14 @@
     }
     else
     {
+        @if (_unreadNotifications > 0)
+        {
+            <div class="alert alert-warning border-0 shadow-sm">
+                <strong>@_unreadNotifications action(s)</strong> de transfert en attente.
+                <a class="alert-link ms-1" href="@ParkAutoNav.NotificationsEntrantes">Consulter</a>
+            </div>
+        }
+
         <div class="pa-kpi-grid pa-kpi-grid--9">
             <article class="pa-kpi"><p class="pa-kpi__label">Ambulances</p><p class="pa-kpi__value">@_dash.AmbulanceCount</p></article>
             <article class="pa-kpi"><p class="pa-kpi__label">Disponibles</p><p class="pa-kpi__value">@_dash.AvailableCount</p></article>
@@ -116,6 +137,7 @@
 @code {
     private ParkAutoDashboardDto? _dash;
     private bool _loading = true;
+    private int _unreadNotifications;
 
     protected override async Task OnInitializedAsync() => await ReloadAsync();
 
@@ -124,6 +146,7 @@
         _loading = true;
         var state = await AuthState.GetAuthenticationStateAsync();
         _dash = await VehicleSvc.GetDashboardAsync(state.User);
+        _unreadNotifications = await TransferSvc.CountParkAutoInboxAsync(state.User);
         _loading = false;
     }
 

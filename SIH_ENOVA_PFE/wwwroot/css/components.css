@@ -1,11 +1,23 @@
-/* VitaCore — reusable UI primitives (works with Bootstrap) */
+/* eSanté Maroc — composants UI réutilisables */
 
 .ds-auth-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 100vw;
   min-height: 100vh;
   min-height: 100dvh;
+  overflow-x: clip;
+  box-sizing: border-box;
   background: radial-gradient(1200px 600px at 10% -10%, rgba(37, 99, 235, 0.14), transparent 55%),
     radial-gradient(900px 500px at 90% 0%, rgba(14, 165, 233, 0.12), transparent 50%),
     linear-gradient(165deg, var(--ds-bg) 0%, #eef4ff 100%);
+}
+
+.ds-auth-shell > * {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
 }
 
 /* ---------- Shell (sidebar layout) ---------- */
@@ -22,20 +34,18 @@
 .ds-sidebar {
   position: sticky;
   top: 0;
-  align-self: flex-start;
-  height: 100vh;
-  height: 100dvh;
+  align-self: stretch;
+  min-height: 100vh;
+  min-height: 100dvh;
   width: var(--ds-sidebar-w);
   flex: 0 0 var(--ds-sidebar-w);
   padding: 0.85rem 0.65rem;
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  background: rgba(255, 255, 255, 0.72);
-  border-right: 1px solid rgba(148, 163, 184, 0.28);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  box-shadow: 8px 0 40px rgba(15, 23, 42, 0.05);
+  background: linear-gradient(180deg, #1e3a5f 0%, #1e40af 48%, #2563eb 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 8px 0 32px rgba(30, 58, 95, 0.35);
+  color: #fff;
   /* Reste sous la barre supérieure (z-index plus bas) pour ne pas voler les clics */
   z-index: 1;
   transition: width 0.22s ease, flex-basis 0.22s ease;
@@ -43,13 +53,31 @@
 
 /* Menu long : défilement interne sans empiéter sur le contenu principal */
 .ds-sidebar__scroll {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-right: 0.1rem;
-  scrollbar-gutter: stable;
+  padding-right: 0.15rem;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+}
+
+.ds-sidebar__scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.ds-sidebar__scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ds-sidebar__scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+}
+
+.ds-sidebar__scroll:hover::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.42);
 }
 
 .ds-shell--collapsed .ds-sidebar {
@@ -61,8 +89,8 @@
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  padding: 0.35rem 0.5rem 0.85rem;
-  margin-bottom: 0.35rem;
+  padding: 0;
+  margin-bottom: 0.2rem;
 }
 
 .ds-sidebar__mark {
@@ -94,7 +122,7 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--ds-muted);
+  color: rgba(255, 255, 255, 0.65);
   padding: 0.5rem 0.65rem 0.35rem;
 }
 
@@ -110,7 +138,7 @@
   gap: 0.65rem;
   padding: 0.55rem 0.65rem;
   border-radius: 14px;
-  color: var(--ds-text);
+  color: rgba(255, 255, 255, 0.92);
   font-weight: 600;
   font-size: 0.92rem;
   border: 1px solid transparent;
@@ -118,14 +146,15 @@
 }
 
 .ds-nav__link:hover {
-  background: rgba(37, 99, 235, 0.07);
-  border-color: rgba(37, 99, 235, 0.12);
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #fff;
 }
 
 .ds-nav__link--active {
-  background: linear-gradient(135deg, rgba(37, 99, 235, 0.14), rgba(14, 165, 233, 0.1));
-  border-color: rgba(37, 99, 235, 0.2);
-  color: #1e40af;
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #fff;
 }
 
 .ds-nav__link--sub {
@@ -135,13 +164,14 @@
   padding-bottom: 0.38rem;
   font-size: 0.82rem;
   font-weight: 600;
-  border-left: 2px solid rgba(148, 163, 184, 0.45);
+  border-left: 2px solid rgba(255, 255, 255, 0.3);
   border-radius: 0 10px 10px 0;
 }
 
 .ds-nav__link--sub.ds-nav__link--active {
-  border-left-color: #2563eb;
-  background: linear-gradient(90deg, rgba(37, 99, 235, 0.1), transparent);
+  border-left-color: #bfdbfe;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
 }
 
 .ds-nav__ico--sub {
@@ -166,7 +196,8 @@
   max-width: 100%;
   display: flex;
   flex-direction: column;
-  overflow-x: clip;
+  overflow-x: auto;
+  overflow-y: visible;
 }
 
 /* Hub /menu : pleine largeur, sans barre latérale globale */
@@ -464,4 +495,41 @@
 @media (max-width: 640px) {
   .ds-stat-grid { grid-template-columns: 1fr; }
   .ds-breadcrumb-bar { padding-left: 1rem; }
+}
+
+.pw-expiry-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1rem;
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--ds-radius-lg);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  background: rgba(255, 251, 235, 0.95);
+  color: #92400e;
+  font-size: 0.92rem;
+}
+
+.pw-expiry-banner__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.25);
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+.pw-expiry-banner__link {
+  margin-left: auto;
+  font-weight: 600;
+  color: #b45309;
+  text-decoration: underline;
+}
+
+.pw-expiry-banner__link:hover {
+  color: #92400e;
 }

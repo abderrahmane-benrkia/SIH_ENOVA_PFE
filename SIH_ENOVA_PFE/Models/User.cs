@@ -49,6 +49,12 @@ public class User
 
     public bool IsActive { get; set; } = true;
 
+    /// <summary>À la prochaine connexion, l'utilisateur doit définir un nouveau mot de passe (hors mot de passe initial).</summary>
+    public bool MustChangePassword { get; set; }
+
+    /// <summary>Date du dernier changement de mot de passe (UTC). Null tant que le mot de passe initial n'a pas été remplacé.</summary>
+    public DateTime? PasswordChangedAt { get; set; }
+
     public DateTime? ExpirationDate { get; set; }
 
     public DateTime CreatedAt { get; set; }

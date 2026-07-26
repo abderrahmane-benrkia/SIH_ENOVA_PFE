@@ -1,9 +1,9 @@
-/* Parc Automobile — VitaCore */
+/* eSanté Maroc — module Parc Automobile */
 
 .pa-module-sidebar {
-    background: linear-gradient(180deg, #0c4a6e 0%, #0369a1 42%, #0284c7 100%) !important;
+    background: linear-gradient(180deg, #1e3a5f 0%, #1e40af 48%, #2563eb 100%) !important;
     border-right: 1px solid rgba(255, 255, 255, 0.12) !important;
-    box-shadow: 8px 0 32px rgba(3, 105, 161, 0.35);
+    box-shadow: 8px 0 32px rgba(30, 58, 95, 0.35);
     color: #fff;
 }
 
@@ -313,4 +313,205 @@
     gap: 0.75rem;
     align-items: flex-end;
     margin-bottom: 1rem;
+}
+
+/* Modal formulaires Parc Auto — grille uniforme + sections cartes */
+.pa-vehicle-modal-scope {
+    --pa-modal-gap: 0.85rem;
+    --pa-modal-radius: 0.85rem;
+    --pa-input-h: 2.5rem;
+}
+
+/* Téléportée via app-modal-drag.js — centrage plein écran */
+.app-modal-overlay.admin-modal-scope.pa-vehicle-modal-scope {
+    position: fixed;
+    inset: 0;
+    z-index: 10700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--app-modal-pad, clamp(1rem, 2.5vw, 1.5rem));
+}
+
+.app-modal-overlay.admin-modal-scope.pa-vehicle-modal-scope .app-modal-root.pa-vehicle-modal {
+    position: relative;
+    margin: auto;
+    align-self: center;
+    flex-shrink: 0;
+    max-height: min(90dvh, calc(100dvh - 2rem));
+}
+
+.pa-vehicle-modal-scope .pa-vehicle-modal {
+    width: min(52rem, calc(100vw - 2 * var(--app-modal-pad, 1rem)));
+    max-width: calc(100vw - 2 * var(--app-modal-pad, 1rem));
+}
+
+.pa-vehicle-modal-scope .pa-vehicle-modal__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.15rem 1.35rem;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+}
+
+.pa-vehicle-modal-scope .pa-vehicle-modal__head .btn-close {
+    flex-shrink: 0;
+    margin-top: 0.15rem;
+    opacity: 0.55;
+}
+
+.pa-vehicle-modal-scope .pa-vehicle-modal__title {
+    margin: 0;
+    font-size: clamp(1.05rem, 2vw, 1.2rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #0c4a6e;
+    line-height: 1.25;
+}
+
+.pa-vehicle-modal-scope .pa-vehicle-modal__sub {
+    margin: 0.3rem 0 0;
+    font-size: 0.82rem;
+    color: #64748b;
+    line-height: 1.45;
+}
+
+.pa-vehicle-modal-scope .app-modal-body.pa-vehicle-modal__body {
+    padding: 1rem 1.35rem 1.15rem;
+    background:
+        radial-gradient(900px 380px at 12% 0%, rgba(56, 189, 248, 0.14), transparent 55%),
+        radial-gradient(700px 320px at 95% 8%, rgba(37, 99, 235, 0.1), transparent 50%),
+        linear-gradient(180deg, #f0f9ff 0%, #f8fafc 100%);
+}
+
+.pa-vehicle-modal-scope .pa-vehicle-modal__foot {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    padding: 0.9rem 1.35rem 1.15rem;
+    border-top: 1px solid rgba(148, 163, 184, 0.2);
+    background: #fff;
+    flex-shrink: 0;
+}
+
+html.admin-modal-open .ds-footer {
+    visibility: hidden;
+}
+
+.pa-vehicle-modal-scope .pa-form-section {
+    margin: 0 0 var(--pa-modal-gap);
+    padding: 0.95rem 1rem 1.05rem;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: var(--pa-modal-radius);
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow:
+        0 0.5rem 1.25rem rgba(15, 23, 42, 0.05),
+        0 0.15rem 0.45rem rgba(15, 23, 42, 0.04);
+    min-width: 0;
+}
+
+.pa-vehicle-modal-scope .pa-form-section--last {
+    margin-bottom: 0;
+}
+
+.pa-vehicle-modal-scope .pa-form-section__title {
+    float: none;
+    display: block;
+    width: 100%;
+    margin: 0 0 0.75rem;
+    padding: 0 0 0.45rem;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #0369a1;
+    border-bottom: 1px solid #e0f2fe;
+}
+
+.pa-vehicle-modal-scope .pa-form-grid {
+    display: grid;
+    gap: 0.75rem 1rem;
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: 1fr;
+}
+
+@media (min-width: 768px) {
+    .pa-vehicle-modal-scope .pa-form-grid--3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .pa-vehicle-modal-scope .pa-form-grid--2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.pa-vehicle-modal-scope .pa-form-field {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.pa-vehicle-modal-scope .pa-form-field--full {
+    grid-column: 1 / -1;
+}
+
+.pa-vehicle-modal-scope .pa-form-field .form-label {
+    margin-bottom: 0.35rem;
+    font-size: 0.78rem;
+    font-weight: 650;
+    color: #334155;
+    letter-spacing: 0.01em;
+}
+
+.pa-vehicle-modal-scope .pa-form-field .form-control,
+.pa-vehicle-modal-scope .pa-form-field .form-select {
+    width: 100%;
+    min-height: var(--pa-input-h);
+    border-radius: 0.55rem;
+    border: 1px solid rgba(148, 163, 184, 0.4);
+    font-size: 0.875rem;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pa-vehicle-modal-scope .pa-form-field textarea.form-control {
+    min-height: 5rem;
+    height: auto;
+    padding-top: 0.55rem;
+    padding-bottom: 0.55rem;
+}
+
+.pa-vehicle-modal-scope .pa-form-field .form-control:focus,
+.pa-vehicle-modal-scope .pa-form-field .form-select:focus {
+    border-color: rgba(14, 165, 233, 0.65);
+    box-shadow: 0 0 0 0.2rem rgba(56, 189, 248, 0.22);
+}
+
+@media (max-width: 575.98px) {
+    .pa-vehicle-modal-scope .pa-vehicle-modal {
+        width: 100%;
+    }
+
+    .pa-vehicle-modal-scope .pa-vehicle-modal__head,
+    .pa-vehicle-modal-scope .app-modal-body.pa-vehicle-modal__body,
+    .pa-vehicle-modal-scope .pa-vehicle-modal__foot {
+        padding-inline: 1rem;
+    }
+
+    .pa-vehicle-modal-scope .pa-form-section {
+        padding: 0.85rem 0.9rem;
+    }
+
+    .pa-vehicle-modal-scope .pa-vehicle-modal__foot {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+
+    .pa-vehicle-modal-scope .pa-vehicle-modal__foot .btn {
+        width: 100%;
+    }
 }

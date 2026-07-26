@@ -1,5 +1,5 @@
 @page "/mod/regie/remboursements"
-@attribute [Authorize(Roles = Rbac.RegieModule)]
+@attribute [Authorize(Policy = AuthPolicies.RegieModuleAccess)]
 @layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
 @rendermode InteractiveServer
 
@@ -122,7 +122,7 @@
 
 <RegieRefundModal Row="_refundRow"
                   IsOpen="_modalOpen"
-                  ServerError="_modalError"
+                  ServerError="@_modalError"
                   OnClose="CloseModal"
                   OnConfirm="ConfirmRefundAsync" />
 
