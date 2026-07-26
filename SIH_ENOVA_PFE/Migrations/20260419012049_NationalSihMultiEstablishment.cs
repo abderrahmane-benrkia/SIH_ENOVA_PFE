@@ -341,52 +341,6 @@ namespace SIH_ENOVA_PFE.Migrations
                 values: new object[] { 8, "Bloc principal", 8 });
 
             migrationBuilder.InsertData(
-                table: "RoleModules",
-                columns: new[] { "Id", "ModuleId", "RoleId" },
-                values: new object[,]
-                {
-                    { 1, 1, 6 },
-                    { 2, 2, 6 },
-                    { 3, 3, 6 },
-                    { 4, 4, 6 },
-                    { 5, 5, 6 },
-                    { 6, 6, 6 },
-                    { 7, 7, 6 },
-                    { 8, 8, 6 },
-                    { 9, 9, 6 },
-                    { 10, 10, 6 },
-                    { 11, 1, 1 },
-                    { 12, 2, 1 },
-                    { 13, 3, 1 },
-                    { 14, 4, 1 },
-                    { 15, 5, 1 },
-                    { 16, 6, 1 },
-                    { 17, 7, 1 },
-                    { 18, 8, 1 },
-                    { 19, 9, 1 },
-                    { 20, 10, 1 },
-                    { 21, 1, 3 },
-                    { 22, 2, 3 },
-                    { 23, 3, 3 },
-                    { 24, 5, 3 },
-                    { 25, 6, 3 },
-                    { 26, 7, 3 },
-                    { 27, 1, 4 },
-                    { 28, 4, 4 },
-                    { 29, 5, 4 },
-                    { 30, 5, 5 },
-                    { 31, 6, 5 },
-                    { 32, 4, 7 },
-                    { 33, 9, 7 },
-                    { 34, 10, 7 },
-                    { 35, 1, 2 },
-                    { 36, 3, 2 },
-                    { 37, 8, 2 },
-                    { 38, 9, 2 },
-                    { 39, 10, 2 }
-                });
-
-            migrationBuilder.InsertData(
                 table: "Users",
                 columns: new[] { "Id", "Cin", "CreatedAt", "Email", "EtablissementId", "ExpirationDate", "FirstName", "FullName", "HospitalUnitId", "IsActive", "LastName", "PasswordHash", "Phone", "RoleId", "ServiceHospitalId", "Username" },
                 values: new object[,]

@@ -1,0 +1,56 @@
+@page "/access-denied"
+@attribute [Authorize]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+<PageTitle>Accès refusé — Esanté Maroc</PageTitle>
+
+<section class="access-denied ds-fade-in" aria-labelledby="access-denied-title">
+    <div class="access-denied__card mod-placeholder__card shadow-sm border-0">
+        <div class="access-denied__icon" aria-hidden="true">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+                <path d="M12 8v4M12 16h.01" />
+            </svg>
+        </div>
+        <h1 id="access-denied-title" class="access-denied__title mod-placeholder__title">Accès refusé</h1>
+        <p class="access-denied__text mod-placeholder__text">
+            Vous n’avez pas les habilitations nécessaires pour accéder à cette ressource.
+            Si vous pensez qu’il s’agit d’une erreur, contactez votre administrateur local ou national.
+        </p>
+        <div class="access-denied__actions">
+            <a class="btn btn-primary px-4" href="/menu">Retour au menu</a>
+            <LogoutButton CssClass="btn btn-outline-secondary px-4">Déconnexion</LogoutButton>
+        </div>
+    </div>
+</section>
+
+<style>
+    .access-denied {
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        padding: 2rem 1rem 4rem;
+        min-height: 50vh;
+    }
+
+    .access-denied__card {
+        max-width: 520px;
+        width: 100%;
+        text-align: center;
+        padding: 2.5rem 2rem;
+    }
+
+    .access-denied__icon {
+        color: #dc3545;
+        margin-bottom: 1rem;
+    }
+
+    .access-denied__actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        justify-content: center;
+        margin-top: 1.5rem;
+    }
+</style>

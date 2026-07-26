@@ -1,0 +1,65 @@
+@page "/mod/facturation"
+@attribute [Authorize(Roles = Rbac.FacturationPortalRoles)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Components.Menu
+@using SIH_ENOVA_PFE.Security
+@using SIH_ENOVA_PFE.Services.Menu
+
+<PageTitle>Gestion de facturation — Esanté Maroc</PageTitle>
+
+<section class="menu-page" aria-labelledby="fact-hub-heading">
+    <header class="menu-page__head">
+        <h1 id="fact-hub-heading" class="menu-page__title">Gestion de facturation</h1>
+        <p class="menu-page__lead">
+            Sélectionnez <strong>Admissions</strong> ou <strong>Gestion des patients</strong> pour poursuivre le parcours de facturation.
+        </p>
+        @if (_patientId is int pid)
+        {
+            <div class="alert alert-info border-0 shadow-sm mt-3 mb-0 py-2 small" style="max-width: 560px; margin-inline: auto;">
+                Contexte patient <strong>#@pid</strong> —
+                <a class="alert-link" href="@($"/patients/details/{pid}?tab=admissions")">Ouvrir l’onglet Admissions</a>
+            </div>
+        }
+    </header>
+
+    <div class="menu-grid menu-grid--balanced">
+        <MenuCard Module="_admissionsTile" />
+        <MenuCard Module="_patientsTile" />
+        @if (Rbac.CanShowFacturationGestion(_role))
+        {
+            <MenuCard Module="_gestionTile" />
+        }
+    </div>
+</section>
+
+@code {
+    [SupplyParameterFromQuery(Name = "patientId")]
+    public int? PatientIdQuery { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private int? _patientId;
+    private string? _role;
+
+    private MenuModuleDefinition _admissionsTile = new("fact-admissions", "Admissions", "/mod/facturation/admissions/list", "clipboard");
+    private MenuModuleDefinition _patientsTile = new("fact-patients", "Gestion des patients", "/patients", "user");
+    private MenuModuleDefinition _gestionTile = new("fact-gestion", "Générer la facture", "/mod/facturation/gestion", "invoice");
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _patientId = PatientIdQuery;
+        _admissionsTile = _patientId is int pid
+            ? _admissionsTile with { Route = $"/mod/facturation/admissions?patientId={pid}" }
+            : _admissionsTile with { Route = "/mod/facturation/admissions" };
+
+        if (AuthState is not null)
+        {
+            var auth = await AuthState;
+            _role = auth.User.FindFirstValue(ClaimTypes.Role);
+        }
+    }
+}

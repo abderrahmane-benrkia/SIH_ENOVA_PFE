@@ -1,0 +1,253 @@
+' =============================================================================
+' Transfert inter-HP — Diagrammes de séquence (alignés ConsultationInterEtabTransferService)
+' Rendu : 4 diagrammes séparés (PlantUML) ou export PNG pour slides 1/2 + 2/2
+' =============================================================================
+
+@startuml PARC_AUTO_SEQ_TRANSFERT_0_PRESCRIPTION
+
+skinparam shadowing false
+skinparam defaultFontSize 12
+autonumber
+
+title Transfert inter-HP (0/4) — Prescription médicale
+
+actor "Médecin" as MED
+
+participant "Dossier\nconsultation" as DMC
+participant "Service\ntransfert" as T
+database "Base de\ndonnées" as B
+
+== Prescription (amont Parc Auto) ==
+
+MED -> DMC : Onglet Transfert inter-HP
+DMC -> T : Enregistrer prescription\n(HP destination, service, gravité, motif, accompagnant)
+T -> B : Créer PatientInterEtabTransfer\nstatut PendingValidation
+T -> B : Joindre documents médicaux (optionnel)
+T -> B : Notifier Parc Auto origine
+T --> DMC : Prescription enregistrée
+DMC --> MED : Confirmation + impression fiche (optionnel)
+
+note over B
+  Statuts EF Core :
+  PendingValidation → ValidationRequested → Accepted | Refused
+  → InTransit → Received
+end note
+
+@enduml
+
+@startuml PARC_AUTO_SEQ_TRANSFERT_1_VALIDATION
+
+skinparam shadowing false
+skinparam defaultFontSize 12
+autonumber
+
+title Transfert inter-HP (1/4) — Réception & validation
+
+actor "Gestionnaire Parc\nAuto origine" as G_O
+actor "Gestionnaire Parc\nAuto destination" as G_D
+
+participant "Interface\nParc Auto origine" as P_O
+participant "Interface\nParc Auto destination" as P_D
+participant "Service\ntransfert" as T
+database "Base de\ndonnées" as B
+
+== Réception prescription ==
+
+G_O -> P_O : Consulter actions en attente\n(/notifications-entrantes)
+P_O -> T : Lister transferts PendingValidation
+T -> B : Lire prescriptions en attente
+T --> P_O : Liste + pièces jointes
+P_O --> G_O : Afficher dossiers à traiter
+
+== Demande de validation ==
+
+G_O -> P_O : Demander validation HP destination
+P_O -> T : RequestValidationAsync
+T -> B : Statut ValidationRequested
+T -> B : Partager dossier patient\n(PatientEstablishmentShare)
+T -> B : Notifier HP destination
+T --> P_O : OK
+P_O --> G_O : Demande envoyée
+
+== Décision HP destination ==
+
+G_D -> P_D : Consulter validations entrantes\n(/initier-transfert)
+P_D -> T : Lister ValidationRequested
+T --> P_D : Liste transferts
+P_D --> G_D : Afficher dossiers
+
+alt Acceptation
+  G_D -> P_D : Accepter (notes optionnelles)
+  P_D -> T : AcceptTransferAsync
+  T -> B : Statut Accepted
+  T -> B : Notifier origine\n(ambulance à affecter)
+  T --> P_D : OK
+  P_D --> G_D : Transfert accepté
+else Refus (motif obligatoire)
+  G_D -> P_D : Refuser + motif
+  P_D -> T : RefuseTransferAsync
+  T -> B : Statut Refused
+  T -> B : Notifier origine
+  T --> P_D : OK
+  P_D --> G_D : Transfert refusé
+  opt Réorientation (HP émetteur)
+    G_O -> P_O : Changer destination\nou renvoyer validation
+    P_O -> T : ChangeDestinationAndRequestValidationAsync
+    T -> B : Nouvelle destination\n→ PendingValidation ou ValidationRequested
+  end
+end
+
+@enduml
+
+@startuml PARC_AUTO_SEQ_TRANSFERT_2_DEPART
+
+skinparam shadowing false
+skinparam defaultFontSize 12
+autonumber
+
+title Transfert inter-HP (2/4) — Affectation & départ ambulance
+
+actor "Gestionnaire Parc\nAuto origine" as G_O
+actor "Gestionnaire Parc\nAuto destination" as G_D
+
+participant "Interface\nParc Auto origine" as P_O
+participant "Service\ntransfert" as T
+participant "Service\nmissions" as M
+database "Base de\ndonnées" as B
+
+note over G_O
+  Prérequis : statut Accepted
+end note
+
+== Affectation ambulance ==
+
+G_O -> P_O : Ouvrir transfert accepté\n(/transferts prescrits)
+P_O -> T : Charger détail + ambulances disponibles
+T --> P_O : Véhicules disponibles\n(chauffeur saisi en texte)
+P_O --> G_O : Formulaire affectation
+
+G_O -> P_O : Véhicule, chauffeur, priorité,\nheure arrivée prévue, notes
+P_O -> T : AssignAmbulanceAndDispatchAsync
+T -> B : Compléter fiche ambulancier
+T -> M : Créer VehicleMission (En cours)
+M -> B : Véhicule → En mission
+T -> B : Statut InTransit
+T -> B : Notifier HP destination
+T --> P_O : OK
+P_O --> G_O : Ambulance partie
+
+note over G_D
+  Notification reçue :\nambulance en route
+  (pas encore de clôture)
+end note
+
+@enduml
+
+@startuml PARC_AUTO_SEQ_TRANSFERT_3_RECEPTION
+
+skinparam shadowing false
+skinparam defaultFontSize 12
+autonumber
+
+title Transfert inter-HP (3/4) — Réception logistique & clôture mission
+
+actor "Gestionnaire Parc\nAuto destination" as G_D
+
+participant "Interface\nParc Auto destination" as P_D
+participant "Service\ntransfert" as T
+participant "Service\nmissions" as M
+database "Base de\ndonnées" as B
+
+note over G_D
+  Prérequis : statut InTransit
+  Pas d'admission automatique au SIH
+end note
+
+== Handoff logistique ==
+
+G_D -> P_D : Service alerté\n(ConfirmLogisticHandoffAsync)
+P_D -> T : Clôturer transfert logistique
+T -> B : Statut Received
+T -> M : Terminer mission ambulance
+M -> B : Kilométrage retour\n+ véhicule Disponible
+T --> P_D : OK
+P_D --> G_D : Service clinique alerté\n(réception manuelle hors SIH)
+
+@enduml
+
+' -----------------------------------------------------------------------------
+' Vue synthétique 2 slides (présentation jury) — sans autonumber global croisé
+' -----------------------------------------------------------------------------
+
+@startuml PARC_AUTO_SEQ_TRANSFERT_SLIDE_1
+
+skinparam shadowing false
+skinparam defaultFontSize 11
+autonumber
+
+title Slide 1/2 — Transfert inter-HP : prescription & validation
+
+actor "Médecin" as MED
+actor "Gestionnaire\norigine" as G_O
+actor "Gestionnaire\ndestination" as G_D
+
+participant "DMC" as DMC
+participant "Parc origine" as P_O
+participant "Parc destination" as P_D
+participant "Service transfert" as T
+database "BDD" as B
+
+MED -> DMC : Prescrire transfert inter-HP
+DMC -> T : Enregistrer (PendingValidation)
+T -> B : Sauvegarder + notifier origine
+
+G_O -> P_O : Boîte réception
+P_O -> T : Lister en attente
+G_O -> P_O : Demander validation
+T -> B : ValidationRequested + partage dossier
+
+G_D -> P_D : Demandes entrantes
+alt Accepté
+  G_D -> P_D : Accepter
+  T -> B : Accepted → notifier origine
+else Refusé
+  G_D -> P_D : Refuser (motif)
+  T -> B : Refused → notifier origine
+end
+
+@enduml
+
+@startuml PARC_AUTO_SEQ_TRANSFERT_SLIDE_2
+
+skinparam shadowing false
+skinparam defaultFontSize 11
+autonumber
+
+title Slide 2/2 — Transfert inter-HP : logistique & clôture
+
+actor "Gestionnaire\norigine" as G_O
+actor "Gestionnaire\ndestination" as G_D
+
+participant "Parc origine" as P_O
+participant "Parc destination" as P_D
+participant "Service transfert" as T
+participant "Service missions" as M
+database "BDD" as B
+
+G_O -> P_O : Affecter ambulance\n(véhicule + chauffeur saisi)
+P_O -> T : AssignAmbulanceAndDispatch
+T -> M : Créer mission
+T -> B : InTransit + notifier destination
+
+G_D -> P_D : Service alerté
+P_D -> T : ConfirmLogisticHandoff
+T -> B : Received
+T -> M : Terminer mission
+M -> B : Véhicule disponible
+
+note over G_D
+  Réception clinique du patient :
+  hors SIH (alerte orale)
+end note
+
+@enduml

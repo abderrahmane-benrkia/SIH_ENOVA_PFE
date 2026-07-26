@@ -1,0 +1,157 @@
+@implements IDisposable
+@inject NavigationManager Nav
+@using SIH_ENOVA_PFE.Components.Hospitalisation
+
+<aside class="ds-sidebar hos-module-sidebar" aria-label="Navigation hospitalisation">
+    <ModuleSidebarBrand CssClass="hos-module-sidebar__brand" Variant="AppLogoVariant.OnDark" />
+
+    <div class="hos-module-sidebar__scroll">
+        <div class="hos-module-sidebar__module-head">
+            <span class="hos-module-sidebar__module-ico" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                </svg>
+            </span>
+            <span class="hos-module-sidebar__module-title">HOSPITALISATION</span>
+        </div>
+
+        <hr class="hos-module-sidebar__rule" />
+
+        <nav class="hos-module-nav">
+            <div class="hos-module-nav__group">
+                <button type="button"
+                        class="hos-module-nav__link hos-module-nav__link--toggle @MouvementsGroupClass()"
+                        aria-expanded="@_mouvementsOpen"
+                        @onclick="ToggleMouvements">
+                    <span class="hos-module-nav__ico" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+                        </svg>
+                    </span>
+                    <span class="hos-module-nav__text">Mouvements</span>
+                    <span class="hos-module-nav__chev @(_mouvementsOpen ? "hos-module-nav__chev--open" : null)" aria-hidden="true">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+                    </span>
+                </button>
+                @if (_mouvementsOpen)
+                {
+                    <div class="hos-module-nav__children">
+                        <a class="@SubLinkClass(HospitalisationNav.EntreesSorties)" href="@HospitalisationNav.EntreesSorties">Entrées/Sorties</a>
+                        <a class="@SubLinkClass(HospitalisationNav.PatientsEntrants)" href="@HospitalisationNav.PatientsEntrants">Patients entrants</a>
+                        <a class="@SubLinkClass(HospitalisationNav.PatientsSortants)" href="@HospitalisationNav.PatientsSortants">Patients sortants</a>
+                        <a class="@SubLinkClass(HospitalisationNav.Transferts)" href="@HospitalisationNav.Transferts">Suivi des transferts</a>
+                        <a class="@SubLinkClass(HospitalisationNav.LitsDisponibles)" href="@HospitalisationNav.LitsDisponibles">Lits disponibles</a>
+                    </div>
+                }
+            </div>
+
+            <div class="hos-module-nav__group">
+                <button type="button"
+                        class="hos-module-nav__link hos-module-nav__link--toggle @ServiceGroupClass()"
+                        aria-expanded="@_serviceOpen"
+                        @onclick="ToggleService">
+                    <span class="hos-module-nav__ico" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <circle cx="12" cy="8" r="4"/><path d="M6 20v-1a6 6 0 0 1 12 0v1"/>
+                        </svg>
+                    </span>
+                    <span class="hos-module-nav__text">Gérer le service</span>
+                    <span class="hos-module-nav__chev @(_serviceOpen ? "hos-module-nav__chev--open" : null)" aria-hidden="true">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+                    </span>
+                </button>
+                @if (_serviceOpen)
+                {
+                    <div class="hos-module-nav__children">
+                        <a class="@SubLinkClass(HospitalisationNav.ServicePatients)" href="@HospitalisationNav.ServicePatients">Patients hospitalisés</a>
+                        <a class="@SubLinkClass(HospitalisationNav.ServicePancarte)" href="@HospitalisationNav.ServicePancarte">Pancarte globale</a>
+                        <a class="@SubLinkClass(HospitalisationNav.ServiceActivites)" href="@HospitalisationNav.ServiceActivites">Activités globales</a>
+                        <a class="@SubLinkClass(HospitalisationNav.ServicePatientsSortis)" href="@HospitalisationNav.ServicePatientsSortis">Patients sortis</a>
+                    </div>
+                }
+            </div>
+
+            <a class="@TopLinkClass(HospitalisationNav.Prestations)" href="@HospitalisationNav.Prestations" title="Relevé des prestations">
+                <span class="hos-module-nav__ico" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
+                    </svg>
+                </span>
+                <span class="hos-module-nav__text">Relevé des prestations</span>
+            </a>
+        </nav>
+
+        <div class="hos-module-sidebar__foot">
+            <a class="hos-module-sidebar__back" href="/menu" title="Retour au menu principal">
+                <span aria-hidden="true">←</span> Menu principal
+            </a>
+        </div>
+    </div>
+</aside>
+
+@code {
+    private bool _mouvementsOpen = true;
+    private bool _serviceOpen;
+
+    protected override void OnInitialized()
+    {
+        Nav.LocationChanged += OnLocationChanged;
+        SyncExpandState();
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        SyncExpandState();
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void SyncExpandState()
+    {
+        if (HospitalisationNav.IsMouvementsPath(CurrentPath()))
+        {
+            _mouvementsOpen = true;
+        }
+
+        if (HospitalisationNav.IsServicePath(CurrentPath()))
+        {
+            _serviceOpen = true;
+        }
+    }
+
+    private void ToggleMouvements() => _mouvementsOpen = !_mouvementsOpen;
+
+    private void ToggleService() => _serviceOpen = !_serviceOpen;
+
+    private string CurrentPath()
+    {
+        var path = "/" + (Nav.ToBaseRelativePath(Nav.Uri) ?? string.Empty).Trim('/');
+        return path.TrimEnd('/');
+    }
+
+    private string MouvementsGroupClass() =>
+        HospitalisationNav.IsMouvementsPath(CurrentPath()) ? "hos-module-nav__link--active" : "";
+
+    private string ServiceGroupClass() =>
+        HospitalisationNav.IsServicePath(CurrentPath()) ? "hos-module-nav__link--active" : "";
+
+    private string SubLinkClass(string href)
+    {
+        var path = CurrentPath();
+        href = href.TrimEnd('/');
+        var active = string.Equals(path, href, StringComparison.OrdinalIgnoreCase)
+            || (href == HospitalisationNav.PatientsEntrants.TrimEnd('/')
+                && path.StartsWith(HospitalisationNav.PatientsEntrants, StringComparison.OrdinalIgnoreCase));
+
+        return active ? "hos-module-nav__sublink hos-module-nav__sublink--active" : "hos-module-nav__sublink";
+    }
+
+    private string TopLinkClass(string href)
+    {
+        var path = CurrentPath();
+        href = href.TrimEnd('/');
+        var active = string.Equals(path, href, StringComparison.OrdinalIgnoreCase);
+        return active ? "hos-module-nav__link hos-module-nav__link--active" : "hos-module-nav__link";
+    }
+
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+}

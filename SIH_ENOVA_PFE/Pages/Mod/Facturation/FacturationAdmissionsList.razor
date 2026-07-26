@@ -1,0 +1,170 @@
+@page "/mod/facturation/admissions/list"
+@attribute [Authorize(Roles = Rbac.FacturationPortalRoles)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Components.Facturation
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Security
+@using SIH_ENOVA_PFE.Services.Admissions
+@using SIH_ENOVA_PFE.Services.Billing
+
+@inject FacturationService Facturation
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider AuthState
+
+<PageTitle>Liste des admissions — Facturation</PageTitle>
+
+<section class="fact-dossier">
+    <p class="fact-dossier__crumb">
+        <a href="/mod/facturation">Facturation</a>
+        <span> / </span>
+        <span>Gestion des admissions</span>
+        <span> / </span>
+        <span>Liste des admissions</span>
+    </p>
+
+    <header class="fact-panel mb-3">
+        <h1 class="fact-panel__title mb-2">Liste des admissions</h1>
+        <p class="text-muted small mb-0">Recherchez une admission par n° admission, nom patient ou IPP, puis ouvrez le dossier facturation.</p>
+    </header>
+
+    <div class="fact-adm-list__filters">
+        <input class="form-control" style="max-width: 320px;" placeholder="Recherche (n° admission, nom, IPP)…"
+               @bind="_search" @bind:event="oninput" @onkeyup="OnSearchKey" />
+        <button type="button" class="btn btn-primary" disabled="@_loading" @onclick="ReloadAsync">Rechercher</button>
+        <a class="btn btn-outline-secondary" href="/patients">Gestion des patients</a>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger py-2">@_error</div>
+    }
+
+    <div class="fact-adm-list__table-wrap">
+        @if (_loading)
+        {
+            <p class="text-muted p-4 mb-0">Chargement…</p>
+        }
+        else if (_rows.Count == 0)
+        {
+            <p class="text-muted p-4 mb-0">Aucune admission trouvée.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>N° admission</th>
+                            <th>Patient</th>
+                            <th>Date</th>
+                            <th>Statut</th>
+                            <th class="text-end">Total</th>
+                            <th class="text-end">Part patient</th>
+                            <th>Facture</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in _rows)
+                        {
+                            <tr>
+                                <td><strong>@r.AdmissionNumber</strong></td>
+                                <td>@r.PatientName</td>
+                                <td>@r.AdmissionDate.ToString("dd/MM/yyyy")</td>
+                                <td>
+                                    <span class="@AdmissionStatusBadgeClass(r.AdmissionStatus)">
+                                        @(string.IsNullOrWhiteSpace(r.AdmissionStatus) ? "—" : r.AdmissionStatus)
+                                    </span>
+                                </td>
+                                <td class="text-end">@r.TotalGlobal.ToString("N2")</td>
+                                <td class="text-end">@r.TotalPatient.ToString("N2")</td>
+                                <td>
+                                    <span class="@FactureBadgeClass(r)">@FactureLabel(r)</span>
+                                </td>
+                                <td class="text-end">
+                                    <a class="btn btn-sm btn-primary"
+                                       href="@FacturationNav.AdmissionDossier(r.AdmissionId)">
+                                        Consulter
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    private string _search = "";
+    private bool _loading = true;
+    private string? _error;
+    private List<AdmissionBillingCandidateDto> _rows = new();
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+
+    private async Task OnSearchKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await ReloadAsync();
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        _loading = true;
+        _error = null;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _rows = (await Facturation.ListAdmissionsForModuleAsync(state.User, _search)).ToList();
+        _loading = false;
+    }
+
+    private static string AdmissionStatusBadgeClass(string? status) => status switch
+    {
+        AdmissionWorkflowStatuses.Ouverte => "fact-adm-list__badge fact-adm-list__badge--status-open",
+        AdmissionWorkflowStatuses.Cloturee => "fact-adm-list__badge fact-adm-list__badge--status-closed",
+        _ => "fact-adm-list__badge fact-adm-list__badge--status-default",
+    };
+
+    private static string FactureLabel(AdmissionBillingCandidateDto row)
+    {
+        if (row.HasActiveFacture
+            || row.LatestFactureStatus is FactureStatuses.Generee
+                or FactureStatuses.PayeePartiellement
+                or FactureStatuses.Payee)
+        {
+            return "Générée";
+        }
+
+        if (string.Equals(row.LatestFactureStatus, FactureStatuses.Annulee, StringComparison.Ordinal))
+        {
+            return "Annulée";
+        }
+
+        return "—";
+    }
+
+    private static string FactureBadgeClass(AdmissionBillingCandidateDto row)
+    {
+        if (row.HasActiveFacture
+            || row.LatestFactureStatus is FactureStatuses.Generee
+                or FactureStatuses.PayeePartiellement
+                or FactureStatuses.Payee)
+        {
+            return "fact-adm-list__badge fact-adm-list__badge--facture-generated";
+        }
+
+        if (string.Equals(row.LatestFactureStatus, FactureStatuses.Annulee, StringComparison.Ordinal))
+        {
+            return "fact-adm-list__badge fact-adm-list__badge--facture-cancelled";
+        }
+
+        return "fact-adm-list__badge fact-adm-list__badge--facture-none";
+    }
+}

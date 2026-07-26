@@ -1,0 +1,264 @@
+@startuml MLD_PARC_AUTO
+top to bottom direction
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 10
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  HeaderBackgroundColor #FFFFFF
+  FontSize 10
+}
+skinparam arrow {
+  Color #000000
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+
+title MLD — Module Parc Auto\nSIH eSanté Maroc
+
+legend right
+  |= Symbole |= Signification |
+  | ** | Clé primaire |
+  | FK | Clé étrangère |
+  | UK | Contrainte d'unicité |
+  | IDX | Index |
+  | SGBD | Microsoft SQL Server |
+endlegend
+
+package "Organisation" {
+
+  class "Etablissements" as ETAB <<Table>> {
+    **Id** : INT <<PK, IDENTITY>>
+    --
+    Name : NVARCHAR(200) NOT NULL
+    Code : NVARCHAR(50) NOT NULL
+    City : NVARCHAR(120) NULL
+    Type : NVARCHAR(80) NULL
+    Address : NVARCHAR(300) NULL
+    Phone : NVARCHAR(40) NULL
+    IsActive : BIT NOT NULL
+    IsDeleted : BIT NOT NULL
+    DeletedAt : DATETIME2 NULL
+    --
+    UK (Code) filtré IsDeleted = 0
+  }
+}
+
+package "Parc Auto" {
+
+  class "Vehicles" as VEH <<Table>> {
+    **Id** : INT <<PK, IDENTITY>>
+    --
+    EtablissementId : INT <<FK>> NOT NULL
+    Matricule : NVARCHAR(20) NOT NULL
+    Type : NVARCHAR(40) NOT NULL
+    Brand : NVARCHAR(60) NOT NULL
+    Model : NVARCHAR(60) NOT NULL
+    Year : INT NOT NULL DEFAULT 2020
+    Kilometrage : INT NOT NULL DEFAULT 0
+    Status : NVARCHAR(40) NOT NULL
+    FuelType : NVARCHAR(30) NOT NULL
+    LastMaintenanceDate : DATE NULL
+    InsuranceExpiration : DATE NULL
+    TechnicalVisitExpiration : DATE NULL
+    Notes : NVARCHAR(2000) NULL
+    CreatedAt : DATETIME2 NOT NULL
+    --
+    UK (EtablissementId, Matricule)
+    FK EtablissementId → ON DELETE RESTRICT
+  }
+
+  class "VehicleMissions" as MIS <<Table>> {
+    **Id** : INT <<PK, IDENTITY>>
+    --
+    VehicleId : INT <<FK>> NOT NULL
+    HospitalStayId : INT <<FK>> NULL
+    PatientId : INT <<FK>> NULL
+    OriginEtablissementId : INT <<FK>> NULL
+    DestinationEtablissementId : INT <<FK>> NULL
+    TransferReason : NVARCHAR(500) NULL
+    DriverName : NVARCHAR(120) NOT NULL
+    PatientName : NVARCHAR(160) NULL
+    Destination : NVARCHAR(200) NOT NULL
+    DepartureDate : DATETIME2 NOT NULL
+    ReturnDate : DATETIME2 NULL
+    DepartureKm : INT NOT NULL
+    ReturnKm : INT NULL
+    Priority : NVARCHAR(20) NOT NULL
+    Status : NVARCHAR(20) NOT NULL
+    Notes : NVARCHAR(2000) NULL
+    --
+    IDX HospitalStayId
+    IDX PatientId
+    IDX OriginEtablissementId
+    IDX DestinationEtablissementId
+    FK VehicleId → ON DELETE CASCADE
+    FK HospitalStayId → ON DELETE SET NULL
+    FK PatientId → ON DELETE NO ACTION
+    FK OriginEtablissementId → ON DELETE NO ACTION
+    FK DestinationEtablissementId → ON DELETE NO ACTION
+  }
+
+  class "VehicleMaintenances" as MNT <<Table>> {
+    **Id** : INT <<PK, IDENTITY>>
+    --
+    VehicleId : INT <<FK>> NOT NULL
+    MaintenanceType : NVARCHAR(80) NOT NULL
+    Description : NVARCHAR(500) NOT NULL
+    Cost : DECIMAL(18,2) NOT NULL
+    MaintenanceDate : DATE NOT NULL
+    NextMaintenanceDate : DATE NULL
+    ProviderName : NVARCHAR(120) NULL
+    Status : NVARCHAR(20) NOT NULL
+    --
+    FK VehicleId → ON DELETE CASCADE
+  }
+
+  class "FuelLogs" as CAR <<Table>> {
+    **Id** : INT <<PK, IDENTITY>>
+    --
+    VehicleId : INT <<FK>> NOT NULL
+    Quantity : DECIMAL(18,2) NOT NULL
+    Price : DECIMAL(18,2) NOT NULL
+    Station : NVARCHAR(120) NOT NULL
+    DriverName : NVARCHAR(120) NOT NULL
+    Date : DATETIME2 NOT NULL
+    Kilometrage : INT NOT NULL
+    --
+    FK VehicleId → ON DELETE CASCADE
+  }
+}
+
+package "Intégration" {
+
+  class "Patients" as PAT <<Table>> {
+    **Id** : INT <<PK, IDENTITY>>
+    --
+    EtablissementId : INT <<FK>> NOT NULL
+    Ipp : NVARCHAR(32) NULL
+    Cin : NVARCHAR(20) NOT NULL
+    FirstName : NVARCHAR(80) NOT NULL
+    LastName : NVARCHAR(80) NOT NULL
+    BirthDate : DATE NOT NULL
+    Gender : NVARCHAR(20) NOT NULL
+    --
+    UK (EtablissementId, Cin)
+  }
+
+  class "HospitalStays" as SEJ <<Table>> {
+    **Id** : INT <<PK, IDENTITY>>
+    --
+    EtablissementId : INT <<FK>> NOT NULL
+    PatientId : INT <<FK>> NOT NULL
+    PatientAdmissionId : INT <<FK>> NOT NULL
+    ServiceHospitalId : INT <<FK>> NOT NULL
+    HospitalUnitId : INT <<FK>> NOT NULL
+    RoomCode : NVARCHAR(40) NOT NULL
+    BedCode : NVARCHAR(40) NOT NULL
+    Status : NVARCHAR(20) NOT NULL
+    EntryDateUtc : DATETIME2 NOT NULL
+    DischargeDateUtc : DATETIME2 NULL
+    --
+    UK (EtablissementId, RoomCode, BedCode) filtré Status = Active
+  }
+
+  class "PatientInterEtabTransfers" as TRT <<Table>> {
+    **Id** : INT <<PK, IDENTITY>>
+    --
+    PatientId : INT <<FK>> NOT NULL
+    PatientDisplayName : NVARCHAR(160) NULL
+    PatientCinSnapshot : NVARCHAR(20) NULL
+    OriginEtablissementId : INT <<FK>> NOT NULL
+    DestinationEtablissementId : INT <<FK>> NOT NULL
+    DestinationServiceHospitalId : INT <<FK>> NULL
+    OriginAdmissionId : INT <<FK>> NULL
+    OriginHospitalStayId : INT <<FK>> NULL
+    DestinationAdmissionId : INT <<FK>> NULL
+    VehicleMissionId : INT <<FK>> NULL
+    Reason : NVARCHAR(500) NOT NULL
+    ClinicalSummary : NVARCHAR(2000) NULL
+    UrgencyLevel : NVARCHAR(20) NOT NULL
+    Status : NVARCHAR(40) NOT NULL
+    InitiatedAtUtc : DATETIME2 NOT NULL
+    UpdatedAtUtc : DATETIME2 NULL
+    DispatchedAtUtc : DATETIME2 NULL
+    ExpectedArrivalAtUtc : DATETIME2 NULL
+    ReceivedAtUtc : DATETIME2 NULL
+    InitiatedByUserId : INT <<FK>> NULL
+    DecisionByUserId : INT <<FK>> NULL
+    MissionCreatedByUserId : INT <<FK>> NULL
+    ReceivedByUserId : INT <<FK>> NULL
+    --
+    IDX VehicleMissionId
+    FK VehicleMissionId → ON DELETE NO ACTION
+  }
+
+  class "InterEtabTransferAmbulanceSheets" as FAM <<Table>> {
+    **Id** : INT <<PK, IDENTITY>>
+    --
+    TransferId : INT <<FK>> NOT NULL
+    VehicleId : INT <<FK>> NULL
+    ParamedicName : NVARCHAR(120) NOT NULL
+    ParamedicMatricule : NVARCHAR(40) NULL
+    DriverName : NVARCHAR(120) NOT NULL
+    Priority : NVARCHAR(20) NOT NULL
+    VitalSignsAtDeparture : NVARCHAR(500) NULL
+    EquipmentOnBoard : NVARCHAR(500) NULL
+    TransportInstructions : NVARCHAR(1000) NULL
+    PickupLocation : NVARCHAR(200) NOT NULL
+    DepartureTimeUtc : DATETIME2 NULL
+    EstimatedArrivalUtc : DATETIME2 NULL
+    TransportObservations : NVARCHAR(2000) NULL
+    CompletedAtUtc : DATETIME2 NULL
+    CompletedByUserId : INT <<FK>> NULL
+    --
+    UK TransferId
+    FK TransferId → ON DELETE CASCADE
+    FK VehicleId → ON DELETE NO ACTION
+  }
+
+  class "EtablissementNotifications" as NOT <<Table>> {
+    **Id** : INT <<PK, IDENTITY>>
+    --
+    DestinationEtablissementId : INT <<FK>> NOT NULL
+    OriginEtablissementId : INT <<FK>> NOT NULL
+    TransferId : INT <<FK>> NULL
+    VehicleMissionId : INT <<FK>> NULL
+    Type : NVARCHAR(40) NOT NULL
+    TargetModule : NVARCHAR(40) NOT NULL
+    Title : NVARCHAR(200) NOT NULL
+    Message : NVARCHAR(2000) NOT NULL
+    DispatchedAtUtc : DATETIME2 NULL
+    ExpectedArrivalAtUtc : DATETIME2 NULL
+    CreatedAtUtc : DATETIME2 NOT NULL
+    ReadAtUtc : DATETIME2 NULL
+    ReadByUserId : INT <<FK>> NULL
+    --
+    IDX VehicleMissionId
+    IDX (DestinationEtablissementId, ReadAtUtc, CreatedAtUtc)
+    FK VehicleMissionId → ON DELETE NO ACTION
+  }
+}
+
+' --- Parc Auto ---
+ETAB "1,1" -- "0,n" VEH : EtablissementId
+VEH "1,1" -- "0,n" MIS : VehicleId
+VEH "1,1" -- "0,n" MNT : VehicleId
+VEH "1,1" -- "0,n" CAR : VehicleId
+
+' --- Intégration ---
+PAT "0,1" -- "0,n" MIS : PatientId
+SEJ "0,1" -- "0,n" MIS : HospitalStayId
+ETAB "0,1" -- "0,n" MIS : OriginEtablissementId
+ETAB "0,1" -- "0,n" MIS : DestinationEtablissementId
+
+TRT "0,1" -- "0,1" MIS : VehicleMissionId
+TRT "1,1" -- "0,1" FAM : TransferId
+VEH "0,1" -- "0,n" FAM : VehicleId
+MIS "0,1" -- "0,n" NOT : VehicleMissionId
+
+@enduml

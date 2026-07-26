@@ -1,0 +1,682 @@
+@page "/mod/dossier-consultation/consultation/{AdmissionId:int}"
+@attribute [Authorize(Roles = Rbac.DossierConsultationModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Web
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Services.Admin
+@using SIH_ENOVA_PFE.Services.Admissions
+@using SIH_ENOVA_PFE.Services.Consultations
+@using SIH_ENOVA_PFE.Services.Patients
+@using SIH_ENOVA_PFE.Components.Patients
+@using SIH_ENOVA_PFE.Services.Ui
+@using SIH_ENOVA_PFE.Components.Consultation
+
+@inject DoctorConsultationService ConsultationService
+@inject AdmissionService AdmissionService
+@inject EtablissementService EtablissementService
+@inject PatientService PatientService
+@inject AuthenticationStateProvider AuthState
+@inject ConsultationPrintInterop ConsultationPrint
+
+<PageTitle>Consultation patient — @AppBranding.AppName</PageTitle>
+
+@if (_loadError is not null)
+{
+    <div class="alert alert-danger border-0 shadow-sm">@_loadError</div>
+    <a class="btn btn-outline-primary" href="/mod/dossier-consultation">Retour à la liste</a>
+}
+else if (_session is null)
+{
+    <p class="text-secondary">Chargement…</p>
+}
+else
+{
+    <div class="medical-workspace">
+        <aside class="medical-workspace__rail">
+            <a class="btn btn-light w-100 text-start mb-3" href="/mod/dossier-consultation">← Liste du jour</a>
+            <div class="patient-card">
+                <div class="patient-card__avatar">@Initials(_session.Patient.FullName)</div>
+                <h2>@_session.Patient.FullName</h2>
+                <p>@_session.Patient.AgeYears ans • @_session.Patient.Gender</p>
+                <span class="status-pill @StatusClass(_session.ConsultationStatus)">@_session.ConsultationStatus</span>
+            </div>
+            <dl class="patient-kv">
+                <div><dt>IPP</dt><dd>@Display(_session.Patient.Ipp)</dd></div>
+                <div><dt>Identité</dt><dd>@Display(_session.Patient.IdentityDisplay)</dd></div>
+                <div><dt>Admission</dt><dd>@_session.AdmissionNumber</dd></div>
+                <div><dt>Service</dt><dd>@Display(_session.ServiceName)</dd></div>
+                <div><dt>Unité</dt><dd>@Display(_session.UnitName)</dd></div>
+                <div><dt>Médecin</dt><dd>@Display(_session.DoctorName)</dd></div>
+            </dl>
+        </aside>
+
+        <main class="medical-workspace__main">
+            <header class="workspace-hero">
+                <div>
+                    <p class="workspace-hero__kicker">Dossier de consultation</p>
+                    <h1>Consultation du patient</h1>
+                    <p>Parcours, antécédents, diagnostics, bilans, ordonnances et avis spécialisés.</p>
+                </div>
+            </header>
+
+            @if (!string.IsNullOrEmpty(_saveError))
+            {
+                <div class="alert alert-danger border-0 shadow-sm">@_saveError</div>
+            }
+            @if (!string.IsNullOrEmpty(_saveMessage))
+            {
+                <div class="alert alert-success border-0 shadow-sm">@_saveMessage</div>
+            }
+
+            <nav class="medical-tabs" aria-label="Sections du dossier">
+                @foreach (var tab in _tabs)
+                {
+                    <button type="button" class="medical-tab @(tab.Key == _tab ? "is-active" : null)" @onclick="() => _tab = tab.Key">
+                        @tab.Label
+                    </button>
+                }
+            </nav>
+
+            <section class="workspace-panel">
+                @switch (_tab)
+                {
+                    case "parcours":
+                        <div class="timeline">
+                            @if (_session.Timeline.Count == 0)
+                            {
+                                <p class="text-secondary mb-0">Aucun événement de parcours enregistré.</p>
+                            }
+                            else
+                            {
+                                @foreach (var item in _session.Timeline)
+                                {
+                                    <article class="timeline-item">
+                                        <div class="timeline-dot"></div>
+                                        <div class="timeline-card">
+                                            <div class="d-flex flex-wrap justify-content-between gap-2">
+                                                <strong>@item.Type — @item.Title</strong>
+                                                <span class="badge text-bg-light border text-dark">@item.Status</span>
+                                            </div>
+                                            <p>@Display(item.Description)</p>
+                                            <small>@item.EventDateUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</small>
+                                        </div>
+                                    </article>
+                                }
+                            }
+                        </div>
+                        break;
+
+                    case "antecedents":
+                        <div class="section-head">
+                            <div><h2>Antécédents médicaux</h2><p>Historique permanent du patient — modifiable à chaque consultation.</p></div>
+                        </div>
+                        <PatientMedicalHistoryPanel PatientId="_session.Patient.Id"
+                                                  SourceAdmissionId="AdmissionId"
+                                                  Editable="true"
+                                                  ShowClinicalRecords="true" />
+                        break;
+
+                    case "diagnostics":
+                        <div class="section-head">
+                            <div><h2>Diagnostic et notes cliniques</h2><p>Créer ou mettre à jour la consultation du jour.</p></div>
+                            <button type="button" class="btn btn-primary" @onclick="SaveAsync" disabled="@_saving">@(_saving ? "Enregistrement…" : "Enregistrer la consultation")</button>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-md-6"><label class="form-label">Motif <FormRequiredMark /></label><InputTextArea class="form-control" rows="3" @bind-Value="_motif" /></div>
+                            <div class="col-md-6"><label class="form-label">Symptômes</label><InputTextArea class="form-control" rows="3" @bind-Value="_symptoms" /></div>
+                            <div class="col-md-8"><label class="form-label">Diagnostic <FormRequiredMark /></label><InputTextArea class="form-control" rows="3" @bind-Value="_diagnostic" /></div>
+                            <div class="col-md-4">
+                                <label class="form-label">Sévérité</label>
+                                <select class="form-select" @bind="_diagnosticSeverity">
+                                    <option value="">Non précisée</option>
+                                    <option>Légère</option>
+                                    <option>Modérée</option>
+                                    <option>Sévère</option>
+                                    <option>Critique</option>
+                                </select>
+                            </div>
+                            <div class="col-12"><label class="form-label">Observations cliniques</label><InputTextArea class="form-control" rows="4" @bind-Value="_observation" /></div>
+                            <div class="col-md-4">
+                                <label class="form-label">Décision <FormRequiredMark /></label>
+                                <select class="form-select" @bind="_decisionCode">
+                                    <option>Domicile</option>
+                                    <option>Suivi</option>
+                                    <option>Hospitalisation</option>
+                                    <option>Orientation</option>
+                                </select>
+                            </div>
+                            <div class="col-md-8"><label class="form-label">Précisions décision</label><InputTextArea class="form-control" rows="2" @bind-Value="_decisionNotes" /></div>
+                        </div>
+                        break;
+
+                    case "consultations":
+                        @if (_session.PreviousConsultations.Count == 0)
+                        {
+                            <p class="text-secondary mb-0">Aucun historique de consultation enregistré.</p>
+                        }
+                        else
+                        {
+                            <div class="history-grid">
+                                @foreach (var c in _session.PreviousConsultations)
+                                {
+                                    <article class="history-card">
+                                        <div class="d-flex justify-content-between gap-2">
+                                            <strong>@c.ConsultedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</strong>
+                                            <span class="badge text-bg-light border">@c.DecisionCode</span>
+                                        </div>
+                                        <p><b>Motif :</b> @c.Motif</p>
+                                        <p><b>Symptômes :</b> @Display(c.Symptoms)</p>
+                                        <p><b>Diagnostic :</b> @c.Diagnostic @SeverityBadge(c.DiagnosticSeverity)</p>
+                                        <p><b>Observations :</b> @Display(c.Observation)</p>
+                                    </article>
+                                }
+                            </div>
+                        }
+                        break;
+
+                    case "bilans":
+                        <div class="section-head">
+                            <div><h2>Bilans</h2><p>Prescrire de nouveaux bilans et consulter les résultats existants.</p></div>
+                            <button type="button" class="btn btn-outline-primary" @onclick="AddExamLine">Ajouter bilan</button>
+                        </div>
+                        @for (var i = 0; i < _examLines.Count; i++)
+                        {
+                            var idx = i;
+                            <div class="row g-2 align-items-end line-card">
+                                <div class="col-md-3"><label class="form-label small">Type</label><select class="form-select form-select-sm" @bind="_examLines[idx].Category"><option>Laboratoire</option><option>Radiologie</option><option>Autre</option></select></div>
+                                <div class="col-md-7"><label class="form-label small">Description</label><input class="form-control form-control-sm" @bind="_examLines[idx].Description" /></div>
+                                <div class="col-md-2 text-md-end"><button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => RemoveExamLine(idx)" disabled="@(_examLines.Count <= 1)">Retirer</button></div>
+                            </div>
+                        }
+                        <div class="subsection-title">Historique des bilans</div>
+                        @foreach (var b in _session.Bilans)
+                        {
+                            <article class="result-card"><strong>@b.Category</strong><span class="badge text-bg-light border">@b.Status</span><p>@b.Description</p><small>@Display(b.Result)</small></article>
+                        }
+                        break;
+
+                    case "ordonnances":
+                        <div class="section-head">
+                            <div><h2>Ordonnance</h2><p>Créer une prescription avec posologie, fréquence et durée.</p></div>
+                            <button type="button" class="btn btn-outline-primary" @onclick="AddRxLine">Ajouter médicament</button>
+                        </div>
+                        @for (var i = 0; i < _rxLines.Count; i++)
+                        {
+                            var idx = i;
+                            <div class="row g-2 align-items-end line-card">
+                                <div class="col-md-3"><label class="form-label small">Médicament</label><input class="form-control form-control-sm" @bind="_rxLines[idx].MedicineName" /></div>
+                                <div class="col-md-3"><label class="form-label small">Dosage</label><input class="form-control form-control-sm" @bind="_rxLines[idx].Dosage" /></div>
+                                <div class="col-md-2"><label class="form-label small">Fréquence</label><input class="form-control form-control-sm" @bind="_rxLines[idx].Frequency" /></div>
+                                <div class="col-md-2"><label class="form-label small">Durée</label><input class="form-control form-control-sm" @bind="_rxLines[idx].Duration" /></div>
+                                <div class="col-md-2 text-md-end"><button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => RemoveRxLine(idx)" disabled="@(_rxLines.Count <= 1)">Retirer</button></div>
+                            </div>
+                        }
+                        <div class="prescription-preview vc-print-area rx-print-area">
+                            <div class="no-print rx-print-actions">
+                                <button type="button" class="btn btn-sm btn-outline-primary" @onclick="PrintAsync">Imprimer l'ordonnance</button>
+                            </div>
+                            <article class="rx-sheet" aria-label="Ordonnance médicale">
+                                <header class="rx-sheet__header">
+                                    <div class="rx-sheet__brand">
+                                        <img class="rx-sheet__logo-img" src="@($"/{AppBranding.LogoMainSvg}")" alt="@AppBranding.AppName" />
+                                        <div>
+                                            <h1 class="rx-sheet__clinic">@(_etablissement?.Name ?? AppBranding.AppName)</h1>
+                                            <p class="rx-sheet__clinic-meta">@EtablissementHeaderLine()</p>
+                                        </div>
+                                    </div>
+                                    <div class="rx-sheet__doc">
+                                        <span class="rx-sheet__label">Prescripteur</span>
+                                        <strong>@DoctorDisplayName()</strong>
+                                        <span>@Display(_session.ServiceName)@if (!string.IsNullOrWhiteSpace(_session.UnitName)) { <text> — @Display(_session.UnitName)</text> }</span>
+                                    </div>
+                                </header>
+
+                                <div class="rx-sheet__title-bar">
+                                    <h2>Ordonnance médicale</h2>
+                                    <div class="rx-sheet__ref">
+                                        <span>Date : @_rxDate.ToString("dd/MM/yyyy")</span>
+                                        <span>Réf. @_session.AdmissionNumber</span>
+                                    </div>
+                                </div>
+
+                                <section class="rx-sheet__patient" aria-label="Patient">
+                                    <dl class="rx-sheet__patient-grid">
+                                        <div>
+                                            <dt>Patient</dt>
+                                            <dd>@_session.Patient.FullName</dd>
+                                        </div>
+                                        <div>
+                                            <dt>Âge</dt>
+                                            <dd>@_session.Patient.AgeYears ans</dd>
+                                        </div>
+                                        <div>
+                                            <dt>Sexe</dt>
+                                            <dd>@Display(_session.Patient.Gender)</dd>
+                                        </div>
+                                        <div>
+                                            <dt>CIN / identité</dt>
+                                            <dd>@Display(_session.Patient.IdentityDisplay)</dd>
+                                        </div>
+                                        <div>
+                                            <dt>IPP</dt>
+                                            <dd>@Display(_session.Patient.Ipp)</dd>
+                                        </div>
+                                        <div class="rx-sheet__wide">
+                                            <dt>Admission</dt>
+                                            <dd>@_session.AdmissionNumber — @Display(_session.ServiceName)</dd>
+                                        </div>
+                                    </dl>
+                                </section>
+
+                                <section class="rx-sheet__meds" aria-label="Prescription">
+                                    @{
+                                        var rxFilled = FilledRxLines().ToList();
+                                    }
+                                    @if (rxFilled.Count == 0)
+                                    {
+                                        <p class="rx-sheet__empty">Aucun médicament renseigné — complétez le formulaire ci-dessus avant l'impression.</p>
+                                    }
+                                    else
+                                    {
+                                        <table class="rx-sheet__table">
+                                            <thead>
+                                                <tr>
+                                                    <th class="rx-num">N°</th>
+                                                    <th>Médicament</th>
+                                                    <th>Posologie</th>
+                                                    <th>Fréquence</th>
+                                                    <th>Durée</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @for (var rxIdx = 0; rxIdx < rxFilled.Count; rxIdx++)
+                                                {
+                                                    var line = rxFilled[rxIdx];
+                                                    <tr>
+                                                        <td class="rx-num">@(rxIdx + 1)</td>
+                                                        <td class="rx-med">@line.MedicineName</td>
+                                                        <td>@Display(line.Dosage)</td>
+                                                        <td>@Display(line.Frequency)</td>
+                                                        <td>@Display(line.Duration)</td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    }
+                                </section>
+
+                                <footer class="rx-sheet__footer">
+                                    <p class="rx-sheet__legal">
+                                        Document médical confidentiel — Esanté Maroc SIH.
+                                        Respecter la posologie indiquée. En cas de doute, consulter votre médecin.
+                                    </p>
+                                    <div class="rx-sheet__sign">
+                                        <span>Signature et cachet</span>
+                                        <div class="rx-sheet__sign-line"></div>
+                                        <strong>@DoctorDisplayName()</strong>
+                                    </div>
+                                </footer>
+                            </article>
+                        </div>
+                        <div class="subsection-title no-print">Historique des ordonnances</div>
+                        @foreach (var o in _session.Ordonnances)
+                        {
+                            <article class="result-card no-print"><strong>@o.MedicineName</strong><p>@o.Dosage • @Display(o.Frequency) • @o.Duration</p><small>@o.ConsultedAtUtc.ToLocalTime().ToString("dd/MM/yyyy")</small></article>
+                        }
+                        break;
+
+                    case "avis":
+                        <div class="section-head">
+                            <div><h2>Avis spécialisés</h2><p>Demander un avis auprès d’un service ou d’un autre médecin.</p></div>
+                            <button type="button" class="btn btn-outline-primary" @onclick="AddAvisLine">Ajouter avis</button>
+                        </div>
+                        @for (var i = 0; i < _avisLines.Count; i++)
+                        {
+                            var idx = i;
+                            <div class="row g-2 align-items-end line-card">
+                                <div class="col-md-3">
+                                    <label class="form-label small">Service</label>
+                                    <select class="form-select form-select-sm" value="@_avisLines[idx].RequestedServiceHospitalId" @onchange="e => OnAvisServiceChanged(idx, e)">
+                                        <option value="">Service à choisir</option>
+                                        @foreach (var s in _services)
+                                        {
+                                            <option value="@s.Id">@s.Name</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small">Médecin</label>
+                                    <select class="form-select form-select-sm" @bind="_avisLines[idx].RequestedDoctorId">
+                                        <option value="">Médecin optionnel</option>
+                                        @foreach (var d in _avisDoctors)
+                                        {
+                                            <option value="@d.Id">@d.DisplayName</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-md-4"><label class="form-label small">Motif</label><input class="form-control form-control-sm" @bind="_avisLines[idx].Reason" /></div>
+                                <div class="col-md-2 text-md-end"><button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => RemoveAvisLine(idx)" disabled="@(_avisLines.Count <= 1)">Retirer</button></div>
+                            </div>
+                        }
+                        <div class="subsection-title">Suivi des avis</div>
+                        @foreach (var a in _session.AvisSpecialises)
+                        {
+                            <article class="result-card"><strong>@Display(a.RequestedServiceName) @Display(a.RequestedDoctorName)</strong><span class="badge text-bg-light border">@a.Status</span><p>@a.DecisionNotes</p><small>@Display(a.Response)</small></article>
+                        }
+                        break;
+
+                    case "transfert":
+                        <div class="section-head mb-3">
+                            <div>
+                                <h2>Transfert inter-établissement</h2>
+                                <p class="text-muted mb-0">Destination, motif et accompagnant clinique — le Parc Automobile gère véhicule et ambulancier.</p>
+                            </div>
+                        </div>
+                        <ConsultationInterEtabTransferPanel AdmissionId="AdmissionId" PatientId="_session.Patient.Id" />
+                        break;
+                }
+            </section>
+
+            <div class="workspace-actions">
+                <a class="btn btn-outline-secondary" href="/mod/dossier-consultation">Liste du jour</a>
+                <button type="button" class="btn btn-primary px-4" @onclick="SaveAsync" disabled="@_saving">@(_saving ? "Enregistrement…" : "Enregistrer consultation")</button>
+            </div>
+        </main>
+    </div>
+}
+
+<style>
+    .medical-workspace { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 1.1rem; align-items: start; }
+    .medical-workspace__rail { position: sticky; top: 1rem; display: grid; gap: .85rem; }
+    .patient-card, .patient-kv, .workspace-panel, .workspace-hero { border: 1px solid #e2e8f0; background: #fff; border-radius: 20px; box-shadow: 0 14px 36px rgba(15,23,42,.06); }
+    .patient-card { padding: 1.1rem; text-align: center; }
+    .patient-card__avatar { width: 62px; height: 62px; border-radius: 20px; margin: 0 auto .8rem; display: grid; place-items: center; background: linear-gradient(135deg, #0f766e, #14b8a6); color: #fff; font-weight: 900; font-size: 1.25rem; }
+    .patient-card h2 { margin: 0; font-size: 1.1rem; font-weight: 800; }
+    .patient-card p { margin: .2rem 0 .8rem; color: #64748b; }
+    .patient-kv { padding: .8rem 1rem; }
+    .patient-kv div { padding: .65rem 0; border-bottom: 1px solid #f1f5f9; }
+    .patient-kv div:last-child { border-bottom: 0; }
+    .patient-kv dt { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: #64748b; }
+    .patient-kv dd { margin: .1rem 0 0; font-weight: 700; color: #0f172a; }
+    .workspace-hero { display: flex; justify-content: space-between; gap: 1rem; padding: 1.2rem; margin-bottom: 1rem; background: linear-gradient(135deg, #ecfeff, #f8fafc); }
+    .workspace-hero h1 { margin: 0; font-size: 1.7rem; font-weight: 850; color: #0f172a; }
+    .workspace-hero p { margin: .25rem 0 0; color: #475569; }
+    .workspace-hero__kicker { margin: 0; color: #0f766e; font-weight: 900; text-transform: uppercase; letter-spacing: .1em; font-size: .72rem; }
+    .medical-tabs { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .85rem; }
+    .medical-tab { border: 1px solid #dbeafe; background: #fff; color: #0f172a; border-radius: 999px; padding: .52rem .82rem; font-weight: 800; font-size: .86rem; }
+    .medical-tab.is-active { background: #0f766e; border-color: #0f766e; color: #fff; }
+    .workspace-panel { padding: 1.1rem; min-height: 450px; }
+    .section-head { display: flex; justify-content: space-between; gap: 1rem; align-items: start; margin-bottom: 1rem; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; font-weight: 850; }
+    .section-head p { margin: .15rem 0 0; color: #64748b; }
+    .timeline { position: relative; display: grid; gap: .85rem; }
+    .timeline-item { position: relative; display: grid; grid-template-columns: 22px 1fr; gap: .75rem; }
+    .timeline-dot { width: 14px; height: 14px; margin-top: .55rem; border: 3px solid #99f6e4; border-radius: 999px; background: #0f766e; }
+    .timeline-card, .history-card, .result-card, .line-card { border: 1px solid #e2e8f0; border-radius: 16px; background: #f8fafc; padding: .9rem; }
+    .timeline-card .badge, .history-card .badge, .result-card .badge { color: #0f172a; font-weight: 700; }
+    .timeline-card p, .history-card p, .result-card p { margin: .45rem 0; color: #334155; }
+    .history-grid { display: grid; gap: .8rem; }
+    .subsection-title { margin: 1.2rem 0 .6rem; color: #0f766e; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; font-size: .74rem; }
+    /* Impression ordonnance : voir consultation-rx-print.css (body.vc-print-rx) */
+    .workspace-actions { position: sticky; bottom: .75rem; display: flex; justify-content: space-between; gap: .75rem; margin-top: 1rem; padding: .75rem; border-radius: 18px; background: rgba(255,255,255,.92); box-shadow: 0 16px 40px rgba(15,23,42,.12); backdrop-filter: blur(8px); }
+    .status-pill { display: inline-flex; border-radius: 999px; padding: .36rem .72rem; font-size: .78rem; font-weight: 900; }
+    .status-wait { background: #fef3c7; color: #92400e; }
+    .status-progress { background: #dbeafe; color: #1d4ed8; }
+    .status-done { background: #dcfce7; color: #166534; }
+    @@media (max-width: 1050px) {
+        .medical-workspace { grid-template-columns: 1fr; }
+        .medical-workspace__rail { position: static; }
+        .workspace-hero, .section-head { flex-direction: column; }
+    }
+</style>
+
+@code {
+    [Parameter] public int AdmissionId { get; set; }
+
+    private ConsultationSessionDto? _session;
+    private Etablissement? _etablissement;
+    private DateTime _rxDate = DateTime.Now;
+    private string? _loadError;
+    private string? _saveError;
+    private string? _saveMessage;
+    private bool _saving;
+    private string _tab = "parcours";
+
+    private readonly (string Key, string Label)[] _tabs =
+    [
+        ("parcours", "Parcours"),
+        ("antecedents", "Antécédents"),
+        ("diagnostics", "Diagnostics"),
+        ("consultations", "Consultations"),
+        ("bilans", "Bilans"),
+        ("ordonnances", "Ordonnances"),
+        ("avis", "Avis spécialisés"),
+        ("transfert", "Transfert inter-HP"),
+    ];
+
+    private string _motif = string.Empty;
+    private string? _symptoms;
+    private string _diagnostic = string.Empty;
+    private string? _diagnosticSeverity;
+    private string? _observation;
+    private string _decisionCode = "Domicile";
+    private string? _decisionNotes;
+
+    private List<RxLine> _rxLines = new() { new() };
+    private List<ExamLine> _examLines = new() { new() };
+    private List<AvisLine> _avisLines = new() { new() };
+    private IReadOnlyList<ServiceHospitalOptionDto> _services = Array.Empty<ServiceHospitalOptionDto>();
+    private IReadOnlyList<DoctorOptionDto> _avisDoctors = Array.Empty<DoctorOptionDto>();
+
+    private sealed class RxLine
+    {
+        public string MedicineName { get; set; } = string.Empty;
+        public string Dosage { get; set; } = string.Empty;
+        public string? Frequency { get; set; }
+        public string Duration { get; set; } = string.Empty;
+    }
+
+    private sealed class ExamLine
+    {
+        public string Category { get; set; } = "Laboratoire";
+        public string Description { get; set; } = string.Empty;
+    }
+
+    private sealed class AvisLine
+    {
+        public int? RequestedServiceHospitalId { get; set; }
+        public int? RequestedDoctorId { get; set; }
+        public string Reason { get; set; } = string.Empty;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loadError = null;
+        _session = null;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            _session = await ConsultationService.GetConsultationSessionAsync(AdmissionId, state.User);
+            _services = await AdmissionService.GetServicesAsync();
+            if (_session is null)
+            {
+                _loadError = "Impossible de charger cette admission (accès refusé ou dossier introuvable).";
+                return;
+            }
+
+            _rxDate = DateTime.Now;
+            var etabId = await PatientService.ResolveEffectiveEstablishmentIdAsync(state.User);
+            if (etabId.HasValue)
+            {
+                _etablissement = await EtablissementService.GetByIdAsync(etabId.Value);
+            }
+        }
+        catch (Exception ex)
+        {
+            _loadError = ex.Message;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        _saveError = null;
+        _saveMessage = null;
+        _saving = true;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            var req = new ConsultationSaveRequest
+            {
+                AdmissionId = AdmissionId,
+                Motif = _motif,
+                Symptoms = _symptoms,
+                Diagnostic = _diagnostic,
+                DiagnosticSeverity = _diagnosticSeverity,
+                Observation = _observation,
+                DecisionCode = _decisionCode,
+                DecisionNotes = _decisionNotes,
+                PrescriptionLines = _rxLines
+                    .Where(l => !string.IsNullOrWhiteSpace(l.MedicineName))
+                    .Select(l => new PrescriptionLineRequest
+                    {
+                        MedicineName = l.MedicineName,
+                        Dosage = l.Dosage,
+                        Frequency = l.Frequency,
+                        Duration = l.Duration,
+                    })
+                    .ToList(),
+                RequestedExams = _examLines
+                    .Where(e => !string.IsNullOrWhiteSpace(e.Description))
+                    .Select(e => new RequestedExamLineRequest { Category = e.Category, Description = e.Description })
+                    .ToList(),
+                SpecialistOpinions = _avisLines
+                    .Where(a => !string.IsNullOrWhiteSpace(a.Reason))
+                    .Select(a => new SpecialistOpinionRequestLine
+                    {
+                        RequestedServiceHospitalId = a.RequestedServiceHospitalId,
+                        RequestedDoctorId = a.RequestedDoctorId,
+                        Reason = a.Reason,
+                    })
+                    .ToList(),
+            };
+
+            var (ok, err) = await ConsultationService.SaveConsultationAsync(req, state.User);
+            if (!ok)
+            {
+                _saveError = err ?? "Erreur d’enregistrement.";
+                return;
+            }
+
+            _saveMessage = "Consultation enregistrée et patient marqué terminé.";
+            _session = await ConsultationService.GetConsultationSessionAsync(AdmissionId, state.User);
+        }
+        catch (Exception ex)
+        {
+            _saveError = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void AddRxLine() => _rxLines.Add(new RxLine());
+    private void RemoveRxLine(int idx) { if (_rxLines.Count > 1) { _rxLines.RemoveAt(idx); } }
+    private void AddExamLine() => _examLines.Add(new ExamLine());
+    private void RemoveExamLine(int idx) { if (_examLines.Count > 1) { _examLines.RemoveAt(idx); } }
+    private void AddAvisLine() => _avisLines.Add(new AvisLine());
+    private void RemoveAvisLine(int idx) { if (_avisLines.Count > 1) { _avisLines.RemoveAt(idx); } }
+    private async Task PrintAsync()
+    {
+        if (!FilledRxLines().Any())
+        {
+            _saveError = "Ajoutez au moins un médicament avant d'imprimer l'ordonnance.";
+            return;
+        }
+
+        _saveError = null;
+        await ConsultationPrint.PrintPrescriptionAsync();
+    }
+
+    private async Task OnAvisServiceChanged(int idx, ChangeEventArgs e)
+    {
+        if (idx < 0 || idx >= _avisLines.Count)
+        {
+            return;
+        }
+
+        _avisLines[idx].RequestedServiceHospitalId = int.TryParse(e.Value?.ToString(), out var serviceId) ? serviceId : null;
+        _avisLines[idx].RequestedDoctorId = null;
+        _avisDoctors = serviceId > 0
+            ? await AdmissionService.GetDoctorsForServiceAsync(serviceId, (await AuthState.GetAuthenticationStateAsync()).User)
+            : Array.Empty<DoctorOptionDto>();
+    }
+
+    private static MarkupString SeverityBadge(string? severity) =>
+        string.IsNullOrWhiteSpace(severity)
+            ? new MarkupString(string.Empty)
+            : new MarkupString($"<span class=\"badge text-bg-warning ms-1\">{severity}</span>");
+
+    private IEnumerable<RxLine> FilledRxLines() =>
+        _rxLines.Where(l => !string.IsNullOrWhiteSpace(l.MedicineName));
+
+    private string DoctorDisplayName()
+    {
+        var name = _session?.DoctorName?.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return "—";
+        }
+
+        return name.StartsWith("Dr", StringComparison.OrdinalIgnoreCase) ? name : $"Dr. {name}";
+    }
+
+    private string EtablissementHeaderLine()
+    {
+        if (_etablissement is null)
+        {
+            return AppBranding.AppName;
+        }
+
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(_etablissement.Type))
+        {
+            parts.Add(_etablissement.Type.Trim());
+        }
+
+        if (!string.IsNullOrWhiteSpace(_etablissement.Address))
+        {
+            parts.Add(_etablissement.Address.Trim());
+        }
+
+        if (!string.IsNullOrWhiteSpace(_etablissement.City))
+        {
+            parts.Add(_etablissement.City.Trim());
+        }
+
+        if (!string.IsNullOrWhiteSpace(_etablissement.Phone))
+        {
+            parts.Add($"Tél. {_etablissement.Phone.Trim()}");
+        }
+
+        return parts.Count > 0 ? string.Join(" · ", parts) : $"Établissement {_etablissement.Code}";
+    }
+
+    private static string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value.Trim();
+
+    private static string Initials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return string.Concat(parts.Take(2).Select(p => char.ToUpperInvariant(p[0])));
+    }
+
+    private static string StatusClass(string status) => status switch
+    {
+        "Terminé" => "status-done",
+        "En cours" => "status-progress",
+        _ => "status-wait",
+    };
+}

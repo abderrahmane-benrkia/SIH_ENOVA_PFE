@@ -1,0 +1,213 @@
+@page "/mod/regie/remboursements"
+@attribute [Authorize(Policy = AuthPolicies.RegieModuleAccess)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Components.Regie
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Services.Billing
+
+@inject RegieService RegieBilling
+@inject AuthenticationStateProvider AuthState
+
+<PageTitle>Remboursements — Régie</PageTitle>
+
+<RegiePageChrome Title="Gestion des remboursements"
+                 Breadcrumbs="_breadcrumbs">
+    @if (!string.IsNullOrEmpty(_banner))
+    {
+        <div class="alert alert-success mx-3 py-2 small">@_banner</div>
+    }
+
+    <section class="reg-enova-filter">
+        <h2 class="reg-enova-filter__title">Critères de recherche</h2>
+        <div class="row g-2">
+            <div class="col-md-3">
+                <label class="form-label small">Date d'admission entre</label>
+                <input type="date" class="form-control form-control-sm" @bind="_admFrom" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Et</label>
+                <input type="date" class="form-control form-control-sm" @bind="_admTo" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Statut remboursement</label>
+                <select class="form-select form-select-sm" @bind="_status">
+                    <option value="@RegieRefundStatuses.EnAttente">En attente</option>
+                    <option value="@RegieRefundStatuses.Rembourse">Remboursé</option>
+                    <option value="">Tous</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">N° remboursement</label>
+                <input class="form-control form-control-sm" @bind="_refundNumber" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">N° d'admission</label>
+                <input class="form-control form-control-sm" @bind="_admissionNumber" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">IPP du patient</label>
+                <input class="form-control form-control-sm" @bind="_ipp" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Nom du patient</label>
+                <input class="form-control form-control-sm" @bind="_lastName" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Prénom du patient</label>
+                <input class="form-control form-control-sm" @bind="_firstName" />
+            </div>
+        </div>
+        <div class="reg-enova-filter__actions">
+            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ResetAsync">Réinitialiser</button>
+            <button type="button" class="btn btn-sm btn-primary reg-enova-btn-search" @onclick="SearchAsync">Rechercher</button>
+        </div>
+    </section>
+
+    <section class="reg-results">
+        <div class="reg-results__head">
+            <h2 class="h6 mb-0">Liste des remboursements</h2>
+            <span class="reg-results__count">@_rows.Count enregistrement(s)</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover reg-table mb-0">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Opérateur</th>
+                        <th>Organisme</th>
+                        <th>N° adm.</th>
+                        <th>Type adm.</th>
+                        <th>Patient</th>
+                        <th>Montant</th>
+                        <th>Description</th>
+                        <th>N° remb.</th>
+                        <th>Type</th>
+                        <th>Statut</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in _rows)
+                    {
+                        <tr>
+                            <td>@r.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                            <td class="small">@r.OperatorName</td>
+                            <td class="small">@(r.Organisme ?? "—")</td>
+                            <td><code class="small">@r.AdmissionNumber</code></td>
+                            <td class="small">@r.AdmissionType</td>
+                            <td>@r.PatientName</td>
+                            <td class="fw-semibold">@r.Amount.ToString("N2")</td>
+                            <td class="small text-muted">@(r.Description ?? "—")</td>
+                            <td><code class="small">@r.RefundNumber</code></td>
+                            <td>@r.TypeRefund</td>
+                            <td>
+                                @if (r.Status == RegieRefundStatuses.EnAttente)
+                                {
+                                    <button type="button" class="btn btn-sm btn-success py-0" @onclick="() => OpenRefund(r)">Rembourser</button>
+                                }
+                                else
+                                {
+                                    <span class="reg-badge reg-badge--ok">@r.Status</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</RegiePageChrome>
+
+<RegieRefundModal Row="_refundRow"
+                  IsOpen="_modalOpen"
+                  ServerError="@_modalError"
+                  OnClose="CloseModal"
+                  OnConfirm="ConfirmRefundAsync" />
+
+@code {
+    private static readonly IReadOnlyList<RegiePageChrome.Breadcrumb> _breadcrumbs =
+    [
+        new("Accueil", "/menu"),
+        new("Gestion de la régie", RegieNav.Base),
+        new("Liste remboursements", null),
+    ];
+
+    private List<RegieRefundRowDto> _rows = new();
+    private RegieRefundRowDto? _refundRow;
+    private bool _modalOpen;
+    private string? _modalError;
+    private string? _banner;
+
+    private DateTime? _admFrom;
+    private DateTime? _admTo;
+    private string _status = RegieRefundStatuses.EnAttente;
+    private string _refundNumber = string.Empty;
+    private string _admissionNumber = string.Empty;
+    private string _ipp = string.Empty;
+    private string _lastName = string.Empty;
+    private string _firstName = string.Empty;
+
+    protected override async Task OnInitializedAsync() => await SearchAsync();
+
+    private RegieRefundSearchFilter BuildFilter() => new()
+    {
+        AdmissionFromUtc = _admFrom?.ToUniversalTime(),
+        AdmissionToUtc = _admTo?.Date.AddDays(1).ToUniversalTime(),
+        Status = string.IsNullOrWhiteSpace(_status) ? null : _status,
+        RefundNumber = _refundNumber,
+        AdmissionNumber = _admissionNumber,
+        PatientIpp = _ipp,
+        PatientLastName = _lastName,
+        PatientFirstName = _firstName,
+    };
+
+    private async Task SearchAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _rows = (await RegieBilling.SearchRefundsAsync(BuildFilter(), state.User)).ToList();
+    }
+
+    private async Task ResetAsync()
+    {
+        _admFrom = null;
+        _admTo = null;
+        _status = RegieRefundStatuses.EnAttente;
+        _refundNumber = string.Empty;
+        _admissionNumber = string.Empty;
+        _ipp = string.Empty;
+        _lastName = string.Empty;
+        _firstName = string.Empty;
+        await SearchAsync();
+    }
+
+    private void OpenRefund(RegieRefundRowDto row)
+    {
+        _refundRow = row;
+        _modalError = null;
+        _modalOpen = true;
+    }
+
+    private void CloseModal()
+    {
+        _modalOpen = false;
+        _refundRow = null;
+        _modalError = null;
+    }
+
+    private async Task ConfirmRefundAsync(RegieRefundProcessCommand cmd)
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var (ok, err) = await RegieBilling.ProcessRefundAsync(cmd, state.User);
+        if (!ok)
+        {
+            _modalError = err;
+            return;
+        }
+
+        _banner = "Remboursement validé.";
+        CloseModal();
+        await SearchAsync();
+    }
+}

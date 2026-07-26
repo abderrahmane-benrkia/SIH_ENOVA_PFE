@@ -1,0 +1,55 @@
+@startuml UC_Infirmier
+title Cas d'utilisation — Infirmier (Infirmier)
+
+left to right direction
+skinparam actorStyle awesome
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam defaultFontSize 12
+
+actor "Infirmier" as ACT
+
+package "Connexion" {
+  usecase "Se connecter" as UC01
+  usecase "Menu modules" as UC03
+}
+
+package "Hospitalisation — soins" #FCE7F3 {
+  usecase "Créer séjour\n(affecter lit)" as UC70
+  usecase "Consulter dossier\nhospitalisé" as UC71
+  usecase "Pancarte & observations" as UC72
+  usecase "Soins infirmiers" as UC73
+  usecase "Pancarte globale service" as UC75
+}
+
+package "Transfert inter-hôpital" #FEE2E2 {
+  usecase "Réceptionner patient\nà l'arrivée (urgences)" as UC64
+  usecase "Consulter notifications" as UC63
+}
+
+package "Parc auto" #E2E8F0 {
+  usecase "Consulter flotte\net missions" as UC80
+}
+
+ACT --> UC01
+ACT --> UC03
+ACT --> UC70
+ACT --> UC71
+ACT --> UC72
+ACT --> UC73
+ACT --> UC75
+ACT --> UC64
+ACT --> UC63
+ACT --> UC80
+
+note right of ACT
+  **Code** : Rbac.Infirmier
+  HospitalizationModule + ParkAutoModule.
+  CanCreateStay = Infirmier + InfirmierChef + admins.
+  **Réception transfert** : InterEtabTransferReceiveRoles
+  (Infirmier + admins) — ReceiveAtDestinationAsync.
+  Pas CanWriteClinical (prescriptions médecin).
+  Pas CanTransferOrDischarge (réservé InfirmierChef).
+end note
+
+@enduml

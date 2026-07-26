@@ -1,0 +1,22 @@
+@page "/mod/hospitalisations/service/pancarte-globale"
+@attribute [Authorize(Roles = Rbac.HospitalizationModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using SIH_ENOVA_PFE.Components.Hospitalisation
+
+<PageTitle>Pancarte globale — Esanté Maroc</PageTitle>
+
+<HospitalisationPageChrome Title="Pancarte globale"
+                           Breadcrumbs="_breadcrumbs">
+    <HospitalServicePancartePanel />
+</HospitalisationPageChrome>
+
+@code {
+    private static readonly IReadOnlyList<HospitalisationPageChrome.Breadcrumb> _breadcrumbs =
+    [
+        new("Accueil", "/menu"),
+        new("Gérer le service", HospitalisationNav.ServicePatients),
+        new("Pancarte globale", null),
+    ];
+}

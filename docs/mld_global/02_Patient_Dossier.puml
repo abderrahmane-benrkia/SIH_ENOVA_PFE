@@ -1,0 +1,146 @@
+@startuml
+top to bottom direction
+skinparam shadowing false
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  FontSize 8
+}
+
+title MLD - Domaine 2 : Patient et Dossier medical (4 tables SQL Server)
+
+class "Etablissements" as ETAB <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  Name : NVARCHAR(200) NOT NULL
+  Code : NVARCHAR(50) NOT NULL
+}
+
+class "Patients" as PAT <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  Ipp : NVARCHAR(40) NULL
+  FirstName : NVARCHAR(80) NOT NULL
+  LastName : NVARCHAR(80) NOT NULL
+  Cin : NVARCHAR(20) NOT NULL
+  BirthDate : DATE NOT NULL
+  Gender : NVARCHAR(20) NOT NULL
+  Nationality : NVARCHAR(80) NULL
+  Phone : NVARCHAR(30) NULL
+  Address : NVARCHAR(250) NULL
+  City : NVARCHAR(100) NULL
+  Region : NVARCHAR(100) NULL
+  Email : NVARCHAR(200) NULL
+  Insurance : NVARCHAR(120) NULL
+  Organisme : NVARCHAR(120) NULL
+  DebtorType : NVARCHAR(80) NULL
+  DefaultDebtorType : NVARCHAR(80) NULL
+  DefaultConvention : NVARCHAR(120) NULL
+  DefaultOrganisme : NVARCHAR(200) NULL
+  DefaultNumeroImmatriculation : NVARCHAR(80) NULL
+  DefaultAssureNom : NVARCHAR(200) NULL
+  Notes : NVARCHAR(2000) NULL
+  Commentaire : NVARCHAR(1000) NULL
+  Allergies : NVARCHAR(500) NULL
+  BloodGroup : NVARCHAR(20) NULL
+  WeightKg : DECIMAL(9,2) NULL
+  HeightCm : DECIMAL(9,2) NULL
+  ChronicDiseases : NVARCHAR(1000) NULL
+  SurgicalHistory : NVARCHAR(1000) NULL
+  CurrentTreatments : NVARCHAR(1000) NULL
+  PhotoPath : NVARCHAR(500) NULL
+  EtablissementId : INT <<FK>> NOT NULL
+  CreatedAt : DATETIME2 NOT NULL
+  --
+  UK (EtablissementId, Cin)
+  UK (EtablissementId, Ipp) filtre Ipp non vide
+  FK EtablissementId RESTRICT
+}
+
+class "PatientEstablishmentShares" as PES <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  PatientId : INT <<FK>> NOT NULL
+  EtablissementId : INT <<FK>> NOT NULL
+  LinkedAt : DATETIME2 NOT NULL
+  LinkedByUserId : INT NULL
+  --
+  UK (PatientId, EtablissementId)
+  FK PatientId CASCADE
+  FK EtablissementId RESTRICT
+}
+
+class "PatientMedicalHistoryEntries" as AMH <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  PatientId : INT <<FK>> NOT NULL
+  Category : NVARCHAR(40) NOT NULL
+  Title : NVARCHAR(200) NOT NULL
+  Details : NVARCHAR(2000) NULL
+  Status : NVARCHAR(20) NOT NULL
+  RecordedAtUtc : DATETIME2 NOT NULL
+  UpdatedAtUtc : DATETIME2 NULL
+  ResolvedAtUtc : DATETIME2 NULL
+  RecordedByUserId : INT <<FK>> NULL
+  UpdatedByUserId : INT NULL
+  SourceAdmissionId : INT <<FK>> NULL
+  IsDeleted : BIT NOT NULL
+  --
+  IDX (PatientId, Category, Status)
+  FK PatientId RESTRICT
+  FK RecordedByUserId SET NULL
+  FK SourceAdmissionId SET NULL
+}
+
+class "PatientClinicalRecords" as DCL <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  PatientId : INT <<FK>> NOT NULL
+  RecordType : NVARCHAR(40) NOT NULL
+  Title : NVARCHAR(200) NOT NULL
+  Content : NVARCHAR(4000) NULL
+  ResultText : NVARCHAR(4000) NULL
+  Status : NVARCHAR(40) NOT NULL
+  RecordDateUtc : DATETIME2 NOT NULL
+  CreatedAtUtc : DATETIME2 NOT NULL
+  SourceConsultationId : INT <<FK>> NULL
+  SourceAdmissionId : INT <<FK>> NULL
+  SourceHospitalStayId : INT <<FK>> NULL
+  CreatedByUserId : INT <<FK>> NULL
+  IsDeleted : BIT NOT NULL
+  --
+  IDX (PatientId, RecordType)
+  FK PatientId RESTRICT
+  FK SourceConsultationId SET NULL
+  FK SourceAdmissionId SET NULL
+  FK SourceHospitalStayId SET NULL
+  FK CreatedByUserId SET NULL
+}
+
+class "PatientAdmissions" as ADM <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  AdmissionNumber : NVARCHAR(32) NOT NULL
+}
+
+class "Consultations" as CON <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+}
+
+class "HospitalStays" as SEJ <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+}
+
+class "Users" as USR <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+}
+
+ETAB "1" -- "0..*" PAT : EtablissementId
+PAT "1" -- "0..*" PES : PatientId
+ETAB "1" -- "0..*" PES : EtablissementId
+PAT "1" -- "0..*" AMH : PatientId
+PAT "1" -- "0..*" DCL : PatientId
+USR "0..1" -- "0..*" AMH : RecordedByUserId
+ADM "0..1" -- "0..*" AMH : SourceAdmissionId
+ADM "0..1" -- "0..*" DCL : SourceAdmissionId
+CON "0..1" -- "0..*" DCL : SourceConsultationId
+SEJ "0..1" -- "0..*" DCL : SourceHospitalStayId
+USR "0..1" -- "0..*" DCL : CreatedByUserId
+
+@enduml

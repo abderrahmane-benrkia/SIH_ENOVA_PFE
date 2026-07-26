@@ -1,0 +1,1763 @@
+@page "/mod/hospitalisations/{StayId:int}"
+
+@attribute [Authorize(Roles = Rbac.HospitalizationModule)]
+
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+
+@rendermode InteractiveServer
+
+
+
+@using System.Security.Claims
+
+@using Microsoft.AspNetCore.Authorization
+
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.JSInterop
+
+@using SIH_ENOVA_PFE.Services.Admissions
+@using SIH_ENOVA_PFE.Components.Hospitalisation
+@using SIH_ENOVA_PFE.Components.Patients
+
+
+
+@inject HospitalisationService Hospitalisation
+
+@inject AdmissionService Admissions
+
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+
+
+
+<PageTitle>Dossier hospitalisation — Esanté Maroc</PageTitle>
+
+
+
+@if (_d is null)
+
+{
+
+    <p class="text-muted p-4">@(_err ?? "Chargement…")</p>
+
+}
+
+else
+
+{
+
+    <section class="hos-page hos-dossier">
+
+        <a class="hos-back" href="/mod/hospitalisations">← Retour aux hospitalisations</a>
+
+
+
+        <header class="hos-patient-banner">
+
+            <div class="hos-patient-banner__avatar" aria-hidden="true">@Initials(_d.PatientName)</div>
+
+            <div>
+
+                <h1 class="hos-patient-banner__name">@_d.PatientName</h1>
+
+                <p class="hos-patient-banner__line">
+
+                    @GenderSymbol(_d.Gender)
+
+                    IPP @(_d.Ipp ?? "—")
+
+                    · @PatientAgeYears() ans
+
+                    · @(_d.Organisme ?? "—")
+
+                    · @PatientPhoneDisplay()
+
+                </p>
+
+            </div>
+
+            <div class="hos-patient-banner__vitals">
+
+                <div>Taille <strong>@HeightDisplay()</strong></div>
+
+                <div>Poids <strong>@WeightDisplay()</strong></div>
+
+                <div>IMC <strong>@ComputeImc()</strong></div>
+
+                <div>Statut médical <strong>@(_d.HospitalizationType)</strong></div>
+
+                <span class="hos-badge hos-badge--@StatusCss(_d.Status)">@StatusLabel(_d.Status)</span>
+
+            </div>
+
+        </header>
+
+
+
+        <div class="hos-stay-strip">
+
+            <span>🛏 Ch. @_d.RoomCode / Lit @_d.BedCode</span>
+
+            <span>📅 Entrée @_d.EntryDateUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+
+            <span>⏱ @_d.LengthOfStayDays jour(s)</span>
+
+            <span>@_d.ServiceName / @_d.UnitName</span>
+
+            <span>👨‍⚕️ @(_d.TreatingDoctorName ?? "Médecin non renseigné")</span>
+
+        </div>
+
+
+
+        @if (!string.IsNullOrEmpty(_banner))
+
+        {
+
+            <div class="alert alert-info py-2">@_banner</div>
+
+        }
+
+
+
+        <div class="d-flex flex-wrap gap-2 mb-3">
+
+            @if (_d.UiPermissions.CanTransferOrDischarge && _d.Status == "Active")
+
+            {
+
+                <button type="button" class="btn btn-sm btn-outline-primary" @onclick="ToggleTransfer">
+
+                    @(_showTransfer ? "Masquer transfert" : "Transférer")
+
+                </button>
+
+                <button type="button" class="btn btn-sm btn-outline-danger" @onclick="DischargeAsync">Sortie</button>
+
+            }
+
+        </div>
+
+
+
+        <nav class="hos-tabs-enova" role="tablist">
+
+            <button type="button" class="hos-tab-enova @TabActive("synthese")" @onclick='() => SetTab("synthese")'>
+
+                <span class="hos-tab-enova__ico" aria-hidden="true">📋</span>
+
+                Synthèse
+
+            </button>
+
+            <button type="button" class="hos-tab-enova @TabActive("carte")" @onclick='() => SetTab("carte")'>
+
+                <span class="hos-tab-enova__ico" aria-hidden="true">🪪</span>
+
+                Carte patient
+
+            </button>
+
+            <button type="button" class="hos-tab-enova @TabActive("eval")" @onclick='() => SetTab("eval")'>
+
+                <span class="hos-tab-enova__ico" aria-hidden="true">📊</span>
+
+                Evaluation initiale
+
+            </button>
+
+            <button type="button" class="hos-tab-enova @TabActive("transmission")" @onclick='() => SetTab("transmission")'>
+
+                <span class="hos-tab-enova__ico" aria-hidden="true">📤</span>
+
+                Transm.
+
+            </button>
+
+            <button type="button" class="hos-tab-enova @TabActive("pancarte")" @onclick='() => SetTab("pancarte")'>
+
+                <span class="hos-tab-enova__ico" aria-hidden="true">🩺</span>
+
+                Pancarte
+
+            </button>
+
+            @if (_d.UiPermissions.ShowClinicalTabs)
+
+            {
+
+                <button type="button" class="hos-tab-enova @TabActive("rx")" @onclick='() => SetTab("rx")'>
+
+                    <span class="hos-tab-enova__ico" aria-hidden="true">💊</span>
+
+                    Prescriptions
+
+                </button>
+
+                <button type="button" class="hos-tab-enova @TabActive("actes")" @onclick='() => SetTab("actes")'>
+
+                    <span class="hos-tab-enova__ico" aria-hidden="true">⚕️</span>
+
+                    Actes
+
+                </button>
+
+                <button type="button" class="hos-tab-enova @TabActive("bio")" @onclick='() => SetTab("bio")'>
+
+                    <span class="hos-tab-enova__ico" aria-hidden="true">🧪</span>
+
+                    Bio
+
+                </button>
+
+                <button type="button" class="hos-tab-enova @TabActive("tx")" @onclick='() => SetTab("tx")'>
+
+                    <span class="hos-tab-enova__ico" aria-hidden="true">🩸</span>
+
+                    Transfusion
+
+                </button>
+
+                <button type="button" class="hos-tab-enova @TabActive("crh")" @onclick='() => SetTab("crh")'>
+
+                    <span class="hos-tab-enova__ico" aria-hidden="true">📄</span>
+
+                    CRH
+
+                </button>
+
+            }
+
+        </nav>
+
+
+
+        <div class="hos-tab-panel">
+
+            @if (_tab == "synthese")
+
+            {
+
+                <div class="hos-panel">
+
+                    <div class="hos-panel__head">
+
+                        <h2 class="hos-panel__title">Synthèse du séjour</h2>
+
+                        <span class="text-muted small">Séjour #@_d.StayId · @_d.AdmissionNumber</span>
+
+                    </div>
+
+                    <div class="row g-3">
+
+                        <div class="col-md-4">
+
+                            <label class="form-label small">Type d'hospitalisation</label>
+
+                            <select class="form-select form-select-sm" @bind="_hosType" disabled="@(!CanEditSummary())">
+
+                                @foreach (var t in _hosTypes)
+
+                                {
+
+                                    <option value="@t">@t</option>
+
+                                }
+
+                            </select>
+
+                        </div>
+
+                        <div class="col-md-8">
+
+                            <label class="form-label small">Description / motif</label>
+
+                            <textarea class="form-control form-control-sm" rows="2" @bind="_motif" disabled="@(!CanEditSummary())"></textarea>
+
+                        </div>
+
+                        @if (CanEditSummary())
+
+                        {
+
+                            <div class="col-12">
+
+                                <button type="button" class="btn btn-sm btn-primary" @onclick="SaveSummaryAsync">Enregistrer la synthèse</button>
+
+                            </div>
+
+                        }
+
+                    </div>
+
+                </div>
+
+
+
+                <div class="hos-panel">
+
+                    <div class="hos-panel__head">
+
+                        <h2 class="hos-panel__title">Antécédents du patient</h2>
+
+                        <span class="text-muted small">Dossier permanent — consultation et hospitalisation</span>
+
+                    </div>
+
+                    <PatientMedicalHistoryPanel PatientId="_d.PatientId"
+                                                  SourceAdmissionId="_d.PatientAdmissionId"
+                                                  Editable="_d.UiPermissions.CanWriteClinical"
+                                                  ShowClinicalRecords="true" />
+
+                </div>
+
+
+
+                <div class="hos-panel">
+
+                    <HospitalMovementsPanel StayId="StayId" Dossier="_d" OnReload="LoadAsync" />
+                </div>
+
+                <HospitalAmbulanceTransfersPanel Missions="_d.AmbulanceMissions" />
+
+                @if (false && _d.Movements.Count > 0)
+                {
+                    <div class="hos-panel mt-3">
+                        <h3 class="hos-panel__title h6">Historique des mouvements</h3>
+                        <ul class="hos-timeline">
+                            @foreach (var m in _d.Movements.OrderByDescending(x => x.OccurredAtUtc))
+                            {
+                                <li class="hos-timeline__item">
+                                    <div class="hos-timeline__dot" aria-hidden="true"></div>
+                                    <div class="hos-timeline__body">
+                                        <strong>@MovementLabel(m)</strong>
+                                        <p class="small text-muted mb-0">
+                                            @m.OccurredAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                            · @m.PerformedByName
+                                        </p>
+                                        @if (!string.IsNullOrWhiteSpace(m.Notes))
+                                        {
+                                            <p class="small mb-0">@m.Notes</p>
+                                        }
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+
+                @ActivitiesPanel()
+
+            }
+
+            else if (_tab == "carte")
+
+            {
+
+                <div class="hos-panel">
+
+                    <h2 class="hos-panel__title">Carte patient</h2>
+
+                    <div class="row g-3 small">
+
+                        <div class="col-md-4"><strong>Nom</strong><br />@_d.PatientName</div>
+
+                        <div class="col-md-4"><strong>CIN</strong><br />@(_d.Cin ?? "—")</div>
+
+                        <div class="col-md-4"><strong>Naissance</strong><br />@_d.BirthDate.ToString("dd/MM/yyyy")</div>
+
+                        <div class="col-md-4"><strong>IPP</strong><br />@(_d.Ipp ?? "—")</div>
+
+                        <div class="col-md-4"><strong>Genre</strong><br />@GenderSymbol(_d.Gender) @_d.Gender</div>
+
+                        <div class="col-md-4"><strong>Organisme</strong><br />@(_d.Organisme ?? "—")</div>
+
+                        <div class="col-md-3">
+
+                            <label class="form-label small mb-0"><strong>Groupe sanguin</strong></label>
+
+                            <input class="form-control form-control-sm" @bind="_bg" />
+
+                        </div>
+
+                        <div class="col-md-3">
+
+                            <label class="form-label small mb-0"><strong>Poids (kg)</strong></label>
+
+                            <input type="number" step="0.1" class="form-control form-control-sm" @bind="_w" />
+
+                        </div>
+
+                        <div class="col-md-3">
+
+                            <label class="form-label small mb-0"><strong>Taille (cm)</strong></label>
+
+                            <input type="number" step="0.1" class="form-control form-control-sm" @bind="_h" />
+
+                        </div>
+
+                        <div class="col-md-3">
+
+                            <label class="form-label small mb-0"><strong>IMC</strong></label>
+
+                            <input class="form-control form-control-sm" value="@ComputeImc()" readonly />
+
+                        </div>
+
+                        <div class="col-12">
+
+                            <label class="form-label small mb-0"><strong>Allergies</strong></label>
+
+                            <textarea class="form-control form-control-sm" rows="2" @bind="_all"></textarea>
+
+                        </div>
+
+                    </div>
+
+                    @if (_d.UiPermissions.CanAddObservation || _d.UiPermissions.CanWriteClinical)
+
+                    {
+
+                        <button type="button" class="btn btn-sm btn-primary mt-3" @onclick="SaveCarteAsync">Enregistrer la carte</button>
+
+                    }
+
+                </div>
+
+
+
+                @ActivitiesPanel()
+
+            }
+
+            else if (_tab == "eval")
+            {
+                <div class="hos-panel">
+                    <div class="hos-panel__head">
+                        <h2 class="hos-panel__title">Évaluation initiale</h2>
+                        <button type="button" class="btn btn-sm btn-primary" @onclick="SaveEvalAsync" disabled="@(!_d.UiPermissions.CanWriteClinical)">Enregistrer</button>
+                    </div>
+                    <div class="hos-scores row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label small">Score OMS</label>
+                            <input class="form-control form-control-sm" @bind="_evalOms" placeholder="Ex. 1" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small">Score ASA</label>
+                            <input class="form-control form-control-sm" @bind="_evalAsa" placeholder="Ex. II" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small">Score GN</label>
+                            <input class="form-control form-control-sm" @bind="_evalGn" placeholder="Ex. A" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small">Notes d'évaluation</label>
+                            <textarea class="form-control form-control-sm" rows="3" @bind="_evalNotes"></textarea>
+                        </div>
+                    </div>
+                </div>
+            }
+                        else if (_tab == "transmission")
+            {
+                <HospitalTransmissionPanel StayId="StayId" Dossier="_d" OnReload="LoadAsync" />
+            }
+            else if (_tab == "pancarte")
+            {
+                <HospitalPancartePanel StayId="StayId" Dossier="_d" OnReload="LoadAsync" />
+            }
+            else if (_tab == "actes")
+            {
+                <HospitalMedicalActsPanel StayId="StayId" Dossier="_d" OnReload="LoadAsync" />
+            }
+
+else if (_tab == "rx" && _d.UiPermissions.ShowClinicalTabs)
+            {
+                <HospitalPrescriptionsPanel StayId="StayId" Dossier="_d" OnReload="LoadAsync" />
+            }
+            else if (_tab == "bio" && _d.UiPermissions.ShowClinicalTabs)
+
+            {
+
+                <div class="hos-panel">
+
+                    <h2 class="hos-panel__title">Bilans biologiques &amp; imagerie</h2>
+
+                    <div class="row g-2 align-items-end mt-2">
+
+                        <div class="col-md-3">
+
+                            <label class="form-label small">Type</label>
+
+                            <select class="form-select form-select-sm" @bind="_bioType">
+
+                                <option>Laboratoire</option>
+
+                                <option>Imagerie</option>
+
+                                <option>Autre</option>
+
+                            </select>
+
+                        </div>
+
+                        <div class="col-md-2">
+
+                            <label class="form-label small">Priorité</label>
+
+                            <select class="form-select form-select-sm" @bind="_bioPri">
+
+                                <option>Normal</option>
+
+                                <option>Urgent</option>
+
+                            </select>
+
+                        </div>
+
+                        <div class="col-md-5">
+
+                            <label class="form-label small">Notes</label>
+
+                            <input class="form-control form-control-sm" @bind="_bioNotes" />
+
+                        </div>
+
+                        <div class="col-md-2">
+
+                            <button type="button" class="btn btn-sm btn-primary w-100" @onclick="AddBioAsync">Commander</button>
+
+                        </div>
+
+                    </div>
+
+                    <table class="hos-table mt-3">
+
+                        <thead>
+
+                            <tr>
+
+                                <th>Date</th>
+
+                                <th>Type</th>
+
+                                <th>Priorité</th>
+
+                                <th>Statut</th>
+
+                                <th>Notes</th>
+
+                                <th>Auteur</th>
+
+                            </tr>
+
+                        </thead>
+
+                        <tbody>
+
+                            @foreach (var b in _d.BiologyOrders)
+
+                            {
+
+                                <tr>
+
+                                    <td>@b.OrderedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+
+                                    <td>@b.AnalysisType</td>
+
+                                    <td>@b.Priority</td>
+
+                                    <td>@b.Status</td>
+
+                                    <td>@(b.Notes ?? "—")</td>
+
+                                    <td>@b.AuthorName</td>
+
+                                </tr>
+
+                            }
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            }
+
+                        else if (_tab == "tx" && _d.UiPermissions.ShowClinicalTabs)
+            {
+                <HospitalTransfusionPanel StayId="StayId" Dossier="_d" OnReload="LoadAsync" />
+            }
+else if (_tab == "crh" && _d.UiPermissions.ShowClinicalTabs)
+
+            {
+
+                <div class="hos-panel">
+
+                    <div class="hos-panel__head">
+
+                        <h2 class="hos-panel__title">Compte rendu d'hospitalisation</h2>
+
+                        <span class="hos-crh-status @CrhStatusClass()">@CrhStatusLabel()</span>
+
+                    </div>
+
+
+
+                    <div class="hos-crh-section">
+
+                        <h3 class="h6">Informations patient</h3>
+
+                        <p class="small mb-0">
+
+                            Admission @_d.EntryDateUtc.ToLocalTime().ToString("dd/MM/yyyy")
+
+                            · Durée @_d.LengthOfStayDays jour(s)
+
+                            · @(_d.TreatingDoctorName ?? "—")
+
+                        </p>
+
+                    </div>
+
+
+
+                    <div class="hos-crh-section">
+
+                        <label class="form-label small">Résumé clinique</label>
+
+                        <textarea class="form-control form-control-sm" rows="3" @bind="_crhSum" disabled="@CrhLocked"></textarea>
+
+                    </div>
+
+
+
+                    <div class="hos-crh-section">
+
+                        <label class="form-label small">Diagnostic</label>
+
+                        <textarea class="form-control form-control-sm" rows="2" @bind="_crhDx" disabled="@CrhLocked"></textarea>
+
+                    </div>
+
+
+
+                    <div class="hos-crh-section">
+
+                        <label class="form-label small">Interventions</label>
+
+                        <textarea class="form-control form-control-sm" rows="2" @bind="_crhInt" disabled="@CrhLocked"></textarea>
+
+                    </div>
+
+
+
+                    <div class="hos-crh-section">
+
+                        <label class="form-label small">Ordonnance de sortie</label>
+
+                        <textarea class="form-control form-control-sm" rows="2" @bind="_crhRx" disabled="@CrhLocked"></textarea>
+
+                    </div>
+
+
+
+                    <div class="hos-crh-section">
+
+                        <label class="form-label small">Conclusion / recommandations</label>
+
+                        <textarea class="form-control form-control-sm" rows="2" @bind="_crhRec" disabled="@CrhLocked"></textarea>
+
+                    </div>
+
+
+
+                    <div class="row g-2">
+
+                        <div class="col-md-6">
+
+                            <label class="form-label small">Orientation</label>
+
+                            <input class="form-control form-control-sm" @bind="_crhOri" disabled="@CrhLocked" />
+
+                        </div>
+
+                        <div class="col-md-6">
+
+                            <label class="form-label small">RDV de suivi</label>
+
+                            <input class="form-control form-control-sm" @bind="_crhFu" disabled="@CrhLocked" />
+
+                        </div>
+
+                    </div>
+
+
+
+                    <div class="mt-3 d-flex flex-wrap gap-2">
+
+                        @if (!CrhLocked)
+
+                        {
+
+                            <button type="button" class="btn btn-sm btn-primary" @onclick="SaveCrhAsync">Enregistrer brouillon</button>
+
+                            <button type="button" class="btn btn-sm btn-success" @onclick="ValidateCrhAsync">Valider CRH</button>
+
+                        }
+
+                        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="PrintCrhAsync">Imprimer</button>
+
+                    </div>
+
+                </div>
+
+                <div class="crh-print-preview vc-print-area" aria-hidden="true">
+                    <article class="crh-sheet" aria-label="Compte rendu d'hospitalisation">
+                        <header class="crh-sheet__header">
+                            <div>
+                                <img class="crh-sheet__logo" src="@($"/{AppBranding.LogoMainSvg}")" alt="@AppBranding.AppName" />
+                                <h1 class="crh-sheet__title">Compte rendu d'hospitalisation</h1>
+                                <div class="small text-muted">@_d.ServiceName / @_d.UnitName</div>
+                            </div>
+                            <div class="crh-sheet__meta">
+                                <strong>@CrhStatusLabel()</strong>
+                                <span>Édition @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</span>
+                            </div>
+                        </header>
+                        <div class="crh-sheet__patient">
+                            <strong>@_d.PatientName</strong>
+                            · IPP @(_d.Ipp ?? "—")
+                            · @PatientAgeYears() ans
+                            · Admission @_d.EntryDateUtc.ToLocalTime().ToString("dd/MM/yyyy")
+                            · Durée @_d.LengthOfStayDays jour(s)
+                            · @(_d.TreatingDoctorName ?? "—")
+                        </div>
+                        <section class="crh-sheet__section">
+                            <h3>Résumé clinique</h3>
+                            <p>@(string.IsNullOrWhiteSpace(_crhSum) ? "—" : _crhSum)</p>
+                        </section>
+                        <section class="crh-sheet__section">
+                            <h3>Diagnostic</h3>
+                            <p>@(string.IsNullOrWhiteSpace(_crhDx) ? "—" : _crhDx)</p>
+                        </section>
+                        <section class="crh-sheet__section">
+                            <h3>Interventions</h3>
+                            <p>@(string.IsNullOrWhiteSpace(_crhInt) ? "—" : _crhInt)</p>
+                        </section>
+                        <section class="crh-sheet__section">
+                            <h3>Ordonnance de sortie</h3>
+                            <p>@(string.IsNullOrWhiteSpace(_crhRx) ? "—" : _crhRx)</p>
+                        </section>
+                        <section class="crh-sheet__section">
+                            <h3>Conclusion / recommandations</h3>
+                            <p>@(string.IsNullOrWhiteSpace(_crhRec) ? "—" : _crhRec)</p>
+                        </section>
+                        <div class="crh-sheet__grid">
+                            <div class="crh-sheet__grid-item">
+                                <span>Orientation</span>
+                                <strong>@(string.IsNullOrWhiteSpace(_crhOri) ? "—" : _crhOri)</strong>
+                            </div>
+                            <div class="crh-sheet__grid-item">
+                                <span>RDV de suivi</span>
+                                <strong>@(string.IsNullOrWhiteSpace(_crhFu) ? "—" : _crhFu)</strong>
+                            </div>
+                        </div>
+                        <footer class="crh-sheet__footer">
+                            <p>@AppBranding.FooterLine</p>
+                            <div class="crh-sheet__sign">
+                                <span>Médecin traitant</span>
+                                <div class="crh-sheet__sign-line"></div>
+                                <strong>@(_d.TreatingDoctorName ?? "—")</strong>
+                            </div>
+                        </footer>
+                    </article>
+                </div>
+
+            }
+
+        </div>
+
+    </section>
+
+}
+
+
+
+@code {
+
+    [Parameter] public int StayId { get; set; }
+
+
+
+    [SupplyParameterFromQuery(Name = "tab")]
+
+    public string? Tab { get; set; }
+
+
+
+    [CascadingParameter]
+
+    private Task<AuthenticationState>? AuthState { get; set; }
+
+
+
+    private HospitalStayDossierDto? _d;
+
+    private string? _err;
+
+    private string? _banner;
+
+    private string _tab = "synthese";
+
+
+
+    private string _hosType = "Médical";
+
+    private string _motif = string.Empty;
+
+
+
+    private bool _showTransfer;
+
+    private List<ServiceHospitalOptionDto> _svc = new();
+
+    private List<HospitalUnitOptionDto> _tUnits = new();
+
+    private int _tServiceId;
+
+    private int _tUnitId;
+
+    private string _tRoom = string.Empty;
+
+    private string _tBed = string.Empty;
+
+
+
+    private string _bg = string.Empty;
+
+    private string? _w;
+
+    private string? _h;
+
+    private string _all = string.Empty;
+
+    private string _obsCat = "Observation";
+
+    private string _obsText = string.Empty;
+
+
+
+    private string _bioType = "Laboratoire";
+
+    private string _bioPri = "Normal";
+
+    private string? _bioNotes;
+
+
+
+    private string? _crhSum;
+
+    private string? _crhDx;
+
+    private string? _crhInt;
+
+    private string? _crhRx;
+
+    private string? _crhRec;
+
+    private string? _crhOri;
+
+    private string? _crhFu;
+
+    private string _evalOms = string.Empty;
+    private string _evalAsa = string.Empty;
+    private string _evalGn = string.Empty;
+    private string? _evalNotes;
+    private string _txCat = "Transmission jour";
+    private string _txText = string.Empty;
+
+
+
+    private static readonly string[] _hosTypes =
+
+    [
+
+        "Médical",
+
+        "Chirurgical",
+
+        "Dialyse aiguë",
+
+        "Observation",
+
+        "Réanimation",
+
+    ];
+
+
+
+    protected override async Task OnParametersSetAsync()
+
+    {
+
+        await LoadAsync();
+
+    }
+
+
+
+    private async Task LoadAsync()
+
+    {
+
+        if (AuthState is null)
+
+        {
+
+            return;
+
+        }
+
+
+
+        var auth = await AuthState;
+
+        _d = await Hospitalisation.GetDossierAsync(StayId, auth.User);
+
+        if (_d is null)
+
+        {
+
+            _err = "Séjour introuvable ou accès refusé.";
+
+            return;
+
+        }
+
+
+
+        _err = null;
+
+        _tab = string.IsNullOrWhiteSpace(Tab) ? "synthese" : Tab!.Trim().ToLowerInvariant();
+
+        if (_tab is not ("synthese" or "carte" or "eval" or "transmission" or "pancarte" or "rx" or "bio" or "tx" or "crh" or "actes"))
+
+        {
+
+            _tab = "synthese";
+
+        }
+
+
+
+        if (!_d.UiPermissions.ShowClinicalTabs && _tab is "rx" or "bio" or "tx" or "crh" or "actes")
+
+        {
+
+            _tab = "synthese";
+
+        }
+
+
+
+        _hosType = _d.HospitalizationType;
+
+        _motif = _d.Motif;
+
+
+
+        _bg = _d.BloodGroup ?? string.Empty;
+
+        _w = _d.WeightKg?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        _h = _d.HeightCm?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        _all = _d.Allergies ?? string.Empty;
+
+
+
+        if (_d.Crh is not null)
+
+        {
+
+            _crhSum = _d.Crh.ClinicalSummary;
+
+            _crhDx = _d.Crh.Diagnosis;
+
+            _crhInt = _d.Crh.Interventions;
+
+            _crhRx = _d.Crh.DischargePrescription;
+
+            _crhRec = _d.Crh.Recommendations;
+
+            _crhOri = _d.Crh.Orientation;
+
+            _crhFu = _d.Crh.FollowUpAppointment;
+
+        }
+
+
+
+        _svc = (await Admissions.GetServicesAsync()).ToList();
+
+        _tServiceId = _d.ServiceHospitalId;
+
+        _tRoom = _d.RoomCode;
+
+        _tBed = _d.BedCode;
+
+        await LoadTransferUnitsAsync();
+
+        if (_tUnits.Any(u => u.Id == _d.HospitalUnitId))
+
+        {
+
+            _tUnitId = _d.HospitalUnitId;
+
+        }
+
+        LoadEvalFromObservations();
+
+    }
+
+
+
+    private async Task LoadTransferUnitsAsync()
+
+    {
+
+        _tUnits = (await Admissions.GetUnitsForServiceAsync(_tServiceId)).ToList();
+
+        if (_tUnits.All(u => u.Id != _tUnitId))
+
+        {
+
+            _tUnitId = _tUnits.FirstOrDefault()?.Id ?? 0;
+
+        }
+
+    }
+
+
+
+    private void SetTab(string t)
+
+    {
+
+        _tab = t;
+
+        Nav.NavigateTo($"/mod/hospitalisations/{StayId}?tab={t}", replace: true);
+
+    }
+
+
+
+    private string TabActive(string t) => _tab == t ? "hos-tab-enova--active" : string.Empty;
+
+
+
+    private void ToggleTransfer() => _showTransfer = !_showTransfer;
+
+
+
+    private void ShowTransferForm() => _showTransfer = true;
+
+
+
+    private bool CanEditSummary() =>
+
+        _d is not null && (_d.UiPermissions.CanWriteClinical || _d.UiPermissions.CanAddObservation);
+
+
+
+    private bool CrhLocked => string.Equals(_d?.Crh?.Status, "Validated", StringComparison.OrdinalIgnoreCase);
+
+
+
+    private string CrhStatusLabel() => CrhLocked ? "Validé" : "Brouillon";
+
+
+
+    private string CrhStatusClass() => CrhLocked ? "hos-crh-status--ok" : "hos-crh-status--draft";
+
+    private async Task PrintCrhAsync()
+    {
+        await Js.InvokeVoidAsync("vcPrintCrh");
+    }
+
+
+
+    private static string ObservationTagClass(string category) => category switch
+
+    {
+
+        "Observation" => "hos-activity__tag hos-activity__tag--obs",
+
+        "Consignes" => "hos-activity__tag hos-activity__tag--cons",
+
+        _ => "hos-activity__tag hos-activity__tag--other",
+
+    };
+
+
+
+    private string ComputeImc()
+
+    {
+
+        if (_d?.WeightKg is { } w && _d.HeightCm is { } hCm && hCm > 0)
+
+        {
+
+            var meters = hCm / 100m;
+
+            return (w / (meters * meters)).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+
+        }
+
+
+
+        if (decimal.TryParse(_w, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var wk)
+
+            && decimal.TryParse(_h, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var hk)
+
+            && hk > 0)
+
+        {
+
+            var m = hk / 100m;
+
+            return (wk / (m * m)).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+
+        }
+
+
+
+        return "—";
+
+    }
+
+
+
+    private int PatientAgeYears()
+
+    {
+
+        var today = DateOnly.FromDateTime(DateTime.Today);
+
+        var age = today.Year - _d!.BirthDate.Year;
+
+        if (_d.BirthDate > today.AddYears(-age))
+
+        {
+
+            age--;
+
+        }
+
+
+
+        return Math.Max(0, age);
+
+    }
+
+
+
+    private string PatientPhoneDisplay() => string.IsNullOrWhiteSpace(_d?.Phone) ? "—" : _d.Phone!.Trim();
+
+
+
+    private string HeightDisplay() =>
+
+        _d?.HeightCm is { } h ? $"{h:0.#} cm" : (_h ?? "—");
+
+
+
+    private string WeightDisplay() =>
+
+        _d?.WeightKg is { } w ? $"{w:0.#} kg" : (_w ?? "—");
+
+
+
+    private RenderFragment ActivitiesPanel() => __builder =>
+
+    {
+
+        if (_d is null)
+
+        {
+
+            return;
+
+        }
+
+
+
+        __builder.OpenElement(0, "div");
+
+        __builder.AddAttribute(1, "class", "hos-panel");
+
+        __builder.OpenElement(2, "h2");
+
+        __builder.AddAttribute(3, "class", "hos-panel__title");
+
+        __builder.AddContent(4, "Activités & observations");
+
+        __builder.CloseElement();
+
+
+
+        if (_d.UiPermissions.CanAddObservation)
+
+        {
+
+            __builder.OpenElement(5, "div");
+
+            __builder.AddAttribute(6, "class", "row g-2 mb-3");
+
+            __builder.OpenElement(7, "div");
+
+            __builder.AddAttribute(8, "class", "col-md-3");
+
+            __builder.OpenElement(9, "select");
+
+            __builder.AddAttribute(10, "class", "form-select form-select-sm");
+
+            __builder.AddAttribute(11, "value", _obsCat);
+
+            __builder.AddAttribute(12, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e =>
+
+            {
+
+                _obsCat = e.Value?.ToString() ?? "Observation";
+
+            }));
+
+            foreach (var opt in new[] { "Observation", "Consignes" })
+
+            {
+
+                __builder.OpenElement(13, "option");
+
+                __builder.AddAttribute(14, "value", opt);
+
+                __builder.AddContent(15, opt);
+
+                __builder.CloseElement();
+
+            }
+
+
+
+            __builder.CloseElement();
+
+            __builder.CloseElement();
+
+            __builder.OpenElement(16, "div");
+
+            __builder.AddAttribute(17, "class", "col-md-7");
+
+            __builder.OpenElement(18, "textarea");
+
+            __builder.AddAttribute(19, "class", "form-control form-control-sm");
+
+            __builder.AddAttribute(20, "rows", 2);
+
+            __builder.AddAttribute(21, "placeholder", "Saisir une observation ou consigne…");
+
+            __builder.AddAttribute(22, "value", _obsText);
+
+            __builder.AddAttribute(23, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e =>
+
+            {
+
+                _obsText = e.Value?.ToString() ?? string.Empty;
+
+            }));
+
+            __builder.CloseElement();
+
+            __builder.CloseElement();
+
+            __builder.OpenElement(24, "div");
+
+            __builder.AddAttribute(25, "class", "col-md-2 d-grid");
+
+            __builder.OpenElement(26, "button");
+
+            __builder.AddAttribute(27, "type", "button");
+
+            __builder.AddAttribute(28, "class", "btn btn-sm btn-primary");
+
+            __builder.AddAttribute(29, "onclick", EventCallback.Factory.Create(this, AddObsAsync));
+
+            __builder.AddContent(30, "Ajouter");
+
+            __builder.CloseElement();
+
+            __builder.CloseElement();
+
+            __builder.CloseElement();
+
+        }
+
+
+
+        foreach (var o in _d.Observations)
+
+        {
+
+            __builder.OpenElement(31, "article");
+
+            __builder.AddAttribute(32, "class", "hos-activity");
+
+            __builder.OpenElement(33, "span");
+
+            __builder.AddAttribute(34, "class", ObservationTagClass(o.Category));
+
+            __builder.AddContent(35, o.Category);
+
+            __builder.CloseElement();
+
+            __builder.OpenElement(36, "span");
+
+            __builder.AddAttribute(37, "class", "text-muted small ms-2");
+
+            __builder.AddContent(38, o.CreatedAtUtc.ToLocalTime().ToString("g"));
+
+            __builder.CloseElement();
+
+            __builder.AddContent(39, " — ");
+
+            __builder.AddContent(40, o.AuthorName);
+
+            __builder.OpenElement(41, "p");
+
+            __builder.AddAttribute(42, "class", "mb-0 mt-1 small");
+
+            __builder.AddContent(43, o.Text);
+
+            __builder.CloseElement();
+
+            __builder.CloseElement();
+
+        }
+
+
+
+        if (!_d.Observations.Any())
+
+        {
+
+            __builder.AddMarkupContent(44, "<p class=\"text-muted small mb-0\">Aucune activité enregistrée.</p>");
+
+        }
+
+
+
+        __builder.CloseElement();
+
+    };
+
+
+
+    private async Task SaveSummaryAsync()
+
+    {
+
+        if (AuthState is null)
+
+        {
+
+            return;
+
+        }
+
+
+
+        var auth = await AuthState;
+
+        var (ok, err) = await Hospitalisation.UpdateStaySummaryAsync(StayId, _hosType, _motif, auth.User);
+
+        _banner = ok ? "Synthèse enregistrée." : err;
+
+        await LoadAsync();
+
+    }
+
+
+
+    private async Task TransferAsync()
+
+    {
+
+        if (AuthState is null || _d is null)
+
+        {
+
+            return;
+
+        }
+
+
+
+        var auth = await AuthState;
+
+        var cmd = new TransferHospitalStayCommand
+
+        {
+
+            StayId = StayId,
+
+            ToServiceHospitalId = _tServiceId,
+
+            ToHospitalUnitId = _tUnitId,
+
+            ToRoomCode = _tRoom,
+
+            ToBedCode = _tBed,
+
+        };
+
+        var (ok, err) = await Hospitalisation.TransferStayAsync(cmd, auth.User);
+
+        _banner = ok ? "Transfert enregistré." : err;
+
+        _showTransfer = false;
+
+        await LoadAsync();
+
+    }
+
+
+
+    private async Task DischargeAsync()
+
+    {
+
+        if (AuthState is null)
+
+        {
+
+            return;
+
+        }
+
+
+
+        var auth = await AuthState;
+
+        var (ok, err) = await Hospitalisation.DischargeStayAsync(StayId, auth.User);
+
+        _banner = ok ? "Patient sorti." : err;
+
+        await LoadAsync();
+
+    }
+
+
+
+    private async Task SaveCarteAsync()
+
+    {
+
+        if (AuthState is null)
+
+        {
+
+            return;
+
+        }
+
+
+
+        var auth = await AuthState;
+
+        decimal? wk = decimal.TryParse(_w, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var wv) ? wv : null;
+
+        decimal? hk = decimal.TryParse(_h, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var hv) ? hv : null;
+
+        var (ok, err) = await Hospitalisation.UpdatePatientCarteAsync(StayId, _bg, wk, hk, _all, auth.User);
+
+        _banner = ok ? "Carte mise à jour." : err;
+
+        await LoadAsync();
+
+    }
+
+
+
+    private async Task AddObsAsync()
+
+    {
+
+        if (AuthState is null)
+
+        {
+
+            return;
+
+        }
+
+
+
+        var auth = await AuthState;
+
+        var (ok, err) = await Hospitalisation.AddObservationAsync(StayId, _obsCat, _obsText, auth.User);
+
+        _banner = ok ? "Observation ajoutée." : err;
+
+        _obsText = string.Empty;
+
+        await LoadAsync();
+
+    }
+
+
+
+    private async Task AddBioAsync()
+
+    {
+
+        if (AuthState is null)
+
+        {
+
+            return;
+
+        }
+
+
+
+        var auth = await AuthState;
+
+        var (ok, err) = await Hospitalisation.AddBiologyOrderAsync(StayId, _bioType, _bioPri, _bioNotes, auth.User);
+
+        _banner = ok ? "Demande enregistrée." : err;
+
+        await LoadAsync();
+
+    }
+
+
+
+    private async Task SaveCrhAsync()
+
+    {
+
+        if (AuthState is null || CrhLocked)
+
+        {
+
+            return;
+
+        }
+
+
+
+        var auth = await AuthState;
+
+        var (ok, err) = await Hospitalisation.SaveCrhDraftAsync(StayId, _crhSum, _crhDx, _crhInt, _crhRx, _crhRec, _crhOri, _crhFu, auth.User);
+
+        _banner = ok ? "CRH enregistré." : err;
+
+        await LoadAsync();
+
+    }
+
+
+
+    private async Task ValidateCrhAsync()
+
+    {
+
+        if (AuthState is null || CrhLocked)
+
+        {
+
+            return;
+
+        }
+
+
+
+        var auth = await AuthState;
+
+        var (ok, err) = await Hospitalisation.ValidateCrhAsync(StayId, auth.User);
+
+        _banner = ok ? "CRH validé." : err;
+
+        await LoadAsync();
+
+    }
+
+
+
+    private static string Initials(string name)
+
+    {
+
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        return string.Concat(parts.Take(2).Select(p => char.ToUpperInvariant(p[0])));
+
+    }
+
+
+
+    private static string GenderSymbol(string gender) =>
+
+        gender.StartsWith("F", StringComparison.OrdinalIgnoreCase) ? "♀" : "♂";
+
+
+
+    private static string StatusCss(string s) => s.ToLowerInvariant() switch
+
+    {
+
+        "active" => "ok",
+
+        "discharged" => "muted",
+
+        _ => "warn",
+
+    };
+
+
+
+    private static string StatusLabel(string s) => s switch
+
+    {
+
+        "Active" => "Admis",
+
+        "Discharged" => "Sorti",
+
+        _ => s,
+
+    };
+
+    private static string ExtractScoreValue(string part)
+    {
+        var sep = part.IndexOf('=') >= 0 ? part.IndexOf('=') : part.IndexOf(':');
+        return sep < 0 ? part.Trim() : part.Substring(sep + 1).Trim();
+    }
+
+    private void LoadEvalFromObservations()
+    {
+        if (_d is null)
+        {
+            return;
+        }
+
+        var eval = _d.Observations
+            .FirstOrDefault(o => o.Text.StartsWith("OMS=", StringComparison.OrdinalIgnoreCase)
+                || o.Text.StartsWith("OMS:", StringComparison.OrdinalIgnoreCase));
+        if (eval is null)
+        {
+            return;
+        }
+
+        foreach (var part in eval.Text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (part.StartsWith("OMS=", StringComparison.OrdinalIgnoreCase) || part.StartsWith("OMS:", StringComparison.OrdinalIgnoreCase))
+            {
+                _evalOms = ExtractScoreValue(part);
+            }
+            else if (part.StartsWith("ASA=", StringComparison.OrdinalIgnoreCase) || part.StartsWith("ASA:", StringComparison.OrdinalIgnoreCase))
+            {
+                _evalAsa = ExtractScoreValue(part);
+            }
+            else if (part.StartsWith("GN=", StringComparison.OrdinalIgnoreCase) || part.StartsWith("GN:", StringComparison.OrdinalIgnoreCase))
+            {
+                _evalGn = ExtractScoreValue(part);
+            }
+        }
+
+        var nl = eval.Text.IndexOf('\n');
+        if (nl >= 0)
+        {
+            _evalNotes = eval.Text[(nl + 1)..].Trim();
+        }
+    }
+
+    private async Task SaveEvalAsync()
+    {
+        if (_d is null || AuthState is null)
+        {
+            return;
+        }
+
+        var text = $"OMS={_evalOms}; ASA={_evalAsa}; GN={_evalGn}";
+        if (!string.IsNullOrWhiteSpace(_evalNotes))
+        {
+            text += "\n" + _evalNotes.Trim();
+        }
+
+        var auth = await AuthState;
+        var (ok, err) = await Hospitalisation.AddObservationAsync(StayId, "Observation", text, auth.User);
+        _banner = ok ? "Évaluation enregistrée." : err;
+        if (ok)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task AddTransmissionAsync()
+    {
+        if (_d is null || AuthState is null || string.IsNullOrWhiteSpace(_txText))
+        {
+            return;
+        }
+
+        var auth = await AuthState;
+        var (ok, err) = await Hospitalisation.AddObservationAsync(
+            StayId,
+            "Consignes",
+            $"[{_txCat}] {_txText.Trim()}",
+            auth.User);
+        _banner = ok ? "Transmission ajoutée." : err;
+        if (ok)
+        {
+            _txText = string.Empty;
+            await LoadAsync();
+        }
+    }
+
+    private IEnumerable<HospitalObservationDto> TransmissionObservations() =>
+        _d?.Observations.Where(o =>
+            o.Text.Contains("Transmission", StringComparison.OrdinalIgnoreCase)
+            || o.Text.StartsWith("[", StringComparison.Ordinal)) ?? Enumerable.Empty<HospitalObservationDto>();
+
+    private static string RelativeTime(DateTime utc)
+    {
+        var delta = DateTime.UtcNow - utc;
+        if (delta.TotalMinutes < 1)
+        {
+            return "à l'instant";
+        }
+
+        if (delta.TotalHours < 1)
+        {
+            return $"il y a {(int)delta.TotalMinutes} min";
+        }
+
+        if (delta.TotalDays < 1)
+        {
+            return $"il y a {(int)delta.TotalHours} h";
+        }
+
+        return utc.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
+    }
+
+    private static string MovementLabel(HospitalStayMovementDto m) => m.MovementType switch
+    {
+        "Admission" => $"Admission — {m.ToServiceName ?? "Service"} · Ch. {m.ToRoomCode}/{m.ToBedCode}",
+        "Transfer" => $"Transfert — {m.FromServiceName} → {m.ToServiceName} · Ch. {m.ToRoomCode}/{m.ToBedCode}",
+        "Discharge" => "Sortie médicale",
+        _ => m.MovementType,
+    };
+
+}
+

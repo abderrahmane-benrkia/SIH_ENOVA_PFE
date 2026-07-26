@@ -1,0 +1,462 @@
+@startuml MERISE_MCD_GLOBAL_UC_PFE
+
+' MCD Merise global - attributs metier complets (hors traces techniques MPD)
+left to right direction
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 7
+skinparam nodesep 14
+skinparam ranksep 12
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam class {
+  BackgroundColor #FEFEFE
+  BorderColor #2C3E50
+  HeaderBackgroundColor #E8EEF4
+  FontSize 7
+}
+
+title MCD Merise Global - eSante Maroc\n(attributs metier complets)
+
+package "1. Administration et securite" as Z1 #E8F4FD {
+
+  class ETAB as "ETABLISSEMENT" {
+    - numEtab : Integer <<PK>>
+    --
+    - code : String
+    - nom : String
+    - ville : String
+    - type : String
+    - adresse : String
+    - telephone : String
+    - statut : String
+  }
+
+  class USR as "UTILISATEUR" {
+    - numUtilisateur : Integer <<PK>>
+    --
+    - login : String
+    - nom : String
+    - prenom : String
+    - email : String
+    - telephone : String
+    - statut : String
+  }
+
+  class ROL as "ROLE" {
+    - numRole : Integer <<PK>>
+    --
+    - libelle : String
+    - description : String
+  }
+
+  class PRM as "PERMISSION" {
+    - numPermission : Integer <<PK>>
+    --
+    - libelle : String
+    - description : String
+  }
+
+  class MOD as "MODULE" {
+    - numModule : Integer <<PK>>
+    --
+    - libelle : String
+    - route : String
+    - description : String
+  }
+
+  class ATR as "ATTRIBUTION_ROLE" {
+    - numAttribution : Integer <<PK>>
+    --
+  }
+
+  class HAB as "HABILITATION" {
+    - numHabilitation : Integer <<PK>>
+    --
+  }
+
+  ETAB "1" *-- "0..*" USR : RATTACHER
+  ETAB "1" *-- "0..*" MOD : PARAMETRER
+  USR "1" *-- "0..*" ATR : POSSEDER
+  ROL "1" *-- "0..*" ATR : CONFERRER
+  ROL "1" *-- "0..*" HAB : OCTROYER
+  MOD "1" *-- "0..*" HAB : COUVRIR
+  PRM "1" *-- "0..*" HAB : AUTORISER
+}
+
+package "2. Referentiel" as Z2 #E8FDF5 {
+
+  class SVC as "SERVICE_HOSPITALIER" {
+    - numService : Integer <<PK>>
+    --
+    - code : String
+    - nom : String
+    - type : String
+    - statut : String
+  }
+
+  class ORG as "ORGANISME_PAYEUR" {
+    - numOrganisme : Integer <<PK>>
+    --
+    - code : String
+    - libelle : String
+    - convention : String
+    - numeroImmatriculation : String
+    - nomAssure : String
+    - tauxPriseEnCharge : Decimal
+    - montantPecDemande : Decimal
+    - montantPecAccorde : Decimal
+    - datePriseEnCharge : Date
+    - referencePecExterne : String
+    - statut : String
+  }
+
+  class PAT as "PATIENT" {
+    - numPatient : Integer <<PK>>
+    --
+    - ipp : String
+    - cin : String
+    - nom : String
+    - prenom : String
+    - sexe : String
+    - dateNaissance : Date
+    - nationalite : String
+    - adresse : String
+    - ville : String
+    - region : String
+    - telephone : String
+    - email : String
+    - poidsKg : Decimal
+    - tailleCm : Decimal
+    - notes : String
+    - commentaire : String
+    - statut : String
+  }
+
+  class ADM as "ADMISSION" {
+    - numAdmission : Integer <<PK>>
+    --
+    - numeroAdmission : String
+    - dateAdmission : Date
+    - motifAdmission : String
+    - typeAdmission : String
+    - statutAdmission : String
+    - dateCloture : Date
+  }
+
+  ETAB "1" *-- "0..*" SVC : APPARTENIR
+  ETAB "1" *-- "0..*" PAT : DETENIR
+  ETAB "1" *-- "0..*" ADM : HEBERGER
+  SVC "1" *-- "0..*" ADM : ORIENTER
+  PAT "1" *-- "0..*" ADM : SUBIR
+  PAT "0..1" -- "0..1" ORG : AFFILIER
+}
+
+package "3. Dossier medical" as Z3 #FFF8E7 {
+
+  class MED as "MEDECIN" {
+    - numMedecin : Integer <<PK>>
+    --
+    - matricule : String
+    - nom : String
+    - prenom : String
+    - specialite : String
+    - telephone : String
+    - email : String
+  }
+
+  class DOS as "DOSSIER_MEDICAL" {
+    - numDossier : Integer <<PK>>
+    --
+    - statut : String
+    - resumeClinique : String
+    - groupeSanguin : String
+    - allergies : String
+    - maladiesChroniques : String
+    - traitementsEnCours : String
+  }
+
+  class CON as "CONSULTATION" {
+    - numConsultation : Integer <<PK>>
+    --
+    - dateConsultation : DateTime
+    - motif : String
+    - symptomes : String
+    - diagnostic : String
+    - graviteDiagnostic : String
+    - observation : String
+    - codeDecision : String
+    - notesDecision : String
+  }
+
+  class AMH as "ANTECEDENT_MEDICAL" {
+    - numAntecedent : Integer <<PK>>
+    --
+    - categorie : String
+    - titre : String
+    - details : String
+    - statut : String
+    - dateDebut : Date
+    - dateFin : Date
+    - dateResolution : Date
+  }
+
+  class ORD as "ORDONNANCE" {
+    - numOrdonnance : Integer <<PK>>
+    --
+    - datePrescription : DateTime
+    - statut : String
+    - medicament : String
+    - posologie : String
+    - frequence : String
+    - duree : String
+    - observations : String
+  }
+
+  class EXA as "EXAMEN_DEMANDE" {
+    - numExamen : Integer <<PK>>
+    --
+    - categorie : String
+    - description : String
+    - statut : String
+    - resultat : String
+    - dateDemande : DateTime
+    - dateResultat : DateTime
+  }
+
+  class AVS as "AVIS_SPECIALISTE" {
+    - numAvis : Integer <<PK>>
+    --
+    - motif : String
+    - reponse : String
+    - statut : String
+    - dateDemande : DateTime
+    - dateReponse : DateTime
+  }
+
+  ETAB "1" *-- "0..*" MED : EMPLOYER
+  SVC "1" *-- "0..*" MED : AFFECTER
+  USR "0..1" -- "0..1" MED : CORRESPONDRE
+  PAT "1" -- "1" DOS : POSSEDER
+  DOS "1" *-- "0..*" CON : ARCHIVER
+  ADM "1" *-- "0..*" CON : GENERER
+  MED "1" *-- "0..*" CON : REALISER
+  PAT "1" *-- "0..*" AMH : HISTORISER
+  ADM "0..1" *-- "0..*" AMH : DOCUMENTER
+  CON "1" -- "0..1" ORD : PRESCRIRE
+  CON "1" *-- "0..*" EXA : DEMANDER
+  CON "1" *-- "0..*" AVS : SOLLICITER
+  SVC "0..1" *-- "0..*" AVS : CONCERNER
+  MED "0..1" *-- "0..*" AVS : REPONDRE
+}
+
+package "4. Hospitalisation" as Z4 #F5F0FF {
+
+  class SEJ as "SEJOUR" {
+    - numSejour : Integer <<PK>>
+    --
+    - typeHospitalisation : String
+    - motif : String
+    - dateEntree : DateTime
+    - dateSortiePrevue : DateTime
+    - dateSortieReelle : DateTime
+    - statut : String
+  }
+
+  class CHA as "CHAMBRE" {
+    - numChambre : Integer <<PK>>
+    --
+    - code : String
+    - type : String
+    - capacite : Integer
+    - statut : String
+  }
+
+  class LIT as "LIT" {
+    - numLit : Integer <<PK>>
+    --
+    - code : String
+    - statut : String
+  }
+
+  class MVS as "MOUVEMENT_SEJOUR" {
+    - numMouvement : Integer <<PK>>
+    --
+    - typeMouvement : String
+    - dateMouvement : DateTime
+    - notes : String
+  }
+
+  ADM "1" -- "0..1" SEJ : DECLENCHER
+  PAT "1" *-- "0..*" SEJ : SEJOURNER
+  SVC "1" *-- "0..*" SEJ : ACCUEILLIR
+  MED "1" *-- "0..*" SEJ : TRAITER
+  ETAB "1" *-- "0..*" CHA : LOCALISER
+  SVC "1" *-- "0..*" CHA : RATTACHER
+  CHA "1" *-- "1..*" LIT : CONTENIR
+  SEJ "1" -- "0..1" LIT : OCCUPER
+  SEJ "1" *-- "0..*" MVS : EVOLUER
+  MVS "0..1" -- "0..1" LIT : QUITTER
+  MVS "0..1" -- "0..1" LIT : ARRIVER
+  MVS "0..1" -- "0..1" SVC : PROVENIR
+  MVS "0..1" -- "0..1" SVC : TRANSFERER_VERS
+}
+
+package "5. Facturation et Regie" as Z5 #D5F5E3 {
+
+  class FAC as "FACTURE" {
+    - numFacture : Integer <<PK>>
+    --
+    - numeroFacture : String
+    - dateFacture : Date
+    - montantTotal : Decimal
+    - partPatient : Decimal
+    - partOrganisme : Decimal
+    - statutFacture : String
+    - estImprimee : Boolean
+  }
+
+  class LGF as "LIGNE_FACTURE" {
+    - numLigne : Integer <<PK>>
+    --
+    - ordreLigne : Integer
+    - codePrestation : String
+    - libelle : String
+    - quantite : Integer
+    - prixUnitaire : Decimal
+    - montantLigne : Decimal
+  }
+
+  class ENC as "ENCAISSEMENT" {
+    - numEncaissement : Integer <<PK>>
+    --
+    - typeEncaissement : String
+    - montant : Decimal
+    - modePaiement : String
+    - dateEncaissement : DateTime
+    - numeroQuittance : String
+    - reference : String
+    - caisse : String
+    - rubrique : String
+    - nomBanque : String
+    - observation : String
+    - statut : String
+  }
+
+  class VER as "VERSEMENT" {
+    - numVersement : Integer <<PK>>
+    --
+    - montantEspeces : Decimal
+    - montantCheque : Decimal
+    - montantCarte : Decimal
+    - montantVirement : Decimal
+    - dateVersement : DateTime
+    - numeroRecu : String
+    - nomBanque : String
+    - compteBanque : String
+    - pieceJointe : String
+    - statut : String
+  }
+
+  ADM "1" *-- "0..*" FAC : FACTURER
+  PAT "1" *-- "0..*" FAC : CONCERNER
+  ORG "0..1" *-- "0..*" FAC : PARTICIPER
+  ETAB "1" *-- "0..*" FAC : EMETTRE
+  FAC "1" *-- "1..*" LGF : DETAILLER
+  FAC "1" *-- "0..*" ENC : REGLER
+  ADM "1" *-- "0..*" ENC : PAYER
+  PAT "1" *-- "0..*" ENC : CONCERNER_ENC
+  ORG "0..1" *-- "0..*" ENC : REMBOURSER
+  ETAB "1" *-- "0..*" VER : CENTRALISER
+  VER "1" *-- "0..*" ENC : REGROUPER
+}
+
+package "6. Parc automobile" as Z6 #F5F0E8 {
+
+  class TRF as "TRANSFERT_INTER_HOSPITALIER" {
+    - numTransfert : Integer <<PK>>
+    --
+    - motif : String
+    - syntheseClinique : String
+    - niveauUrgence : String
+    - statut : String
+    - dateInitiation : DateTime
+    - dateDemandeValidation : DateTime
+    - dateDecision : DateTime
+    - dateDepart : DateTime
+    - dateReception : DateTime
+    - motifRefus : String
+    - notesDecision : String
+  }
+
+  class AMB as "AMBULANCE" {
+    - numAmbulance : Integer <<PK>>
+    --
+    - immatriculation : String
+    - type : String
+    - marque : String
+    - modele : String
+    - annee : Integer
+    - kilometrage : Integer
+    - typeCarburant : String
+    - statut : String
+    - dateDernierEntretien : Date
+    - dateExpirationAssurance : Date
+    - dateExpirationVisiteTechnique : Date
+    - notes : String
+  }
+
+  class CHF as "CHAUFFEUR" {
+    - numChauffeur : Integer <<PK>>
+    --
+    - nom : String
+    - prenom : String
+    - matricule : String
+    - cin : String
+    - telephone : String
+    - statut : String
+  }
+
+  class MIS as "MISSION_AMBULANCE" {
+    - numMission : Integer <<PK>>
+    --
+    - destination : String
+    - lieuPriseEnCharge : String
+    - dateDepart : DateTime
+    - dateRetour : DateTime
+    - kmDepart : Integer
+    - kmRetour : Integer
+    - distanceKm : Integer
+    - priorite : String
+    - statutMission : String
+    - observations : String
+  }
+
+  PAT "1" *-- "0..*" TRF : TRANSFERER
+  ETAB "1" *-- "0..*" TRF : EMETTRE_ORIGINE
+  ETAB "1" *-- "0..*" TRF : RECEVOIR_DEST
+  ADM "0..1" *-- "0..*" TRF : ORIGINER
+  SVC "0..1" *-- "0..*" TRF : CIBLER
+  CON "0..1" *-- "0..*" TRF : INITIER
+  TRF "0..1" -- "0..1" MIS : REQUERIR
+  ETAB "1" *-- "0..*" AMB : EQUIPER
+  ETAB "1" *-- "0..*" CHF : EMPLOYER
+  AMB "1" *-- "0..*" MIS : AFFECTER
+  CHF "1" *-- "0..*" MIS : PILOTER
+  SEJ "0..1" *-- "0..*" MIS : MOBILISER
+}
+
+Z1 -[hidden]down- Z2
+Z2 -[hidden]right- Z3
+Z3 -[hidden]right- Z4
+Z4 -[hidden]down- Z5
+Z5 -[hidden]right- Z6
+
+legend bottom left
+  28 entites - attributs metier complets
+  Exclus du MCD : DateCreation, IdUtilisateur, EstActif technique
+  Pas de redondance : patient/chauffeur/motif via associations
+endlegend
+
+@enduml

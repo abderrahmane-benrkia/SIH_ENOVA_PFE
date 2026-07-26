@@ -1,0 +1,270 @@
+@startuml MERISE_MCD_Fig1_Parcours_PFE
+' Figure 1/2 — MCD : parcours patient (chaîne métier)
+' Attributs essentiels issus des Models/ EF Core
+
+top to bottom direction
+skinparam shadowing false
+skinparam linetype polyline
+skinparam nodesep 45
+skinparam ranksep 30
+skinparam defaultFontSize 9
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #FEFEFE
+  BorderColor #2C3E50
+  FontSize 9
+  HeaderBackgroundColor #D6EAF8
+}
+skinparam package {
+  BackgroundColor #F8FAFC
+  BorderColor #5D6D7E
+}
+
+title Figure 1 — MCD MERISE : parcours patient\n(SIH_ENOVA_PFE · 7 entités · attributs métier)
+
+package "Référentiel organisationnel" #E8F4FD {
+  class "ETABLISSEMENT" as ETAB <<Entité>> {
+    **Id**
+    --
+    _Identité_
+    Code
+    Nom
+    Ville
+    Type
+    --
+    _Statut_
+    IsActive
+    IsDeleted
+  }
+}
+
+together {
+  package "Dossier patient" #FFFFFF {
+    class "PATIENT" as PAT <<Entité>> {
+      **Id**
+      --
+      _Identité_
+      Ipp
+      Cin
+      Nom · Prénom
+      DateNaissance
+      Sexe
+      --
+      _Coordonnées_
+      Téléphone · Adresse
+      Ville · Email
+      --
+      _Médical_
+      GroupeSanguin
+      Allergies
+      MaladiesChroniques
+      --
+      _Couverture_
+      TypeDébiteur
+      Organisme
+    }
+  }
+  package "Compte applicatif" #FFFFFF {
+    class "UTILISATEUR" as USR <<Entité>> {
+      **Id**
+      --
+      _Identité_
+      Username
+      Nom · Prénom
+      Email · Cin
+      --
+      _Sécurité_
+      IsActive
+      MustChangePassword
+      PasswordChangedAt
+      ExpirationDate
+    }
+  }
+}
+
+package "Épisode administratif" #E8FDF5 {
+  class "ADMISSION" as ADM <<Entité>> {
+    **Id**
+    --
+    _Référence_
+    N° Admission
+    TypeAdmission
+    DateAdmission
+  --
+    _Clinique_
+    MotifAdmission
+    StatutConsultation
+    ConsultationStartedAt
+    --
+    _Financier_
+    TypeDébiteur · Organisme
+    MontantPEC demandé / accordé
+    TotalPatient · TotalOrganisme
+    TotalGlobal
+    StatutPaiement
+    --
+    _Suivi_
+    StatutAdmission
+    ForfaitAppliqué
+    DateCréation
+  }
+}
+
+together {
+  package "Acte de consultation" #FFF8E8 {
+    class "CONSULTATION" as CON <<Entité>> {
+      **Id**
+      --
+      DateConsultation
+      Motif
+      Symptômes
+      Diagnostic
+      GravitéDiagnostic
+      Observation
+      CodeDécision
+      NotesDécision
+    }
+  }
+  package "Séjour hospitalier" #F5F0FF {
+    class "HOSPITALISATION" as HOS <<Entité>> {
+      **Id**
+      --
+      _Localisation_
+      Chambre · Lit
+      --
+      _Séjour_
+      TypeHospitalisation
+      Motif
+      DateEntrée
+      DateSortiePrévue
+      DateSortieEffective
+      Statut
+      --
+      _Traçabilité_
+      DateCréation
+      DateMiseÀJour
+    }
+  }
+  package "Document de facturation" #FFE8E8 {
+    class "FACTURE" as FAC <<Entité>> {
+      **Id**
+      --
+      N° Facture
+      DateCréation
+      --
+      _Montants_
+      TotalGlobal
+      TotalPatient
+      TotalOrganisme
+      --
+      _Suivi_
+      Statut
+      IsPrinted
+    }
+  }
+}
+
+ETAB -down-> PAT : **héberge**\n(1,1) — (0,n)
+ETAB -down-> USR : **emploie**\n(0,1) — (0,n)
+
+PAT -down-> ADM : **a pour**\n(1,1) — (0,n)
+USR -down-> ADM : **enregistre**\n(0,1) — (0,n)
+
+ADM -down-> CON : **comporte**\n(1,1) — (0,n)
+ADM -down-> HOS : **donne lieu à**\n(1,1) — (0,n)
+ADM -down-> FAC : **est facturée par**\n(1,1) — (0,n)
+
+note bottom
+  **Figure 1** = chaîne métier principale (7 associations).
+  **Figure 2** (fichier suivant) = 7 associations de périmètre et traçabilité.
+  Ensemble = **14 associations** du noyau (aucune N..N).
+end note
+
+@enduml
+
+@startuml MERISE_MCD_Fig2_Liaisons_PFE
+' Figure 2/2 — MCD : liaisons de périmètre et traçabilité
+' Toutes les associations EF entre les 7 entités (vue complémentaire)
+
+left to right direction
+skinparam shadowing false
+skinparam linetype polyline
+skinparam nodesep 55
+skinparam ranksep 40
+skinparam defaultFontSize 9
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #FEFEFE
+  BorderColor #2C3E50
+  FontSize 9
+  HeaderBackgroundColor #FCF3CF
+}
+
+title Figure 2 — MCD MERISE : périmètre et traçabilité\n(7 associations complémentaires · EF Core)
+
+together {
+  class "ETABLISSEMENT" as E <<Entité>> {
+    **Id**
+    Code · Nom
+  }
+  class "PATIENT" as P <<Entité>> {
+    **Id**
+    Ipp · Cin
+  }
+  class "UTILISATEUR" as U <<Entité>> {
+    **Id**
+    Username
+  }
+}
+
+together {
+  class "ADMISSION" as A <<Entité>> {
+    **Id**
+    N° Admission
+  }
+  class "HOSPITALISATION" as H <<Entité>> {
+    **Id**
+    Chambre · Lit
+  }
+  class "FACTURE" as F <<Entité>> {
+    **Id**
+    N° Facture
+  }
+}
+
+' ── Périmètre établissement ───────────────────────────────────────────────────
+E -right-> A : **périmètre**\n(1,1) — (0,n)
+E -right-> H : **accueille**\n(1,1) — (0,n)
+E -right-> F : **émet**\n(1,1) — (0,n)
+
+' ── Référence patient (dénormalisation contrôlée) ───────────────────────────
+P -right-> H : **concerne**\n(1,1) — (0,n)
+P -right-> F : **concerne**\n(1,1) — (0,n)
+
+' ── Traçabilité utilisateur ───────────────────────────────────────────────────
+U -right-> H : **ouvre**\n(1,1) — (0,n)
+U -right-> F : **génère**\n(1,1) — (0,n)
+
+note bottom
+  **Catalogue complet des 14 associations (Fig.1 + Fig.2)**
+
+  |= # | Association | Entité A | Card. A | Entité B | Card. B |
+  | 1 | héberge | Établissement | (1,1) | Patient | (0,n) |
+  | 2 | emploie | Établissement | (0,1) | Utilisateur | (0,n) |
+  | 3 | a pour | Patient | (1,1) | Admission | (0,n) |
+  | 4 | enregistre | Utilisateur | (0,1) | Admission | (0,n) |
+  | 5 | comporte | Admission | (1,1) | Consultation | (0,n) |
+  | 6 | donne lieu à | Admission | (1,1) | Hospitalisation | (0,n) |
+  | 7 | est facturée par | Admission | (1,1) | Facture | (0,n) |
+  | 8 | périmètre | Établissement | (1,1) | Admission | (0,n) |
+  | 9 | accueille | Établissement | (1,1) | Hospitalisation | (0,n) |
+  | 10 | émet | Établissement | (1,1) | Facture | (0,n) |
+  | 11 | concerne | Patient | (1,1) | Hospitalisation | (0,n) |
+  | 12 | concerne | Patient | (1,1) | Facture | (0,n) |
+  | 13 | ouvre | Utilisateur | (1,1) | Hospitalisation | (0,n) |
+  | 14 | génère | Utilisateur | (1,1) | Facture | (0,n) |
+
+  Hors figure : Consultation → Médecin (DoctorId), hors périmètre 7 entités.
+end note
+
+@enduml

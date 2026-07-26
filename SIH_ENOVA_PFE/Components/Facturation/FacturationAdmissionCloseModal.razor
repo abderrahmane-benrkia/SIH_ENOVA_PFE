@@ -1,0 +1,194 @@
+@using SIH_ENOVA_PFE.Components.Ui
+
+@if (Visible)
+{
+    <div class="app-modal-overlay" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="fact-close-adm-title">
+        <button type="button" class="app-modal-backdrop vc-modal__backdrop" @onclick="Close" aria-label="Fermer"></button>
+        <div class="app-modal-root app-modal-root--narrow vc-modal__panel fact-close-adm-modal" @onclick:stopPropagation="true">
+            <header class="app-modal-header vc-modal__head">
+                <div class="fact-close-adm-modal__head">
+                    <span class="fact-close-adm-modal__icon" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <circle cx="12" cy="12" r="10" />
+                            <path d="M12 8v5M12 16h.01" stroke-linecap="round" />
+                        </svg>
+                    </span>
+                    <h2 class="vc-modal__title mb-0" id="fact-close-adm-title">Clôture de l'admission</h2>
+                </div>
+                <button type="button" class="vc-modal__close" @onclick="Close" aria-label="Fermer">×</button>
+            </header>
+            <div class="app-modal-body vc-modal__body">
+                <div class="fact-close-adm-modal__summary">
+                    <div class="row g-3">
+                        <div class="col-sm-6">
+                            <div class="fact-close-adm-modal__field">
+                                <span class="fact-close-adm-modal__label">N° Admission</span>
+                                <span class="fact-close-adm-modal__value">@AdmissionNumber</span>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="fact-close-adm-modal__field">
+                                <span class="fact-close-adm-modal__label">Patient</span>
+                                <span class="fact-close-adm-modal__value">@PatientName</span>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="fact-close-adm-modal__field">
+                                <span class="fact-close-adm-modal__label">Type</span>
+                                <span class="fact-close-adm-modal__value">@TypeAdmission</span>
+                            </div>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(ServiceName))
+                        {
+                            <div class="col-sm-6">
+                                <div class="fact-close-adm-modal__field">
+                                    <span class="fact-close-adm-modal__label">Service</span>
+                                    <span class="fact-close-adm-modal__value">@ServiceName</span>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="row g-3 mt-1">
+                    <div class="col-sm-6">
+                        <label class="form-label" for="fact-close-date">Date de clôture <FormRequiredMark /></label>
+                        <input id="fact-close-date"
+                               type="date"
+                               class="form-control @(_dateInvalid ? "is-invalid" : null)"
+                               value="@_dateLocal"
+                               @onchange="OnDateChange" />
+                        @if (_dateInvalid)
+                        {
+                            <div class="invalid-feedback d-block">La date de clôture est obligatoire.</div>
+                        }
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label" for="fact-close-time">Heure de clôture <FormRequiredMark /></label>
+                        <input id="fact-close-time"
+                               type="time"
+                               class="form-control @(_timeInvalid ? "is-invalid" : null)"
+                               value="@_timeLocal"
+                               @onchange="OnTimeChange" />
+                        @if (_timeInvalid)
+                        {
+                            <div class="invalid-feedback d-block">L'heure de clôture est obligatoire.</div>
+                        }
+                    </div>
+                </div>
+
+                <div class="fact-close-adm-modal__confirm mt-3">
+                    <p class="mb-1 fw-semibold">Confirmez-vous la clôture de cette admission ?</p>
+                    <p class="small text-muted mb-0">
+                        Cette admission pourra être réouverte ultérieurement selon les autorisations prévues par le système.
+                    </p>
+                </div>
+            </div>
+            <footer class="app-modal-footer vc-modal__foot">
+                <button type="button" class="btn btn-light border btn-sm" @onclick="Close">Annuler</button>
+                <button type="button"
+                        class="btn btn-primary btn-sm px-3"
+                        disabled="@(!CanConfirm)"
+                        @onclick="Confirm">
+                    Confirmer la clôture
+                </button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public string AdmissionNumber { get; set; } = "";
+    [Parameter] public string PatientName { get; set; } = "";
+    [Parameter] public string TypeAdmission { get; set; } = "";
+    [Parameter] public string? ServiceName { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<DateTime> OnConfirm { get; set; }
+
+    private string _dateLocal = "";
+    private string _timeLocal = "";
+    private bool _dateInvalid;
+    private bool _timeInvalid;
+    private bool _submitAttempted;
+    private bool _wasVisible;
+
+    private bool CanConfirm =>
+        !string.IsNullOrWhiteSpace(_dateLocal) && !string.IsNullOrWhiteSpace(_timeLocal) && TryBuildCloseAt(out _);
+
+    protected override void OnParametersSet()
+    {
+        if (Visible && !_wasVisible)
+        {
+            ResetToNow();
+        }
+
+        _wasVisible = Visible;
+    }
+
+    private void ResetToNow()
+    {
+        var now = DateTime.Now;
+        _dateLocal = now.ToString("yyyy-MM-dd");
+        _timeLocal = now.ToString("HH:mm");
+        _dateInvalid = false;
+        _timeInvalid = false;
+        _submitAttempted = false;
+    }
+
+    private void OnDateChange(ChangeEventArgs e)
+    {
+        _dateLocal = e.Value?.ToString() ?? "";
+        _dateInvalid = _submitAttempted && string.IsNullOrWhiteSpace(_dateLocal);
+    }
+
+    private void OnTimeChange(ChangeEventArgs e)
+    {
+        _timeLocal = e.Value?.ToString() ?? "";
+        _timeInvalid = _submitAttempted && string.IsNullOrWhiteSpace(_timeLocal);
+    }
+
+    private bool TryBuildCloseAt(out DateTime closeAt)
+    {
+        closeAt = default;
+        if (string.IsNullOrWhiteSpace(_dateLocal) || string.IsNullOrWhiteSpace(_timeLocal))
+        {
+            return false;
+        }
+
+        if (!DateOnly.TryParse(_dateLocal, out var date))
+        {
+            return false;
+        }
+
+        if (!TimeOnly.TryParse(_timeLocal, out var time))
+        {
+            return false;
+        }
+
+        closeAt = date.ToDateTime(time);
+        return true;
+    }
+
+    private async Task Close()
+    {
+        _submitAttempted = false;
+        _dateInvalid = false;
+        _timeInvalid = false;
+        await OnClose.InvokeAsync();
+    }
+
+    private async Task Confirm()
+    {
+        _submitAttempted = true;
+        _dateInvalid = string.IsNullOrWhiteSpace(_dateLocal);
+        _timeInvalid = string.IsNullOrWhiteSpace(_timeLocal);
+
+        if (_dateInvalid || _timeInvalid || !TryBuildCloseAt(out var closeAt))
+        {
+            return;
+        }
+
+        await OnConfirm.InvokeAsync(closeAt);
+    }
+}

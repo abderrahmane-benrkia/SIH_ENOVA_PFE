@@ -1,0 +1,180 @@
+@page "/mod/dossier-consultation"
+@attribute [Authorize(Roles = Rbac.DossierConsultationModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Services.Consultations
+
+@inject DoctorConsultationService ConsultationService
+@inject AuthenticationStateProvider AuthState
+
+<PageTitle>Dossier consultation — Esanté Maroc</PageTitle>
+
+<section class="consult-board" aria-labelledby="consult-list-title">
+    <header class="consult-board__hero ds-fade-in">
+        <div>
+            <p class="consult-board__kicker">Dossier consultation</p>
+            <h1 id="consult-list-title" class="consult-board__title">Consultations du jour</h1>
+            <p class="consult-board__lead">
+                Liste des admissions du service avec statut de prise en charge et temps d'attente.
+            </p>
+        </div>
+        <div class="consult-board__summary">
+            <div><strong>@Filtered("En attente").Count()</strong><span>En attente</span></div>
+            <div><strong>@Filtered("En cours").Count()</strong><span>En cours</span></div>
+            <div><strong>@Filtered("Terminé").Count()</strong><span>Terminés</span></div>
+        </div>
+    </header>
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger border-0 shadow-sm">@_error</div>
+    }
+
+    <div class="consult-board__filters">
+        @foreach (var f in _filters)
+        {
+            <button type="button" class="consult-filter @(f == _filter ? "is-active" : null)" @onclick="() => _filter = f">
+                @f <span>@Filtered(f).Count()</span>
+            </button>
+        }
+    </div>
+
+    <div class="card border-0 shadow-sm consult-list__card">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 consult-table">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Patient</th>
+                            <th class="text-center">Âge</th>
+                            <th>N° admission</th>
+                            <th>Médecin responsable</th>
+                            <th>Attente</th>
+                            <th>Statut</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (_loading)
+                        {
+                            <tr>
+                                <td colspan="7" class="text-center py-4 text-secondary">Chargement…</td>
+                            </tr>
+                        }
+                        else if (VisibleRows.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="7" class="text-center py-4 text-secondary">
+                                    Aucune consultation dans ce filtre.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var r in VisibleRows)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold">@r.PatientName</div>
+                                        <div class="small text-secondary">@r.AdmissionDate.ToString("dd/MM/yyyy")</div>
+                                    </td>
+                                    <td class="text-center">@r.AgeYears</td>
+                                    <td><code>@r.AdmissionNumber</code></td>
+                                    <td>@r.DoctorName</td>
+                                    <td><span class="wait-pill">@WaitingLabel(r.WaitingMinutes)</span></td>
+                                    <td><span class="status-pill @StatusClass(r.Status)">@r.Status</span></td>
+                                    <td class="text-end">
+                                        <a class="btn btn-primary btn-sm px-3" href="@($"/mod/dossier-consultation/consultation/{r.AdmissionId}")">
+                                            @(r.Status == "Terminé" ? "Revoir" : "Prendre en charge")
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
+<style>
+    .consult-board { display: grid; gap: 1rem; }
+    .consult-board__hero {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        align-items: stretch;
+        padding: 1.35rem;
+        border-radius: 22px;
+        background: linear-gradient(135deg, #0f766e, #0ea5a3);
+        color: #fff;
+        box-shadow: 0 18px 45px rgba(15, 118, 110, 0.18);
+    }
+    .consult-board__kicker { margin: 0 0 .25rem; text-transform: uppercase; letter-spacing: .12em; font-size: .75rem; opacity: .78; }
+    .consult-board__title { margin: 0; font-size: clamp(1.6rem, 2.6vw, 2.2rem); font-weight: 800; }
+    .consult-board__lead { max-width: 56rem; margin: .35rem 0 0; opacity: .9; }
+    .consult-board__summary { display: grid; grid-template-columns: repeat(3, minmax(86px, 1fr)); gap: .65rem; min-width: 310px; }
+    .consult-board__summary div { border: 1px solid rgba(255,255,255,.28); border-radius: 18px; padding: .85rem; background: rgba(255,255,255,.12); }
+    .consult-board__summary strong { display: block; font-size: 1.45rem; line-height: 1; }
+    .consult-board__summary span { display: block; margin-top: .25rem; font-size: .76rem; opacity: .82; }
+    .consult-board__filters { display: flex; flex-wrap: wrap; gap: .55rem; }
+    .consult-filter { border: 1px solid #dbeafe; background: #fff; color: #0f172a; border-radius: 999px; padding: .48rem .8rem; font-weight: 700; font-size: .88rem; }
+    .consult-filter span { color: #64748b; margin-left: .35rem; }
+    .consult-filter.is-active { background: #0f766e; color: #fff; border-color: #0f766e; }
+    .consult-filter.is-active span { color: rgba(255,255,255,.82); }
+    .consult-list__card { border-radius: 18px; overflow: hidden; }
+    .consult-table thead th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: #64748b; border-bottom-width: 1px; }
+    .consult-table td { vertical-align: middle; padding-top: 0.92rem; padding-bottom: 0.92rem; }
+    .wait-pill { display: inline-flex; align-items: center; border-radius: 999px; padding: .3rem .65rem; background: #eff6ff; color: #1d4ed8; font-size: .8rem; font-weight: 700; }
+    .status-pill { display: inline-flex; align-items: center; border-radius: 999px; padding: .34rem .7rem; font-size: .78rem; font-weight: 800; }
+    .status-wait { background: #fef3c7; color: #92400e; }
+    .status-progress { background: #dbeafe; color: #1d4ed8; }
+    .status-done { background: #dcfce7; color: #166534; }
+    @@media (max-width: 900px) {
+        .consult-board__hero { flex-direction: column; }
+        .consult-board__summary { min-width: 0; }
+    }
+</style>
+
+@code {
+    private bool _loading = true;
+    private string? _error;
+    private List<TodayAdmissionForDoctorDto> _rows = new();
+    private string _filter = "Tous";
+    private readonly string[] _filters = ["Tous", "En attente", "En cours", "Terminé"];
+
+    private IReadOnlyList<TodayAdmissionForDoctorDto> VisibleRows => Filtered(_filter).ToList();
+
+    private IEnumerable<TodayAdmissionForDoctorDto> Filtered(string filter) =>
+        filter == "Tous" ? _rows : _rows.Where(r => r.Status == filter);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            _rows = (await ConsultationService.ListTodayAdmissionsForMyServiceAsync(state.User)).ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private static string WaitingLabel(int minutes) =>
+        minutes < 60 ? $"{minutes} min" : $"{minutes / 60} h {minutes % 60:00}";
+
+    private static string StatusClass(string status) => status switch
+    {
+        "Terminé" => "status-done",
+        "En cours" => "status-progress",
+        _ => "status-wait",
+    };
+}

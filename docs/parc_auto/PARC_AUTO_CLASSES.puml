@@ -1,0 +1,139 @@
+@startuml PARC_AUTO_CLASSES
+
+top to bottom direction
+hide empty members
+skinparam shadowing false
+skinparam defaultFontSize 11
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam nodesep 45
+skinparam ranksep 40
+
+title Diagramme de classes — Module Parc Automobile\n(vue synthese)
+
+' ========== Interface ==========
+package "Interface utilisateur" #FFF8E7 {
+  class PagesParcAuto as "Pages Blazor\n/mod/park-auto" <<interface>> {
+    tableau de bord
+    vehicules, missions
+    maintenance, carburant
+    transferts, historique
+  }
+}
+
+' ========== Services ==========
+package "Couche metier" #EEF4FF {
+  together {
+    class VehicleService as "Service\nvehicules" {
+      + tableaux de bord
+      + lister / enregistrer
+    }
+    class VehicleMissionService as "Service\nmissions" {
+      + lister / creer
+      + demarrer / terminer
+    }
+    class MaintenanceService as "Service\nentretien" {
+      + lister / enregistrer
+    }
+    class FuelService as "Service\ncarburant" {
+      + lister / stats
+    }
+  }
+  together {
+    class ConsultationInterEtabTransferService as "Service\ntransferts" {
+      + boite reception
+      + validation HP
+      + affecter ambulance
+      + confirmer reception
+    }
+    class EstablishmentNotificationService as "Service\nnotifications" {
+      + alerter etablissements
+      + marquer lues
+    }
+  }
+}
+
+' ========== Domaine ==========
+together {
+  package "Domaine — Flotte" #F5FFF5 {
+    class Vehicle as "Vehicule" {
+      matricule, type, marque
+      kilometrage, statut
+    }
+    class VehicleMission as "Mission" {
+      chauffeur, destination
+      dates, km, priorite
+    }
+    class VehicleMaintenance as "Entretien" {
+      type, cout, date
+    }
+    class FuelLog as "Carburant" {
+      quantite, prix, station
+    }
+
+    Vehicle "1" *-- "0..*" VehicleMission : utilise
+    Vehicle "1" *-- "0..*" VehicleMaintenance
+    Vehicle "1" *-- "0..*" FuelLog
+  }
+
+  package "Domaine — Transferts inter-HP" #FFF5F5 {
+    class PatientInterEtabTransfer as "TransfertInterHP" {
+      motif, urgence
+      statut, origine / destination
+    }
+    class InterEtabTransferAmbulanceSheet as "FicheAmbulancier" {
+      vehicule, equipage
+      depart, priorite
+    }
+    class InterEtabTransferNurseSheet as "FicheInfirmier" {
+      accompagnant
+      allergies, traitements
+    }
+    class EtablissementNotification as "Notification" {
+      type, lu / non lu
+    }
+
+    PatientInterEtabTransfer "1" -- "0..1" InterEtabTransferAmbulanceSheet
+    PatientInterEtabTransfer "1" -- "0..1" InterEtabTransferNurseSheet
+    PatientInterEtabTransfer "0..1" -- "0..1" VehicleMission
+    InterEtabTransferAmbulanceSheet --> Vehicle
+    EtablissementNotification ..> PatientInterEtabTransfer
+  }
+}
+
+' ========== Externe ==========
+package "Modules externes" #EEEEEE {
+  class Etablissement <<extern>> {
+    hopital origine / destination
+  }
+  class Patient <<extern>> {
+    dossier patient
+  }
+}
+
+' --- Liens presentation -> services ---
+PagesParcAuto ..> VehicleService
+PagesParcAuto ..> VehicleMissionService
+PagesParcAuto ..> MaintenanceService
+PagesParcAuto ..> FuelService
+PagesParcAuto ..> ConsultationInterEtabTransferService
+
+' --- Liens services -> domaine ---
+VehicleService ..> Vehicle
+VehicleMissionService ..> VehicleMission
+MaintenanceService ..> VehicleMaintenance
+FuelService ..> FuelLog
+ConsultationInterEtabTransferService ..> PatientInterEtabTransfer
+ConsultationInterEtabTransferService ..> VehicleMissionService
+EstablishmentNotificationService ..> EtablissementNotification
+ConsultationInterEtabTransferService ..> EstablishmentNotificationService
+
+' --- Liens externes ---
+Etablissement "1" -- "0..*" Vehicle
+Patient ..> PatientInterEtabTransfer : concerne
+
+PagesParcAuto -[hidden]down- VehicleService
+VehicleService -[hidden]down- Vehicle
+Vehicle -[hidden]right- PatientInterEtabTransfer
+
+@enduml

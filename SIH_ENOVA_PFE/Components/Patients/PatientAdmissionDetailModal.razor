@@ -1,0 +1,183 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Services.Admissions
+
+@inject AdmissionService Admissions
+@inject AuthenticationStateProvider AuthState
+
+@if (IsOpen)
+{
+    <div class="app-modal-overlay padm-detail-root" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="padm-detail-title">
+        <button type="button" class="app-modal-backdrop" @onclick="Close" aria-label="Fermer"></button>
+        <div class="app-modal-root" @onclick:stopPropagation="true">
+                <header class="app-modal-header padm-modal__head">
+                    <div class="padm-modal__head-main">
+                        <div class="padm-modal__head-icon padm-detail-icon" aria-hidden="true">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8" />
+                            </svg>
+                        </div>
+                        <div class="padm-modal__head-text">
+                            <h2 class="padm-modal__title" id="padm-detail-title">Détail admission</h2>
+                            <p class="padm-modal__sub">
+                                @if (_detail is not null)
+                                {
+                                    <span>@(_detail.AdmissionNumber) · Patient n° @PatientId</span>
+                                }
+                                else
+                                {
+                                    <span>Patient n° @PatientId</span>
+                                }
+                            </p>
+                        </div>
+                    </div>
+                    <button type="button" class="padm-modal__close" @onclick="Close" aria-label="Fermer">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+                    </button>
+                </header>
+
+                <div class="app-modal-body padm-modal__body">
+                    @if (_loading)
+                    {
+                        <p class="text-muted mb-0">Chargement…</p>
+                    }
+                    else if (_detail is null)
+                    {
+                        <p class="text-danger mb-0">Admission introuvable ou accès refusé.</p>
+                    }
+                    else
+                    {
+                        <div class="padm-detail-badge-wrap mb-3">
+                            <span class="padm-detail-status @StatusClass(_detail.AdmissionStatus)">@_detail.AdmissionStatus</span>
+                        </div>
+                        <dl class="padm-detail-dl">
+                            <div class="padm-detail-row"><dt>Date admission</dt><dd>@_detail.RealAdmissionDate.ToString("dd/MM/yyyy")</dd></div>
+                            <div class="padm-detail-row"><dt>Service</dt><dd>@_detail.ServiceName</dd></div>
+                            <div class="padm-detail-row"><dt>Unité</dt><dd>@_detail.UnitName</dd></div>
+                            <div class="padm-detail-row"><dt>Motif</dt><dd>@_detail.MotifAdmission</dd></div>
+                            <div class="padm-detail-row"><dt>Type</dt><dd>@_detail.TypeAdmission</dd></div>
+                            <div class="padm-detail-row"><dt>Médecin responsable</dt><dd>@(string.IsNullOrWhiteSpace(_detail.TreatingDoctorName) ? "—" : _detail.TreatingDoctorName)</dd></div>
+                            <div class="padm-detail-row"><dt>Médecin prescripteur</dt><dd>@(string.IsNullOrWhiteSpace(_detail.PrescriberDoctorName) ? "—" : _detail.PrescriberDoctorName)</dd></div>
+                            <div class="padm-detail-row"><dt>Débiteur</dt><dd>@_detail.DebtorCategoryLabel</dd></div>
+                            @if (!string.IsNullOrWhiteSpace(_detail.Convention))
+                            {
+                                <div class="padm-detail-row"><dt>Convention</dt><dd>@_detail.Convention</dd></div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(_detail.Organisme))
+                            {
+                                <div class="padm-detail-row"><dt>Organisme</dt><dd>@_detail.Organisme</dd></div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(_detail.NumeroImmatriculation))
+                            {
+                                <div class="padm-detail-row"><dt>N° immatriculation</dt><dd>@_detail.NumeroImmatriculation</dd></div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(_detail.AssureNom))
+                            {
+                                <div class="padm-detail-row"><dt>Assuré(e)</dt><dd>@_detail.AssureNom</dd></div>
+                            }
+                            <div class="padm-detail-row"><dt>Paiement</dt><dd>@_detail.PaymentStatus</dd></div>
+                            <div class="padm-detail-row"><dt>Total prestations</dt><dd>@_detail.TotalGlobal.ToString("N2") DH</dd></div>
+                            <div class="padm-detail-row"><dt>Total patient</dt><dd>@_detail.TotalPatient.ToString("N2")</dd></div>
+                            <div class="padm-detail-row"><dt>Total organisme</dt><dd>@_detail.TotalOrganisme.ToString("N2")</dd></div>
+                            @if (!string.IsNullOrWhiteSpace(_detail.Commentaire))
+                            {
+                                <div class="padm-detail-row padm-detail-row--block"><dt>Commentaire</dt><dd class="text-break">@_detail.Commentaire</dd></div>
+                            }
+                            <div class="padm-detail-row"><dt>Opérateur</dt><dd>@(_detail.OperatorName ?? "—")</dd></div>
+                            <div class="padm-detail-row"><dt>Créée le</dt><dd>@_detail.CreatedAt.ToLocalTime().ToString("g")</dd></div>
+                        </dl>
+
+                        @if (_detail.Prestations.Count > 0)
+                        {
+                            <div class="mt-4">
+                                <h3 class="h6 text-muted mb-2">Détail des prestations</h3>
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-bordered mb-0 bg-white">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>Code</th>
+                                                <th>Libellé</th>
+                                                <th class="text-center">Qté</th>
+                                                <th class="text-end">PU</th>
+                                                <th class="text-end">Total</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var p in _detail.Prestations)
+                                            {
+                                                <tr>
+                                                    <td><code class="small">@p.Code</code></td>
+                                                    <td>@p.Label</td>
+                                                    <td class="text-center">@p.Quantity</td>
+                                                    <td class="text-end">@p.UnitPrice.ToString("N2")</td>
+                                                    <td class="text-end">@p.LineTotal.ToString("N2")</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+
+                <footer class="app-modal-footer padm-modal__foot">
+                    <button type="button" class="padm-modal__btn padm-modal__btn--primary" @onclick="Close">Fermer</button>
+                </footer>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int PatientId { get; set; }
+    [Parameter] public int? AdmissionId { get; set; }
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private PatientAdmissionDetailDto? _detail;
+    private bool _loading = true;
+    private int? _loadedAdmissionId;
+    private bool _wasOpen;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!IsOpen)
+        {
+            _wasOpen = false;
+            _loadedAdmissionId = null;
+            _detail = null;
+            return;
+        }
+
+        if (AdmissionId is not int aid)
+        {
+            _detail = null;
+            _loading = false;
+            return;
+        }
+
+        var needLoad = !_wasOpen || _loadedAdmissionId != aid;
+        _wasOpen = true;
+        if (!needLoad)
+        {
+            return;
+        }
+
+        _loadedAdmissionId = aid;
+        _loading = true;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _detail = await Admissions.GetDetailAsync(aid, PatientId, state.User);
+        _loading = false;
+    }
+
+    private static string StatusClass(string status) => status switch
+    {
+        AdmissionWorkflowStatuses.Ouverte => "padm-detail-status--open",
+        AdmissionWorkflowStatuses.EnCours => "padm-detail-status--progress",
+        AdmissionWorkflowStatuses.Cloturee => "padm-detail-status--closed",
+        AdmissionWorkflowStatuses.Annulee => "padm-detail-status--cancelled",
+        _ => "padm-detail-status--default",
+    };
+
+    private Task Close() => OnClose.InvokeAsync();
+}

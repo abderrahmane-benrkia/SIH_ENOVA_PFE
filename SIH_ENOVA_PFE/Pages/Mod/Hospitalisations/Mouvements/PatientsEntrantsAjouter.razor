@@ -1,0 +1,313 @@
+﻿@page "/mod/hospitalisations/patients-entrants/ajouter"
+@attribute [Authorize(Roles = Rbac.HospitalizationModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Web
+@using SIH_ENOVA_PFE.Components.Hospitalisation
+@using SIH_ENOVA_PFE.Services.Admissions
+
+@inject HospitalisationService Hospitalisation
+@inject AdmissionService Admissions
+@inject NavigationManager Nav
+
+<PageTitle>Ajouter une entrée patient — Esanté Maroc</PageTitle>
+
+<HospitalisationPageChrome Title="Comment effectuer une entrée patient ?"
+                           Breadcrumbs="_breadcrumbs">
+    @if (!_canCreate)
+    {
+        <div class="alert alert-warning">Votre profil ne permet pas de créer une entrée patient.</div>
+        <a class="btn btn-outline-secondary" href="@HospitalisationNav.PatientsEntrants">Retour</a>
+    }
+    else if (AdmissionId is null or <= 0)
+    {
+        <div class="alert alert-info">Sélectionnez une demande depuis la liste des patients entrants.</div>
+        <a class="btn btn-outline-secondary" href="@HospitalisationNav.PatientsEntrants">Liste des demandes</a>
+    }
+    else if (_prefill is null && string.IsNullOrEmpty(_error))
+    {
+        <p class="text-muted">Chargement…</p>
+    }
+    else if (_prefill is null)
+    {
+        <div class="alert alert-danger">@_error</div>
+        <a class="btn btn-outline-secondary" href="@HospitalisationNav.PatientsEntrants">Retour</a>
+    }
+    else
+    {
+        @if (!string.IsNullOrEmpty(_error))
+        {
+            <div class="alert alert-danger">@_error</div>
+        }
+
+        <article class="hos-enova-patient-head">
+            <div class="hos-enova-patient-head__avatar" aria-hidden="true">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+                    <circle cx="12" cy="8" r="4"/><path d="M6 20v-1a6 6 0 0 1 12 0v1"/>
+                </svg>
+            </div>
+            <div class="hos-enova-patient-head__info">
+                <h2 class="hos-enova-patient-head__name">@_prefill.PatientName</h2>
+                <p class="hos-enova-patient-head__meta">IPP : <strong>@(_prefill.Ipp ?? "—")</strong></p>
+            </div>
+            <div class="hos-enova-patient-head__dossier">
+                <label class="form-label small" for="hos-dossier-num">N° dossier</label>
+                <input id="hos-dossier-num" class="form-control form-control-sm" value="@_prefill.AdmissionNumber" readonly />
+            </div>
+        </article>
+
+        <form class="hos-enova-entry-form" @onsubmit="SaveAsync" @onsubmit:preventDefault="true">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label" for="hos-entry-datetime">Date et heure d'entrée <FormRequiredMark /></label>
+                    <input id="hos-entry-datetime" type="datetime-local" class="form-control"
+                           value="@_entryLocalString" @onchange="OnEntryDateChange" required />
+                </div>
+                <div class="col-md-8">
+                    <div class="hos-enova-entry-form__static">
+                        <p><span class="text-muted">Service :</span> <strong>@_prefill.ServiceName</strong></p>
+                        <p><span class="text-muted">Unité :</span> <strong>@_prefill.UnitName</strong></p>
+                        <p><span class="text-muted">Origine :</span> <strong>@_prefill.OriginServiceName</strong></p>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="hos-treating-doc">Médecin traitant</label>
+                    <select id="hos-treating-doc" class="form-select" value="@(_model.TreatingDoctorId?.ToString() ?? "")" @onchange="DoctorChange">
+                        <option value="">@NonDefiniLabel</option>
+                        @foreach (var d in _doctors)
+                        {
+                            <option value="@d.Id">@d.DisplayName</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="hos-motif">Motif d'entrée <FormRequiredMark /></label>
+                    <textarea id="hos-motif" class="form-control" rows="4" @bind="_model.Motif" required></textarea>
+                </div>
+                <div class="col-12">
+                    <button type="button" class="btn btn-outline-primary hos-enova-bed-btn" @onclick="OpenBedPicker">
+                        <span aria-hidden="true">🛏</span> Choisir un lit
+                    </button>
+                    @if (!string.IsNullOrWhiteSpace(_model.RoomCode) && !string.IsNullOrWhiteSpace(_model.BedCode))
+                    {
+                        <span class="ms-2 text-muted">@_model.RoomCode — Lit @_model.BedCode</span>
+                    }
+                </div>
+            </div>
+
+            <HospitalBedPickerModal Visible="_bedPickerOpen"
+                                    UnitName="@(_prefill?.UnitName ?? "Hospitalisation")"
+                                    InitialRoomCode="@_selectedRoomCode"
+                                    InitialBedCode="@_model.BedCode"
+                                    OccupiedBedKeys="_occupiedBeds"
+                                    OnClose="CloseBedPicker"
+                                    OnConfirm="OnBedConfirmed" />
+
+            <div class="hos-enova-entry-form__actions">
+                <button type="submit" class="btn btn-primary" disabled="@_saving">
+                    <span aria-hidden="true">💾</span> Enregistrer
+                </button>
+                <button type="button" class="btn btn-outline-secondary" @onclick="ResetForm">
+                    <span aria-hidden="true">↺</span> Réinitialiser
+                </button>
+                <a class="btn btn-outline-secondary" href="@HospitalisationNav.PatientsEntrants">
+                    <span aria-hidden="true">←</span> Quitter
+                </a>
+            </div>
+        </form>
+    }
+</HospitalisationPageChrome>
+
+@code {
+    private const string NonDefiniLabel = "<< Non défini >>";
+
+    [SupplyParameterFromQuery(Name = "admissionId")]
+    public int? AdmissionId { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthState { get; set; }
+
+    private static readonly IReadOnlyList<HospitalisationPageChrome.Breadcrumb> _breadcrumbs =
+    [
+        new("Accueil", "/menu"),
+        new("Liste des entrées", HospitalisationNav.EntreesSorties),
+        new("Choisir une demande d'entrée", HospitalisationNav.PatientsEntrants),
+        new("Ajouter", null),
+    ];
+
+    private bool _canCreate;
+    private HospitalStayCreatePrefillDto? _prefill;
+    private string? _error;
+    private bool _saving;
+    private string _entryLocalString = string.Empty;
+
+    private readonly EntryFormModel _model = new();
+
+    private List<DoctorOptionDto> _doctors = new();
+    private bool _bedPickerOpen;
+    private string? _selectedRoomCode;
+    private HashSet<string> _occupiedBeds = new(StringComparer.OrdinalIgnoreCase);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (AuthState is null)
+        {
+            return;
+        }
+
+        var auth = await AuthState;
+        _canCreate = HospitalisationService.ResolvePermissions(
+            auth.User.FindFirstValue(ClaimTypes.Role)).CanCreateStay;
+
+        if (!_canCreate || AdmissionId is null or <= 0)
+        {
+            _prefill = null;
+            return;
+        }
+
+        _error = null;
+        _prefill = await Hospitalisation.GetAdmissionPrefillAsync(AdmissionId.Value, auth.User);
+        if (_prefill is null)
+        {
+            _error = "Admission introuvable, déjà hospitalisée ou non autorisée.";
+            return;
+        }
+
+        _model.PatientAdmissionId = _prefill.PatientAdmissionId;
+        _model.ServiceHospitalId = _prefill.ServiceHospitalId;
+        _model.HospitalUnitId = _prefill.HospitalUnitId;
+        _model.TreatingDoctorId = _prefill.TreatingDoctorId;
+        _model.Motif = _prefill.MotifAdmission;
+        _model.HospitalizationType = "Médical";
+        _model.EntryDateUtc = DateTime.UtcNow;
+        _entryLocalString = _model.EntryDateUtc.ToLocalTime().ToString("yyyy-MM-ddTHH:mm");
+
+        _doctors = (await Admissions.GetDoctorsForServiceAsync(_model.ServiceHospitalId, auth.User)).ToList();
+        _occupiedBeds = (await Hospitalisation.GetOccupiedBedKeysAsync(auth.User)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private void OnEntryDateChange(ChangeEventArgs e)
+    {
+        _entryLocalString = e.Value?.ToString() ?? string.Empty;
+        if (DateTime.TryParse(_entryLocalString, out var local))
+        {
+            _model.EntryDateUtc = local.ToUniversalTime();
+        }
+    }
+
+    private void DoctorChange(ChangeEventArgs e)
+    {
+        var s = e.Value?.ToString();
+        _model.TreatingDoctorId = int.TryParse(s, out var id) ? id : null;
+    }
+
+    private void OpenBedPicker()
+    {
+        _selectedRoomCode = ResolveRoomCodeFromLabel(_model.RoomCode);
+        _bedPickerOpen = true;
+    }
+
+    private void CloseBedPicker() => _bedPickerOpen = false;
+
+    private void OnBedConfirmed(HospitalBedPickerModal.BedSelectionResult result)
+    {
+        _model.RoomCode = result.RoomLabel;
+        _model.BedCode = result.BedCode;
+        _selectedRoomCode = result.RoomCode;
+        _bedPickerOpen = false;
+    }
+
+    private static string? ResolveRoomCodeFromLabel(string? roomLabel)
+    {
+        if (string.IsNullOrWhiteSpace(roomLabel))
+        {
+            return null;
+        }
+
+        return HospitalBedCatalog.Rooms
+            .FirstOrDefault(r => r.Label.Equals(roomLabel.Trim(), StringComparison.OrdinalIgnoreCase))
+            ?.Code;
+    }
+
+    private void ResetForm()
+    {
+        if (_prefill is null)
+        {
+            return;
+        }
+
+        _model.Motif = _prefill.MotifAdmission;
+        _model.RoomCode = null;
+        _model.BedCode = null;
+        _model.EntryDateUtc = DateTime.UtcNow;
+        _entryLocalString = _model.EntryDateUtc.ToLocalTime().ToString("yyyy-MM-ddTHH:mm");
+        _error = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (AuthState is null || _prefill is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_model.Motif))
+        {
+            _error = "Le motif d'entrée est obligatoire.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_model.RoomCode) || string.IsNullOrWhiteSpace(_model.BedCode))
+        {
+            _error = "Veuillez choisir un lit (chambre et lit).";
+            return;
+        }
+
+        _saving = true;
+        _error = null;
+        try
+        {
+            var auth = await AuthState;
+            var cmd = new CreateHospitalStayCommand
+            {
+                PatientAdmissionId = _model.PatientAdmissionId,
+                ServiceHospitalId = _model.ServiceHospitalId,
+                HospitalUnitId = _model.HospitalUnitId,
+                RoomCode = _model.RoomCode.Trim(),
+                BedCode = _model.BedCode.Trim(),
+                HospitalizationType = _model.HospitalizationType ?? "Médical",
+                Motif = _model.Motif.Trim(),
+                EntryDateUtc = _model.EntryDateUtc == default ? DateTime.UtcNow : _model.EntryDateUtc,
+                TreatingDoctorId = _model.TreatingDoctorId,
+            };
+
+            var (ok, err, stayId) = await Hospitalisation.CreateStayAsync(cmd, auth.User);
+            if (!ok || stayId is null)
+            {
+                _error = err ?? "Erreur lors de l'enregistrement.";
+                return;
+            }
+
+            Nav.NavigateTo($"/mod/hospitalisations/{stayId.Value}");
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private sealed class EntryFormModel
+    {
+        public int PatientAdmissionId { get; set; }
+        public int ServiceHospitalId { get; set; }
+        public int HospitalUnitId { get; set; }
+        public string? RoomCode { get; set; }
+        public string? BedCode { get; set; }
+        public string? HospitalizationType { get; set; }
+        public string? Motif { get; set; }
+        public DateTime EntryDateUtc { get; set; }
+        public int? TreatingDoctorId { get; set; }
+    }
+}

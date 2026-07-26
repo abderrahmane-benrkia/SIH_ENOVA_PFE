@@ -1,0 +1,507 @@
+@startuml MERISE_MCD_D1_Organisation_Securite
+' MCD complet - Domaine 1 : Organisation & securite
+' Source : Models/ + ApplicationDbContext.cs (EF Core 8 / SQL Server)
+
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 10
+skinparam entity {
+  BackgroundColor #FEFEFE
+  BorderColor #2C3E50
+}
+skinparam ArrowColor #2C3E50
+
+title MCD - Domaine Organisation & Securite\n(SIH_ENOVA_PFE - entites EF Core)
+
+entity "ETABLISSEMENT" as ETAB {
+  * Id : entier
+  --
+  Nom, Code, Ville, Type
+  Adresse, Telephone
+  EstActif, EstSupprime, DateSuppression
+}
+
+entity "SERVICE_HOSPITALIER" as SVC {
+  * Id : entier
+  --
+  Nom
+}
+
+entity "UNITE_HOSPITALIERE" as UNI {
+  * Id : entier
+  --
+  Nom
+}
+
+entity "ROLE" as ROL {
+  * Id : entier
+  --
+  Nom
+}
+
+entity "MODULE" as MODUL {
+  * Id : entier
+  --
+  Nom, Route
+}
+
+entity "UTILISATEUR" as USR {
+  * Id : entier
+  --
+  NomUtilisateur, HashMotDePasse
+  Prenom, Nom, Email, CIN
+  EstActif, DoitChangerMotDePasse
+  DateChangementMotDePasse, DateExpiration
+  DateCreation
+}
+
+entity "MEDECIN" as MED {
+  * Id : entier
+  --
+  Specialite
+}
+
+entity "ASSIGNATION_ROLE_MODULE" as ARM {
+  * Id : entier
+}
+
+entity "ASSIGNATION_USER_MODULE" as AUM {
+  * Id : entier
+  --
+  EstActif, DateAssignation
+  AssigneParUtilisateur
+}
+
+entity "HISTORIQUE_CONNEXION" as LOG {
+  * Id : entier
+  --
+  DateConnexion, AdresseIP
+}
+
+entity "JOURNAL_AUDIT" as AUD {
+  * Id : entier
+  --
+  Action, DateAction
+}
+
+ETAB ||--o{ USR : emploie (0,1)-(0,n)
+ROL ||--o{ USR : possede (1,1)-(0,n)
+SVC ||--o{ UNI : comporter (1,1)-(0,n)
+SVC ||--o{ USR : affecter (0,1)-(0,n)
+UNI ||--o{ USR : rattacher (0,1)-(0,n)
+USR ||--o| MED : etre (0,1)-(1,1)
+SVC ||--o{ MED : exercer (1,1)-(0,n)
+
+ROL }o--o{ MODUL : autoriser (n,n)
+ARM }o--|| ROL
+ARM }o--|| MODUL
+
+USR }o--o{ MODUL : accorder (n,n)
+AUM }o--|| USR
+AUM }o--|| MODUL
+
+USR ||--o{ LOG : tracer (1,1)-(0,n)
+USR ||--o{ AUD : enregistrer (1,1)-(0,n)
+
+@enduml
+
+@startuml MERISE_MCD_D2_Patient_Dossier
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 10
+skinparam entity {
+  BackgroundColor #FEFEFE
+  BorderColor #2C3E50
+}
+
+title MCD - Domaine Patient & dossier medical
+
+entity "ETABLISSEMENT" as ETAB
+entity "PATIENT" as PAT {
+  * Id : entier
+  --
+  IPP, CIN, Nom, Prenom
+  DateNaissance, Sexe
+  Coordonnees, donnees cliniques
+  Couverture debiteur organisme
+  DateCreation
+}
+entity "PARTAGE_ETABLISSEMENT" as PES {
+  * Id : entier
+  --
+  DateLiaison
+  LieParUtilisateur
+}
+entity "ANTECEDENT_MEDICAL" as AMH {
+  * Id : entier
+  --
+  Categorie, Titre, Details, Statut
+  Dates enregistrement resolution
+  EstSupprime
+}
+entity "DOSSIER_CLINIQUE" as DCL {
+  * Id : entier
+  --
+  TypeEnregistrement, Titre
+  Contenu, TexteResultat, Statut
+  DateEnregistrement, EstSupprime
+}
+entity "UTILISATEUR" as USR
+entity "ADMISSION" as ADM
+
+ETAB ||--o{ PAT : heberger (1,1)-(0,n)
+PAT }o--o{ ETAB : partager (n,n)
+PES }o--|| PAT
+PES }o--|| ETAB
+
+PAT ||--o{ AMH : posseder (1,1)-(0,n)
+PAT ||--o{ DCL : documenter (1,1)-(0,n)
+USR ||--o{ AMH : saisir (0,1)-(0,n)
+USR ||--o{ DCL : creer (0,1)-(0,n)
+ADM ||--o{ AMH : sourcer (0,1)-(0,n)
+ADM ||--o{ DCL : sourcer (0,1)-(0,n)
+
+@enduml
+
+@startuml MERISE_MCD_D3_Admission_Facturation
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 9
+skinparam entity {
+  BackgroundColor #FEFEFE
+  BorderColor #2C3E50
+}
+
+title MCD - Domaine Admission & Facturation
+
+entity "PATIENT" as PAT
+entity "ETABLISSEMENT" as ETAB
+entity "SERVICE_HOSPITALIER" as SVC
+entity "UNITE_HOSPITALIERE" as UNI
+entity "MEDECIN" as MED
+entity "UTILISATEUR" as USR
+
+entity "ADMISSION" as ADM {
+  * Id : entier
+  --
+  NoAdmission, Motif, Type
+  DateAdmission, Statuts
+  PEC, Totaux financiers
+  ForfaitApplique, DateCloture
+}
+
+entity "CATALOGUE_PRESTATION" as CAT {
+  * Id : entier
+  --
+  Code, Libelle, PrixUnitaire, EstActif
+}
+
+entity "LIGNE_PRESTATION" as LPR {
+  * Id : entier
+  --
+  Quantite, PrixUnitaire
+}
+
+entity "MOUVEMENT_ADMISSION" as MOV
+entity "LIGNE_SEJOUR_FACT" as LSF
+entity "LIGNE_PHARMACIE" as LPH
+entity "AVANCE" as AVA
+entity "ACCOMPAGNANT" as ACC
+entity "DIAGNOSTIC_ADMISSION" as DIA
+entity "DOCUMENT_ADMISSION" as DOC
+entity "REMBOURSEMENT" as REM
+
+entity "FACTURE" as FAC {
+  * Id : entier
+  --
+  NoFacture, DateCreation
+  Totaux, Statut, EstImprimee
+}
+
+entity "LIGNE_FACTURE" as LFA {
+  * Id : entier
+  --
+  Ordre, Code, Libelle
+  Quantite, PU, TotalLigne
+}
+
+entity "ENCAISSEMENT" as ENC {
+  * Id : entier
+  --
+  Type, Montant, ModePaiement
+  Date, Statut, Caisse
+  EstSupprime
+}
+
+entity "TRANSFERT_CAISSE" as TRF
+entity "VERSEMENT_REGIE" as VER
+
+PAT ||--o{ ADM : admettre (1,1)-(0,n)
+ETAB ||--o{ ADM : localiser (1,1)-(0,n)
+SVC ||--o{ ADM : orienter (1,1)-(0,n)
+UNI ||--o{ ADM : placer (1,1)-(0,n)
+MED ||--o{ ADM : traiter (0,1)-(0,n)
+USR ||--o{ ADM : enregistrer (0,1)-(0,n)
+
+ETAB ||--o{ CAT : tarifer (1,1)-(0,n)
+SVC ||--o{ CAT : classer (1,1)-(0,n)
+ADM }o--o{ CAT : composer (n,n)
+LPR }o--|| ADM
+LPR }o--|| CAT
+
+ADM ||--o{ MOV : detailler (1,1)-(0,n)
+ADM ||--o{ LSF : detailler (1,1)-(0,n)
+ADM ||--o{ LPH : detailler (1,1)-(0,n)
+ADM ||--o{ AVA : detailler (1,1)-(0,n)
+ADM ||--o{ ACC : detailler (1,1)-(0,n)
+ADM ||--o{ DIA : detailler (1,1)-(0,n)
+ADM ||--o{ DOC : detailler (1,1)-(0,n)
+ADM ||--o{ REM : detailler (1,1)-(0,n)
+MOV ||--o{ LSF : lier (0,1)-(0,n)
+
+ADM ||--o{ FAC : facturer (1,1)-(0,n)
+FAC ||--o{ LFA : comporter (1,1)-(0,n)
+FAC ||--o{ ENC : regler (0,1)-(0,n)
+ADM ||--o{ ENC : encaisser (1,1)-(0,n)
+PAT ||--o{ ENC : comptabiliser (1,1)-(0,n)
+TRF ||--o{ ENC : regrouper (0,1)-(0,n)
+VER ||--o{ ENC : verser (0,1)-(0,n)
+FAC ||--o{ AVA : imputer (0,1)-(0,n)
+ENC ||--o{ AVA : couvrir (0,1)-(0,n)
+
+@enduml
+
+@startuml MERISE_MCD_D4_Consultation
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 10
+skinparam entity {
+  BackgroundColor #FEFEFE
+  BorderColor #2C3E50
+}
+
+title MCD - Domaine Consultation ambulatoire
+
+entity "ADMISSION" as ADM
+entity "MEDECIN" as MED
+entity "SERVICE_HOSPITALIER" as SVC
+
+entity "CONSULTATION" as CON {
+  * Id : entier
+  --
+  DateConsultation, Motif, Symptomes
+  Diagnostic, Observation
+  CodeDecision, NotesDecision
+}
+
+entity "ORDONNANCE" as ORD {
+  * Id : entier
+}
+
+entity "LIGNE_ORDONNANCE" as LOR {
+  * Id : entier
+  --
+  Medicament, Dosage, Frequence, Duree
+}
+
+entity "EXAMEN_DEMANDE" as EXA {
+  * Id : entier
+  --
+  Categorie, Description, Statut, Resultat
+}
+
+entity "DEMANDE_AVIS" as DAV {
+  * Id : entier
+  --
+  Motif, Statut, Reponse, Dates
+}
+
+ADM ||--o{ CON : consulter (1,1)-(0,n)
+MED ||--o{ CON : realiser (1,1)-(0,n)
+CON ||--o| ORD : prescrire (1,1)-(0,1)
+ORD ||--o{ LOR : contenir (1,1)-(0,n)
+CON ||--o{ EXA : demander (1,1)-(0,n)
+CON ||--o{ DAV : solliciter (1,1)-(0,n)
+SVC ||--o{ DAV : cibler (0,1)-(0,n)
+MED ||--o{ DAV : intervenir (0,1)-(0,n)
+
+@enduml
+
+@startuml MERISE_MCD_D5_Hospitalisation
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 9
+skinparam entity {
+  BackgroundColor #FEFEFE
+  BorderColor #2C3E50
+}
+
+title MCD - Domaine Hospitalisation
+
+entity "ADMISSION" as ADM
+entity "PATIENT" as PAT
+entity "ETABLISSEMENT" as ETAB
+entity "SERVICE_HOSPITALIER" as SVC
+entity "UNITE_HOSPITALIERE" as UNI
+entity "MEDECIN" as MED
+entity "UTILISATEUR" as USR
+
+entity "SEJOUR" as SEJ {
+  * Id : entier
+  --
+  Chambre, Lit, Type, Motif
+  Dates entree sortie, Statut
+}
+
+entity "MOUVEMENT_SEJOUR" as MVS
+entity "OBSERVATION" as OBS
+entity "PRESCRIPTION_HOSP" as PRH
+entity "LIGNE_PRESCRIPTION_HOSP" as LPH
+entity "ORDRE_BIOLOGIE" as BIO
+entity "TRANSFUSION" as TRS
+entity "CRH" as CRH {
+  * Id : entier
+  --
+  Resume clinique, Diagnostic
+  Interventions, Ordonnance sortie
+  Recommandations, Statut validation
+}
+
+entity "MISSION_VEHICULE" as MIS
+
+ADM ||--o{ SEJ : hospitaliser (1,1)-(0,n)
+PAT ||--o{ SEJ : accueillir (1,1)-(0,n)
+ETAB ||--o{ SEJ : heberger (1,1)-(0,n)
+SVC ||--o{ SEJ : occuper (1,1)-(0,n)
+UNI ||--o{ SEJ : occuper (1,1)-(0,n)
+MED ||--o{ SEJ : suivre (0,1)-(0,n)
+USR ||--o{ SEJ : creer (1,1)-(0,n)
+
+SEJ ||--o{ MVS : historiser (1,1)-(0,n)
+SEJ ||--o{ OBS : noter (1,1)-(0,n)
+SEJ ||--o{ PRH : prescrire (1,1)-(0,n)
+PRH ||--o{ LPH : contenir (1,1)-(0,n)
+SEJ ||--o{ BIO : commander (1,1)-(0,n)
+SEJ ||--o{ TRS : transfuser (1,1)-(0,n)
+SEJ ||--o| CRH : cloturer (1,1)-(0,1)
+SEJ ||--o{ MIS : mobiliser (0,1)-(0,n)
+
+@enduml
+
+@startuml MERISE_MCD_D6_Transferts
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 9
+skinparam entity {
+  BackgroundColor #FEFEFE
+  BorderColor #2C3E50
+}
+
+title MCD - Domaine Transferts inter-etablissements
+
+entity "PATIENT" as PAT
+entity "ETABLISSEMENT" as ETAB
+entity "ADMISSION" as ADM
+entity "SEJOUR" as SEJ
+entity "SERVICE_HOSPITALIER" as SVC
+entity "MISSION_VEHICULE" as MIS
+entity "UTILISATEUR" as USR
+entity "VEHICULE" as VEH
+
+entity "TRANSFERT_INTER_ETAB" as TRT {
+  * Id : entier
+  --
+  Identite patient figee
+  Motif, Resume clinique, Urgence
+  Statut workflow, dates validation
+  MarqueurSimulation
+}
+
+entity "FICHE_AMBULANCIER" as FAM
+entity "FICHE_INFIRMIER" as FIN
+entity "PIECE_JOINTE" as PJ
+entity "NOTIFICATION" as NOT {
+  * Id : entier
+  --
+  Type, ModuleCible, Titre, Message
+  Dates dispatch lecture
+}
+
+PAT ||--o{ TRT : transferer (1,1)-(0,n)
+ETAB ||--o{ TRT : emettre (1,1)-(0,n)
+ETAB ||--o{ TRT : recevoir (1,1)-(0,n)
+ADM ||--o{ TRT : provenir (0,1)-(0,n)
+SEJ ||--o{ TRT : provenir (0,1)-(0,n)
+SVC ||--o{ TRT : demander (0,1)-(0,n)
+MIS ||--o| TRT : assigner (0,1)-(0,1)
+
+TRT ||--o| FAM : documenter (1,1)-(0,1)
+TRT ||--o| FIN : accompagner (1,1)-(0,1)
+TRT ||--o{ PJ : joindre (1,1)-(0,n)
+VEH ||--o{ FAM : utiliser (0,1)-(0,n)
+USR ||--o{ TRT : piloter (0,1)-(0,n)
+
+ETAB ||--o{ NOT : notifier (1,1)-(0,n)
+TRT ||--o{ NOT : referencer (0,1)-(0,n)
+MIS ||--o{ NOT : referencer (0,1)-(0,n)
+
+@enduml
+
+@startuml MERISE_MCD_D7_ParcAuto
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 10
+skinparam entity {
+  BackgroundColor #FEFEFE
+  BorderColor #2C3E50
+}
+
+title MCD - Domaine Parc automobile
+
+entity "ETABLISSEMENT" as ETAB
+entity "PATIENT" as PAT
+entity "SEJOUR" as SEJ
+
+entity "VEHICULE" as VEH {
+  * Id : entier
+  --
+  Matricule, Type, Marque, Modele
+  Annee, Kilometrage, Statut
+  Carburant, dates assurance visite
+}
+
+entity "MISSION" as MIS {
+  * Id : entier
+  --
+  Chauffeur, Destination, Patient
+  Dates, Kilometrage, Priorite, Statut
+}
+
+entity "MAINTENANCE" as MNT {
+  * Id : entier
+  --
+  Type, Description, Cout, Dates, Statut
+}
+
+entity "CARNET_CARBURANT" as CAR {
+  * Id : entier
+  --
+  Quantite, Prix, Station, Date, Km
+}
+
+ETAB ||--o{ VEH : posseder (1,1)-(0,n)
+VEH ||--o{ MIS : effectuer (1,1)-(0,n)
+VEH ||--o{ MNT : entretenir (1,1)-(0,n)
+VEH ||--o{ CAR : approvisionner (1,1)-(0,n)
+PAT ||--o{ MIS : transporter (0,1)-(0,n)
+SEJ ||--o{ MIS : transporter (0,1)-(0,n)
+ETAB ||--o{ MIS : origine destination (0,1)-(0,n)
+
+@enduml

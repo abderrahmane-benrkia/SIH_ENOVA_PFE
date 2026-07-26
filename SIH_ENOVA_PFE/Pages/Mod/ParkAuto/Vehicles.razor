@@ -1,0 +1,290 @@
+@page "/mod/park-auto/vehicles"
+@attribute [Authorize(Policy = AuthPolicies.ParkAutoModuleAccess)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Services.ParkAuto
+@using SIH_ENOVA_PFE.Services.Ui
+
+@inject VehicleService VehicleSvc
+@inject AuthenticationStateProvider AuthState
+@inject ModalDragInterop ModalPortal
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<PageTitle>Véhicules — Parc Automobile</PageTitle>
+
+<section class="pa-page">
+    <header class="pa-banner">
+        <div><p class="pa-banner__kicker">Parc Automobile</p><h1 class="pa-banner__title">Gestion des véhicules</h1></div>
+        <button type="button" class="btn btn-primary" @onclick="OpenCreate">+ Ajouter un véhicule</button>
+    </header>
+
+    <div class="pa-filters pa-card">
+        <div><label class="form-label small">Recherche</label><input class="form-control form-control-sm" @bind="_search" @bind:event="oninput" @bind:after="ReloadAsync" placeholder="Matricule, marque…" /></div>
+        <div><label class="form-label small">Type</label><select class="form-select form-select-sm" @bind="_typeFilter" @bind:after="ReloadAsync"><option>Tous</option>@foreach (var t in VehicleTypes.All) { <option>@t</option> }</select></div>
+        <div><label class="form-label small">Statut</label><select class="form-select form-select-sm" @bind="_statusFilter" @bind:after="ReloadAsync"><option>Tous</option>@foreach (var s in VehicleStatuses.All) { <option>@s</option> }</select></div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_banner)) { <div class="alert alert-success">@_banner</div> }
+    @if (!string.IsNullOrEmpty(_error)) { <div class="alert alert-danger">@_error</div> }
+
+    <div class="pa-card pa-table-wrap">
+        @if (_loading) { <div class="pa-skeleton" style="height:200px"></div> }
+        else
+        {
+            <table class="table pa-table table-hover mb-0">
+                <thead><tr><th>Matricule</th><th>Type</th><th>Véhicule</th><th>Km</th><th>Statut</th><th class="text-end">Actions</th></tr></thead>
+                <tbody>
+                    @foreach (var r in PageRows())
+                    {
+                        <tr>
+                            <td class="fw-semibold">@r.Matricule</td>
+                            <td>@r.Type</td>
+                            <td>@r.Brand @r.Model (@r.Year)</td>
+                            <td>@r.Kilometrage.ToString("N0")</td>
+                            <td><span class="pa-badge @StatusBadge(r.Status)">@r.Status</span></td>
+                            <td class="text-end text-nowrap">
+                                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => OpenEdit(r.Id)">Modifier</button>
+                                <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => DeleteAsync(r.Id)">Supprimer</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <div class="d-flex justify-content-between align-items-center mt-3 px-1">
+                <span class="small text-muted">@_rows.Count véhicule(s)</span>
+                <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-secondary" disabled="@(_page <= 1)" @onclick="() => _page--">Préc.</button>
+                    <span class="btn btn-outline-secondary disabled">@_page / @TotalPages</span>
+                    <button type="button" class="btn btn-outline-secondary" disabled="@(_page >= TotalPages)" @onclick="() => _page++">Suiv.</button>
+                </div>
+            </div>
+        }
+    </div>
+</section>
+
+@if (_modalOpen)
+{
+    <div @ref="_modalOverlayRef" class="app-modal-overlay admin-modal-scope pa-vehicle-modal-scope" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="pa-vehicle-modal-title">
+        <button type="button" class="app-modal-backdrop" aria-label="Fermer" @onclick="CloseModal"></button>
+        <div @ref="_modalRootRef" class="app-modal-root pa-vehicle-modal" @onclick:stopPropagation="true">
+            <header class="app-modal-header pa-vehicle-modal__head">
+                <div>
+                    <h2 id="pa-vehicle-modal-title" class="pa-vehicle-modal__title">@(_form.Id > 0 ? "Modifier le véhicule" : "Nouveau véhicule")</h2>
+                    <p class="pa-vehicle-modal__sub">Identité, état et conformité administrative du véhicule.</p>
+                </div>
+                <button type="button" class="btn-close" aria-label="Fermer" @onclick="CloseModal"></button>
+            </header>
+            <div class="app-modal-body pa-vehicle-modal__body">
+                <EditForm Model="_form" OnValidSubmit="SaveAsync" class="app-modal-edit-form" id="pa-vehicle-form">
+                    <DataAnnotationsValidator />
+
+                    <fieldset class="pa-form-section">
+                        <legend class="pa-form-section__title">Identification</legend>
+                        <div class="pa-form-grid pa-form-grid--3">
+                            <div class="pa-form-field">
+                                <label class="form-label" for="pa-v-matricule">Matricule <FormRequiredMark /></label>
+                                <InputText id="pa-v-matricule" class="form-control" @bind-Value="_form.Matricule" placeholder="Ex. A-102" maxlength="20" />
+                            </div>
+                            <div class="pa-form-field">
+                                <label class="form-label" for="pa-v-type">Type</label>
+                                <InputSelect id="pa-v-type" class="form-select" @bind-Value="_form.Type">
+                                    @foreach (var t in VehicleTypes.All) { <option value="@t">@t</option> }
+                                </InputSelect>
+                            </div>
+                            <div class="pa-form-field">
+                                <label class="form-label" for="pa-v-status">Statut</label>
+                                <InputSelect id="pa-v-status" class="form-select" @bind-Value="_form.Status">
+                                    @foreach (var s in VehicleStatuses.All) { <option value="@s">@s</option> }
+                                </InputSelect>
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="pa-form-section">
+                        <legend class="pa-form-section__title">Caractéristiques</legend>
+                        <div class="pa-form-grid pa-form-grid--3">
+                            <div class="pa-form-field">
+                                <label class="form-label" for="pa-v-brand">Marque</label>
+                                <InputText id="pa-v-brand" class="form-control" @bind-Value="_form.Brand" placeholder="Ex. Mercedes" />
+                            </div>
+                            <div class="pa-form-field">
+                                <label class="form-label" for="pa-v-model">Modèle</label>
+                                <InputText id="pa-v-model" class="form-control" @bind-Value="_form.Model" placeholder="Ex. Sprinter" />
+                            </div>
+                            <div class="pa-form-field">
+                                <label class="form-label" for="pa-v-year">Année</label>
+                                <InputNumber id="pa-v-year" class="form-control" @bind-Value="_form.Year" min="1990" max="@(DateTime.Today.Year + 1)" />
+                            </div>
+                            <div class="pa-form-field">
+                                <label class="form-label" for="pa-v-km">Kilométrage</label>
+                                <InputNumber id="pa-v-km" class="form-control" @bind-Value="_form.Kilometrage" min="0" />
+                            </div>
+                            <div class="pa-form-field">
+                                <label class="form-label" for="pa-v-fuel">Carburant</label>
+                                <InputSelect id="pa-v-fuel" class="form-select" @bind-Value="_form.FuelType">
+                                    @foreach (var f in VehicleFuelTypes.All) { <option value="@f">@f</option> }
+                                </InputSelect>
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="pa-form-section">
+                        <legend class="pa-form-section__title">Conformité</legend>
+                        <div class="pa-form-grid pa-form-grid--3">
+                            <div class="pa-form-field">
+                                <label class="form-label" for="pa-v-insurance">Expiration assurance</label>
+                                <InputDate id="pa-v-insurance" class="form-control" @bind-Value="_insuranceDate" />
+                            </div>
+                            <div class="pa-form-field">
+                                <label class="form-label" for="pa-v-technical">Visite technique</label>
+                                <InputDate id="pa-v-technical" class="form-control" @bind-Value="_technicalDate" />
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="pa-form-section pa-form-section--last">
+                        <legend class="pa-form-section__title">Notes</legend>
+                        <div class="pa-form-field pa-form-field--full">
+                            <label class="form-label visually-hidden" for="pa-v-notes">Notes</label>
+                            <InputTextArea id="pa-v-notes" class="form-control" rows="3" @bind-Value="_form.Notes" placeholder="Remarques, équipements, historique…" />
+                        </div>
+                    </fieldset>
+                </EditForm>
+            </div>
+            <footer class="app-modal-footer pa-vehicle-modal__foot">
+                <button type="button" class="btn btn-outline-secondary" @onclick="CloseModal">Annuler</button>
+                <button type="submit" form="pa-vehicle-form" class="btn btn-primary px-4">Enregistrer</button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    private List<VehicleListDto> _rows = new();
+    private readonly VehicleFormModel _form = new();
+    private bool _loading = true;
+    private bool _modalOpen;
+    private string _search = "";
+    private string _typeFilter = "Tous";
+    private string _statusFilter = "Tous";
+    private string? _banner;
+    private string? _error;
+    private int _page = 1;
+    private const int PageSize = 10;
+    private DateTime? _insuranceDate;
+    private DateTime? _technicalDate;
+    private ElementReference _modalOverlayRef;
+    private ElementReference _modalRootRef;
+    private bool _modalPortaled;
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_modalOpen)
+        {
+            await ModalPortal.PrepareCenteredOpenAsync(_modalOverlayRef, _modalRootRef);
+            _modalPortaled = true;
+        }
+        else if (_modalPortaled)
+        {
+            await ModalPortal.TeardownAdminModalAsync(_modalOverlayRef, _modalRootRef);
+            _modalPortaled = false;
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        _loading = true;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _rows = (await VehicleSvc.ListAsync(state.User, _search, _typeFilter, _statusFilter)).ToList();
+        _loading = false;
+    }
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(_rows.Count / (double)PageSize));
+    private IEnumerable<VehicleListDto> PageRows() => _rows.Skip((_page - 1) * PageSize).Take(PageSize);
+
+    private void OpenCreate()
+    {
+        _form.Id = 0;
+        _form.Matricule = "";
+        _form.Type = VehicleTypes.Ambulance;
+        _form.Brand = "";
+        _form.Model = "";
+        _form.Year = DateTime.Today.Year;
+        _form.Kilometrage = 0;
+        _form.Status = VehicleStatuses.Disponible;
+        _form.FuelType = VehicleFuelTypes.Diesel;
+        _form.Notes = null;
+        _insuranceDate = null;
+        _technicalDate = null;
+        _modalOpen = true;
+    }
+
+    private async Task OpenEdit(int id)
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var d = await VehicleSvc.GetAsync(id, state.User);
+        if (d is null) return;
+        _form.Id = d.Id;
+        _form.Matricule = d.Matricule;
+        _form.Type = d.Type;
+        _form.Brand = d.Brand;
+        _form.Model = d.Model;
+        _form.Year = d.Year;
+        _form.Kilometrage = d.Kilometrage;
+        _form.Status = d.Status;
+        _form.FuelType = d.FuelType;
+        _form.LastMaintenanceDate = d.LastMaintenanceDate;
+        _form.Notes = d.Notes;
+        _insuranceDate = d.InsuranceExpiration?.ToDateTime(TimeOnly.MinValue);
+        _technicalDate = d.TechnicalVisitExpiration?.ToDateTime(TimeOnly.MinValue);
+        _modalOpen = true;
+    }
+
+    private void CloseModal() => _modalOpen = false;
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        _form.InsuranceExpiration = _insuranceDate is null ? null : DateOnly.FromDateTime(_insuranceDate.Value);
+        _form.TechnicalVisitExpiration = _technicalDate is null ? null : DateOnly.FromDateTime(_technicalDate.Value);
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var (ok, err, _) = await VehicleSvc.SaveAsync(_form, state.User);
+        if (!ok) { _error = err; return; }
+        _modalOpen = false;
+        _banner = "Véhicule enregistré.";
+        await ReloadAsync();
+    }
+
+    private async Task DeleteAsync(int id)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", "Supprimer ce véhicule ?")) return;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var (ok, err) = await VehicleSvc.DeleteAsync(id, state.User);
+        _banner = ok ? "Véhicule supprimé." : null;
+        _error = ok ? null : err;
+        await ReloadAsync();
+    }
+
+    private static string StatusBadge(string s) => s switch
+    {
+        VehicleStatuses.Disponible => "pa-badge--dispo",
+        VehicleStatuses.EnMission => "pa-badge--mission",
+        VehicleStatuses.Maintenance => "pa-badge--maint",
+        _ => "pa-badge--hors",
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_modalPortaled)
+        {
+            await ModalPortal.TeardownAdminModalAsync(_modalOverlayRef, _modalRootRef);
+        }
+    }
+}

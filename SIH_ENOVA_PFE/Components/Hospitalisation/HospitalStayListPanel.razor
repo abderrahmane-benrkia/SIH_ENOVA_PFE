@@ -1,0 +1,216 @@
+@using System.Security.Claims
+@inject HospitalisationService Hospitalisation
+
+<div class="hos-search-card hos-enova-filter">
+    <h2 class="hos-search-card__title hos-enova-filter__title">@FilterTitle</h2>
+    <div class="row g-3 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label small">Nom &amp; prénom</label>
+            <input class="form-control" placeholder="Nom ou prénom" @bind="_searchName" @bind:event="oninput" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small">N° dossier / IPP</label>
+            <input class="form-control" placeholder="IPP ou n° admission" @bind="_searchDossier" @bind:event="oninput" />
+        </div>
+        @if (ShowEtatFilter)
+        {
+            <div class="col-md-2">
+                <label class="form-label small">État</label>
+                <select class="form-select" @bind="_statusFilter" @bind:after="ReloadAsync">
+                    <option value="Active">En cours</option>
+                    <option value="Discharged">Sortis</option>
+                    <option value="Tous">Tous</option>
+                </select>
+            </div>
+        }
+        <div class="col-12 hos-search-card__actions hos-enova-filter__actions">
+            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ResetFiltersAsync">
+                <span aria-hidden="true">↺</span> Réinitialiser
+            </button>
+            <button type="button" class="btn btn-sm btn-primary hos-enova-btn-search" @onclick="ReloadAsync">
+                <span aria-hidden="true">🔍</span> Rechercher
+            </button>
+        </div>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(_error))
+{
+    <div class="alert alert-danger mt-3" role="alert">@_error</div>
+}
+
+<div class="hos-results-head">
+    <h2 class="hos-results-head__title">@ResultsTitle</h2>
+    <span class="hos-results-head__count">@_rows.Count entrée(s)</span>
+</div>
+
+@if (_loading)
+{
+    <p class="text-muted mt-3">Chargement…</p>
+}
+else if (_rows.Count == 0)
+{
+    <div class="hos-empty mt-3">Aucune donnée</div>
+}
+else if (DisplayMode == ListDisplayMode.Table)
+{
+    <div class="table-responsive mt-3">
+        <table class="table table-hover align-middle hos-table">
+            <thead>
+                <tr>
+                    <th>Patient</th>
+                    <th>IPP</th>
+                    <th>Motif / type</th>
+                    <th>Emplacement</th>
+                    <th>Entrée</th>
+                    <th>État</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in _rows)
+                {
+                    <tr>
+                        <td>
+                            <strong>@r.PatientName</strong>
+                            <div class="small text-muted">@GenderSymbol(r.Gender) @r.AgeYears ans · @(r.Organisme ?? "—")</div>
+                        </td>
+                        <td>@(r.Ipp ?? "—")</td>
+                        <td>@(string.IsNullOrWhiteSpace(r.HospitalizationType) ? "—" : r.HospitalizationType)</td>
+                        <td>@BedLabel(r)</td>
+                        <td>@r.EntryDateUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                        <td><span class="hos-badge hos-badge--@StatusCss(r.Status)">@StatusLabel(r.Status)</span></td>
+                        <td class="text-end text-nowrap">
+                            <a class="btn btn-sm btn-link" href="@($"/mod/hospitalisations/{r.StayId}")">Dossier patient</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+else
+{
+    <div class="hos-patient-list mt-3">
+        @foreach (var r in _rows)
+        {
+            <article class="hos-patient-row">
+                <div class="hos-patient-row__avatar" aria-hidden="true">@Initials(r.PatientName)</div>
+                <div class="hos-patient-row__main">
+                    <div class="hos-patient-row__title">
+                        <strong>@r.PatientName</strong>
+                        <span class="hos-patient-row__meta">@GenderSymbol(r.Gender) @r.AgeYears ans · @(r.Organisme ?? "—")</span>
+                    </div>
+                    <div class="hos-patient-row__sub">
+                        <span>🛏 @BedLabel(r)</span>
+                        <span>📅 @r.EntryDateUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                    </div>
+                </div>
+                <div class="hos-patient-row__side">
+                    <a class="btn btn-sm btn-primary" href="@($"/mod/hospitalisations/{r.StayId}")">Dossier</a>
+                </div>
+            </article>
+        }
+    </div>
+}
+
+@code {
+    public enum ListDisplayMode { Cards, Table }
+
+    [Parameter] public string ResultsTitle { get; set; } = "Liste";
+    [Parameter] public string FilterTitle { get; set; } = "Filtrer les résultats";
+    [Parameter] public string DefaultStatusFilter { get; set; } = "Active";
+    [Parameter] public bool ShowEtatFilter { get; set; } = true;
+    [Parameter] public ListDisplayMode DisplayMode { get; set; } = ListDisplayMode.Cards;
+    [Parameter] public int? RecentEntryDays { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private bool _loading = true;
+    private string? _error;
+    private string _statusFilter = "Active";
+    private string _searchName = string.Empty;
+    private string _searchDossier = string.Empty;
+    private List<HospitalStayListItemDto> _rows = new();
+
+    protected override void OnParametersSet()
+    {
+        _statusFilter = DefaultStatusFilter;
+    }
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        if (AuthState is null)
+        {
+            return;
+        }
+
+        _loading = true;
+        _error = null;
+        try
+        {
+            var auth = await AuthState;
+            var search = string.Join(' ',
+                new[] { _searchName.Trim(), _searchDossier.Trim() }.Where(s => !string.IsNullOrWhiteSpace(s)));
+            var rows = (await Hospitalisation.ListStaysAsync(
+                auth.User,
+                _statusFilter,
+                string.IsNullOrWhiteSpace(search) ? null : search)).ToList();
+
+            if (RecentEntryDays is int days)
+            {
+                var cutoff = DateTime.UtcNow.Date.AddDays(-days);
+                rows = rows.Where(r => r.EntryDateUtc.Date >= cutoff).ToList();
+            }
+
+            _rows = rows;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            _rows = new();
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task ResetFiltersAsync()
+    {
+        _searchName = string.Empty;
+        _searchDossier = string.Empty;
+        _statusFilter = DefaultStatusFilter;
+        await ReloadAsync();
+    }
+
+    private static string Initials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return string.Concat(parts.Take(2).Select(p => char.ToUpperInvariant(p[0])));
+    }
+
+    private static string GenderSymbol(string gender) =>
+        gender.StartsWith("F", StringComparison.OrdinalIgnoreCase) ? "♀" : "♂";
+
+    private static string BedLabel(HospitalStayListItemDto r) =>
+        string.IsNullOrWhiteSpace(r.RoomCode) && string.IsNullOrWhiteSpace(r.BedCode)
+            ? "Lit non renseigné"
+            : $"Ch. {r.RoomCode} / Lit {r.BedCode}";
+
+    private static string StatusCss(string s) => s.ToLowerInvariant() switch
+    {
+        "active" => "ok",
+        "discharged" => "muted",
+        _ => "warn",
+    };
+
+    private static string StatusLabel(string s) => s switch
+    {
+        "Active" => "Admis",
+        "Discharged" => "Sorti",
+        _ => s,
+    };
+}

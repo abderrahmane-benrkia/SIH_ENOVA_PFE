@@ -1,10 +1,297 @@
 @page "/settings"
-@attribute [Authorize]
+@attribute [Authorize(Roles = Rbac.AllStaff)]
 @layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
 
-<PageTitle>Paramètres</PageTitle>
+@using System.Security.Claims
+@using System.Text.Json
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Security
+@using SIH_ENOVA_PFE.Services.Profile
 
-<div class="px-2 py-3">
-    <h1 class="h4 mb-3">Paramètres</h1>
-    <p class="text-secondary mb-0">Configuration utilisateur — à brancher sur vos écrans métier.</p>
+@inject AuthenticationStateProvider AuthState
+@inject ProfileService ProfileService
+@inject IJSRuntime Js
+
+<PageTitle>Paramètres — Esanté Maroc</PageTitle>
+
+<div class="settings-shell">
+    <header class="settings-hero">
+        <h1 class="settings-hero__title">Paramètres du compte</h1>
+        <p class="settings-hero__lead">
+            Consultez vos informations et modifiez votre mot de passe.
+            Pour la sécurité du SIH, le mot de passe doit être renouvelé tous les 3 mois
+            (rappel affiché 10 jours avant expiration).
+        </p>
+    </header>
+
+    @if (_loadError is not null)
+    {
+        <div class="alert alert-danger border-0 shadow-sm" role="alert">@_loadError</div>
+    }
+    else if (_profile is null && !_loading)
+    {
+        <div class="alert alert-warning border-0 shadow-sm" role="alert">Profil introuvable.</div>
+    }
+    else if (_loading)
+    {
+        <p class="text-secondary small py-3">Chargement du profil…</p>
+    }
+    else if (_profile is not null)
+    {
+        @if (!string.IsNullOrEmpty(_pwSuccess))
+        {
+            <div class="alert alert-success border-0 shadow-sm mb-3 py-2" role="status">@_pwSuccess</div>
+        }
+        <section class="settings-section card border-0 shadow-sm mb-3">
+            <div class="card-body">
+                <h2 class="settings-section__title">Informations utilisateur</h2>
+                <dl class="settings-dl">
+                    <dt>Prénom</dt>
+                    <dd>@_profile.FirstName</dd>
+                    <dt>Nom</dt>
+                    <dd>@_profile.LastName</dd>
+                    <dt>Nom d’utilisateur</dt>
+                    <dd><code>@_profile.Username</code></dd>
+                    <dt>Service</dt>
+                    <dd>@(_profile.ServiceName ?? "—")</dd>
+                    <dt>Unité</dt>
+                    <dd>@(_profile.UnitName ?? "—")</dd>
+                    <dt>Profil / rôle</dt>
+                    <dd>@HospitalOrgLabels.FormatRoleDisplayName(_profile.RoleName)</dd>
+                </dl>
+            </div>
+        </section>
+
+        <button type="button" class="btn btn-primary settings-open-btn" @onclick="OpenModal">
+            Changer le mot de passe
+        </button>
+    }
 </div>
+
+@if (_showModal)
+{
+    <div class="settings-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="settings-pw-title" @onclick="CloseModal">
+        <div class="settings-modal-root" @onclick:stopPropagation="true">
+            <header class="settings-modal__header">
+                <div>
+                    <h2 class="settings-modal__title" id="settings-pw-title">Changer le mot de passe</h2>
+                    <p class="settings-modal__sub">Vérifiez votre mot de passe actuel avant d’enregistrer le nouveau.</p>
+                </div>
+                <button type="button" class="btn-close" @onclick="CloseModal" aria-label="Fermer"></button>
+            </header>
+            <div class="settings-modal__body">
+                @if (!string.IsNullOrEmpty(_pwBanner))
+                {
+                    <div class="alert alert-danger py-2 small mb-3" role="alert">@_pwBanner</div>
+                }
+                <div class="settings-field">
+                    <label class="form-label" for="pw-cur">Mot de passe actuel <FormRequiredMark /></label>
+                    <input id="pw-cur" type="password" class="form-control" autocomplete="current-password" @bind="_currentPw" @bind:event="oninput" />
+                </div>
+                <div class="settings-field">
+                    <label class="form-label" for="pw-new">Nouveau mot de passe <FormRequiredMark /></label>
+                    <input id="pw-new" type="password" class="form-control" autocomplete="new-password" @bind="_newPw" @bind:event="oninput" />
+                    <div class="form-text">Au moins 8 caractères.</div>
+                </div>
+                <div class="settings-field">
+                    <label class="form-label" for="pw-conf">Confirmer le nouveau mot de passe <FormRequiredMark /></label>
+                    <input id="pw-conf" type="password" class="form-control" autocomplete="new-password" @bind="_confirmPw" @bind:event="oninput" />
+                </div>
+            </div>
+            <footer class="settings-modal__footer">
+                <button type="button" class="btn btn-outline-secondary" @onclick="CloseModal" disabled="@_pwSaving">Annuler</button>
+                <button type="button" class="btn btn-primary" @onclick="SavePasswordAsync" disabled="@_pwSaving">
+                    @if (_pwSaving)
+                    {
+                        <span>Enregistrement…</span>
+                    }
+                    else
+                    {
+                        <span>Enregistrer</span>
+                    }
+                </button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    private UserProfileDto? _profile;
+    private bool _loading = true;
+    private string? _loadError;
+
+    private bool _showModal;
+    private string _currentPw = "";
+    private string _newPw = "";
+    private string _confirmPw = "";
+    private string? _pwBanner;
+    private string? _pwSuccess;
+    private bool _pwSaving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            var user = state.User;
+            var idStr = user.FindFirstValue("UserId") ?? user.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!int.TryParse(idStr, out var userId))
+            {
+                _loadError = "Session invalide (identifiant utilisateur manquant).";
+                return;
+            }
+
+            _profile = await ProfileService.GetProfileAsync(userId);
+        }
+        catch (Exception ex)
+        {
+            _loadError = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OpenModal()
+    {
+        _pwBanner = null;
+        _pwSuccess = null;
+        _currentPw = _newPw = _confirmPw = "";
+        _showModal = true;
+    }
+
+    private void CloseModal()
+    {
+        if (_pwSaving)
+        {
+            return;
+        }
+
+        _showModal = false;
+        _pwBanner = null;
+    }
+
+    private async Task SavePasswordAsync()
+    {
+        _pwBanner = null;
+        if (string.IsNullOrWhiteSpace(_currentPw))
+        {
+            _pwBanner = "Le mot de passe actuel est obligatoire.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_newPw) || _newPw.Length < 8)
+        {
+            _pwBanner = "Le nouveau mot de passe doit contenir au moins 8 caractères.";
+            return;
+        }
+
+        if (!string.Equals(_newPw, _confirmPw, StringComparison.Ordinal))
+        {
+            _pwBanner = "La confirmation ne correspond pas.";
+            return;
+        }
+
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var idStr = state.User.FindFirstValue("UserId") ?? state.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(idStr, out var userId))
+        {
+            _pwBanner = "Session invalide.";
+            return;
+        }
+
+        _pwSaving = true;
+        try
+        {
+            var antiforgery = await Js.InvokeAsync<JsonElement>("enovaAuth.getJson", "/auth/antiforgery");
+            if (!TryReadAntiforgery(antiforgery, out var token, out var headerName) || string.IsNullOrWhiteSpace(token))
+            {
+                _pwBanner = "Jeton de sécurité indisponible. Rechargez la page.";
+                return;
+            }
+
+            var payload = new
+            {
+                currentPassword = _currentPw,
+                newPassword = _newPw,
+                confirmPassword = _confirmPw,
+            };
+
+            var res = await Js.InvokeAsync<JsonElement>(
+                "enovaAuth.postJson",
+                "/api/profile/change-password",
+                payload,
+                token,
+                headerName);
+
+            if (res.ValueKind != JsonValueKind.Object || !res.TryGetProperty("json", out var body) || body.ValueKind != JsonValueKind.Object)
+            {
+                _pwBanner = "Réponse serveur inattendue.";
+                return;
+            }
+
+            if (body.TryGetProperty("ok", out var okEl) && okEl.ValueKind == JsonValueKind.True && okEl.GetBoolean())
+            {
+                _showModal = false;
+                _currentPw = _newPw = _confirmPw = "";
+                _pwSuccess = "Mot de passe mis à jour avec succès.";
+                return;
+            }
+
+            if (body.TryGetProperty("error", out var errEl) && errEl.ValueKind == JsonValueKind.String)
+            {
+                _pwBanner = errEl.GetString() ?? "Échec de la mise à jour.";
+            }
+            else
+            {
+                _pwBanner = "Échec de la mise à jour.";
+            }
+        }
+        catch (Exception ex)
+        {
+            _pwBanner = ex.Message;
+        }
+        finally
+        {
+            _pwSaving = false;
+        }
+    }
+
+    private static bool TryReadAntiforgery(JsonElement wrapper, out string token, out string headerName)
+    {
+        token = string.Empty;
+        headerName = string.Empty;
+
+        if (wrapper.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        if (!wrapper.TryGetProperty("ok", out var ok) || ok.ValueKind != JsonValueKind.True)
+        {
+            return false;
+        }
+
+        if (!wrapper.TryGetProperty("json", out var json) || json.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        if (!json.TryGetProperty("token", out var tokenEl) || tokenEl.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        if (!json.TryGetProperty("fieldName", out var fieldEl) || fieldEl.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        token = tokenEl.GetString() ?? string.Empty;
+        headerName = fieldEl.GetString() ?? string.Empty;
+        return !string.IsNullOrWhiteSpace(token) && !string.IsNullOrWhiteSpace(headerName);
+    }
+}

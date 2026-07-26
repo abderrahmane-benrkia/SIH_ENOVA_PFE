@@ -1,0 +1,96 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Services.Billing
+
+@inject AdmissionBillingService Billing
+@inject AuthenticationStateProvider AuthState
+
+<div class="fact-panel">
+    <div class="fact-panel__head">
+        <h2 class="fact-panel__title">Facturation séjour</h2>
+        @if (CanEdit && _items.Count == 0)
+        {
+            <button type="button" class="btn btn-sm btn-outline-primary" disabled="@_busy" @onclick="GenerateAsync">Générer depuis mouvements</button>
+        }
+    </div>
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger py-2 small">@_error</div>
+    }
+    @if (_loading)
+    {
+        <p class="text-muted small">Chargement…</p>
+    }
+    else if (_items.Count == 0)
+    {
+        <p class="text-muted mb-0">Aucune ligne de séjour.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Libellé</th>
+                        <th>Durée</th>
+                        <th class="text-end">Tarif</th>
+                        <th class="text-end">Total</th>
+                        <th class="text-end">Part patient</th>
+                        <th>Chambre</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var l in _items)
+                    {
+                        <tr>
+                            <td>@l.Label</td>
+                            <td>@l.Duration j</td>
+                            <td class="text-end">@l.Tariff.ToString("N2")</td>
+                            <td class="text-end">@l.Total.ToString("N2")</td>
+                            <td class="text-end">@l.PartPatient.ToString("N2")</td>
+                            <td>@(l.RoomType ?? "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public int AdmissionId { get; set; }
+    [Parameter] public int PatientId { get; set; }
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private List<AdmissionStayLineDto> _items = new();
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        _items = (await Billing.ListStayLinesAsync(AdmissionId, PatientId, user, CancellationToken.None)).ToList();
+        _loading = false;
+    }
+
+    private async Task GenerateAsync()
+    {
+        _busy = true;
+        _error = null;
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        var (ok, err, _) = await Billing.GenerateStayFromMovementsAsync(AdmissionId, PatientId, user, CancellationToken.None);
+        _busy = false;
+        if (!ok)
+        {
+            _error = err;
+            return;
+        }
+
+        await LoadAsync();
+        await OnChanged.InvokeAsync();
+    }
+}

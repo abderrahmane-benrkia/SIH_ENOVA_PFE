@@ -1,0 +1,24 @@
+@page "/mod/hospitalisations/entrees-sorties"
+@attribute [Authorize(Roles = Rbac.HospitalizationModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using SIH_ENOVA_PFE.Components.Hospitalisation
+
+<PageTitle>Liste des entrées — Esanté Maroc</PageTitle>
+
+<HospitalisationPageChrome Title="Liste des entrées"
+                           Breadcrumbs="_breadcrumbs">
+    <HospitalStayListPanel ResultsTitle="Liste des entrées"
+                           DefaultStatusFilter="Active"
+                           DisplayMode="HospitalStayListPanel.ListDisplayMode.Table"
+                           FilterTitle="Filtrer les résultats" />
+</HospitalisationPageChrome>
+
+@code {
+    private static readonly IReadOnlyList<HospitalisationPageChrome.Breadcrumb> _breadcrumbs =
+    [
+        new("Accueil", "/menu"),
+        new("Liste des entrées", null),
+    ];
+}

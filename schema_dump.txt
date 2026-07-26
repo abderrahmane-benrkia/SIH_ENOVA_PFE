@@ -1,0 +1,8 @@
+﻿python : Python was not found; run without arguments to install from the Microsoft Store, or disable this shortcut 
+from Settings > Apps > Advanced app settings > App execution aliases.
+Au caractère C:\Users\hp\AppData\Local\Temp\ps-script-d946f456-51a6-4a2b-aea4-13ca87742d7c.ps1:74 : 1
++ python "c:\Users\hp\Desktop\SIH\SIH_ENOVA_PFE\parse_snapshot.py" 2>&1 ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Python was not ...cution aliases.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 

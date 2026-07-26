@@ -1,0 +1,240 @@
+@startuml
+' Coller TOUT ce fichier dans PlantText (de @startuml a @enduml)
+top to bottom direction
+skinparam shadowing false
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  FontSize 8
+}
+
+title MLD Global - SIH eSante Maroc\n(53 tables SQL Server - vue synthetique + FK)
+
+class "Etablissements" as ETAB <<Table>> {
+  **Id** : INT <<PK>>
+  Name : NVARCHAR(200) NOT NULL
+  Code : NVARCHAR(50) NOT NULL
+}
+
+class "Roles" as ROL <<Table>> {
+  **Id** : INT <<PK>>
+  Name : NVARCHAR(50) NOT NULL
+}
+
+class "Modules" as MODUL <<Table>> {
+  **Id** : INT <<PK>>
+  Name : NVARCHAR(200) NOT NULL
+  Route : NVARCHAR(300) NOT NULL
+}
+
+class "Users" as USR <<Table>> {
+  **Id** : INT <<PK>>
+  Username : NVARCHAR(50) NOT NULL
+  RoleId : INT <<FK>> NOT NULL
+  EtablissementId : INT <<FK>> NULL
+}
+
+class "RoleModules" as RM <<Table>> {
+  **Id** : INT <<PK>>
+  RoleId : INT <<FK>> NOT NULL
+  ModuleId : INT <<FK>> NOT NULL
+}
+
+class "UserModules" as UM <<Table>> {
+  **Id** : INT <<PK>>
+  UserId : INT <<FK>> NOT NULL
+  ModuleId : INT <<FK>> NOT NULL
+}
+
+class "ServiceHospitals" as SVC <<Table>> {
+  **Id** : INT <<PK>>
+  Name : NVARCHAR(120) NOT NULL
+}
+
+class "HospitalUnits" as UNI <<Table>> {
+  **Id** : INT <<PK>>
+  ServiceHospitalId : INT <<FK>> NOT NULL
+  Name : NVARCHAR(120) NOT NULL
+}
+
+class "Doctors" as DOC <<Table>> {
+  **Id** : INT <<PK>>
+  UserId : INT <<FK>> NOT NULL
+  ServiceHospitalId : INT <<FK>> NOT NULL
+}
+
+class "Patients" as PAT <<Table>> {
+  **Id** : INT <<PK>>
+  Ipp : NVARCHAR(40) NULL
+  Cin : NVARCHAR(20) NOT NULL
+  FirstName : NVARCHAR(80) NOT NULL
+  LastName : NVARCHAR(80) NOT NULL
+  EtablissementId : INT <<FK>> NOT NULL
+}
+
+class "PatientEstablishmentShares" as PES <<Table>> {
+  **Id** : INT <<PK>>
+  PatientId : INT <<FK>> NOT NULL
+  EtablissementId : INT <<FK>> NOT NULL
+}
+
+class "PatientMedicalHistoryEntries" as AMH <<Table>> {
+  **Id** : INT <<PK>>
+  PatientId : INT <<FK>> NOT NULL
+  Category : NVARCHAR(40) NOT NULL
+  Title : NVARCHAR(200) NOT NULL
+}
+
+class "PatientClinicalRecords" as DCL <<Table>> {
+  **Id** : INT <<PK>>
+  PatientId : INT <<FK>> NOT NULL
+  RecordType : NVARCHAR(40) NOT NULL
+  Title : NVARCHAR(200) NOT NULL
+}
+
+class "PatientAdmissions" as ADM <<Table>> {
+  **Id** : INT <<PK>>
+  PatientId : INT <<FK>> NOT NULL
+  EtablissementId : INT <<FK>> NOT NULL
+  AdmissionNumber : NVARCHAR(32) NOT NULL
+  ServiceHospitalId : INT <<FK>> NOT NULL
+  HospitalUnitId : INT <<FK>> NOT NULL
+  TotalGlobal : DECIMAL(18,2) NOT NULL
+  AdmissionStatus : NVARCHAR(40) NOT NULL
+}
+
+class "PrestationCatalogs" as CAT <<Table>> {
+  **Id** : INT <<PK>>
+  EtablissementId : INT <<FK>> NOT NULL
+  Code : NVARCHAR(32) NOT NULL
+  UnitPrice : DECIMAL(18,2) NOT NULL
+}
+
+class "AdmissionPrestations" as LPR <<Table>> {
+  **Id** : INT <<PK>>
+  PatientAdmissionId : INT <<FK>> NOT NULL
+  PrestationCatalogId : INT <<FK>> NOT NULL
+  Quantity : INT NOT NULL
+}
+
+class "Consultations" as CONS <<Table>> {
+  **Id** : INT <<PK>>
+  PatientAdmissionId : INT <<FK>> NOT NULL
+  DoctorId : INT <<FK>> NOT NULL
+  Diagnostic : NVARCHAR(2000) NOT NULL
+}
+
+class "Prescriptions" as ORD <<Table>> {
+  **Id** : INT <<PK>>
+  ConsultationId : INT <<FK>> NOT NULL
+}
+
+class "HospitalStays" as SEJ <<Table>> {
+  **Id** : INT <<PK>>
+  PatientAdmissionId : INT <<FK>> NOT NULL
+  PatientId : INT <<FK>> NOT NULL
+  EtablissementId : INT <<FK>> NOT NULL
+  RoomCode : NVARCHAR(40) NOT NULL
+  BedCode : NVARCHAR(40) NOT NULL
+  Status : NVARCHAR(40) NOT NULL
+}
+
+class "HospitalDischargeSummaries" as CRH <<Table>> {
+  **Id** : INT <<PK>>
+  HospitalStayId : INT <<FK>> NOT NULL
+}
+
+class "Factures" as FAC <<Table>> {
+  **Id** : INT <<PK>>
+  FactureNumber : NVARCHAR(40) NOT NULL
+  PatientAdmissionId : INT <<FK>> NOT NULL
+  PatientId : INT <<FK>> NOT NULL
+  TotalGlobal : DECIMAL(18,2) NOT NULL
+}
+
+class "Encaissements" as ENC <<Table>> {
+  **Id** : INT <<PK>>
+  PatientAdmissionId : INT <<FK>> NOT NULL
+  PatientId : INT <<FK>> NOT NULL
+  FactureId : INT <<FK>> NULL
+  Amount : DECIMAL(18,2) NOT NULL
+}
+
+class "PatientInterEtabTransfers" as TRT <<Table>> {
+  **Id** : INT <<PK>>
+  PatientId : INT <<FK>> NOT NULL
+  OriginEtablissementId : INT <<FK>> NOT NULL
+  DestinationEtablissementId : INT <<FK>> NOT NULL
+  VehicleMissionId : INT <<FK>> NULL
+  Status : NVARCHAR(40) NOT NULL
+}
+
+class "Vehicles" as VEH <<Table>> {
+  **Id** : INT <<PK>>
+  EtablissementId : INT <<FK>> NOT NULL
+  Matricule : NVARCHAR(20) NOT NULL
+  Status : NVARCHAR(40) NOT NULL
+}
+
+class "VehicleMissions" as MIS <<Table>> {
+  **Id** : INT <<PK>>
+  VehicleId : INT <<FK>> NOT NULL
+  HospitalStayId : INT <<FK>> NULL
+  PatientId : INT <<FK>> NULL
+  Status : NVARCHAR(20) NOT NULL
+}
+
+class "EtablissementNotifications" as NOTIF <<Table>> {
+  **Id** : INT <<PK>>
+  DestinationEtablissementId : INT <<FK>> NOT NULL
+  TransferId : INT <<FK>> NULL
+  VehicleMissionId : INT <<FK>> NULL
+  Title : NVARCHAR(200) NOT NULL
+}
+
+ETAB "1" -- "0..*" USR : EtablissementId
+ROL "1" -- "0..*" USR : RoleId
+SVC "1" -- "0..*" UNI : ServiceHospitalId
+USR "1" -- "0..1" DOC : UserId
+SVC "1" -- "0..*" DOC : ServiceHospitalId
+ROL "1" -- "0..*" RM : RoleId
+MODUL "1" -- "0..*" RM : ModuleId
+USR "1" -- "0..*" UM : UserId
+MODUL "1" -- "0..*" UM : ModuleId
+
+ETAB "1" -- "0..*" PAT : EtablissementId
+PAT "1" -- "0..*" PES : PatientId
+ETAB "1" -- "0..*" PES : EtablissementId
+PAT "1" -- "0..*" AMH : PatientId
+PAT "1" -- "0..*" DCL : PatientId
+
+PAT "1" -- "0..*" ADM : PatientId
+ETAB "1" -- "0..*" ADM : EtablissementId
+SVC "1" -- "0..*" ADM : ServiceHospitalId
+UNI "1" -- "0..*" ADM : HospitalUnitId
+ADM "1" -- "0..*" CONS : PatientAdmissionId
+DOC "1" -- "0..*" CONS : DoctorId
+CONS "1" -- "0..1" ORD : ConsultationId
+ADM "1" -- "0..*" SEJ : PatientAdmissionId
+PAT "1" -- "0..*" SEJ : PatientId
+SEJ "1" -- "0..1" CRH : HospitalStayId
+
+ETAB "1" -- "0..*" CAT : EtablissementId
+ADM "1" -- "0..*" LPR : PatientAdmissionId
+CAT "1" -- "0..*" LPR : PrestationCatalogId
+ADM "1" -- "0..*" FAC : PatientAdmissionId
+FAC "0..1" -- "0..*" ENC : FactureId
+ADM "1" -- "0..*" ENC : PatientAdmissionId
+
+PAT "1" -- "0..*" TRT : PatientId
+ETAB "1" -- "0..*" TRT : OriginEtablissementId
+MIS "0..1" -- "0..1" TRT : VehicleMissionId
+ETAB "1" -- "0..*" VEH : EtablissementId
+VEH "1" -- "0..*" MIS : VehicleId
+SEJ "0..1" -- "0..*" MIS : HospitalStayId
+TRT "0..1" -- "0..*" NOTIF : TransferId
+MIS "0..1" -- "0..*" NOTIF : VehicleMissionId
+
+@enduml

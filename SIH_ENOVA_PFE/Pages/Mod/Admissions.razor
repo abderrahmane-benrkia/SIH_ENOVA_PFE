@@ -1,0 +1,23 @@
+@page "/mod/admissions"
+@attribute [Authorize(Roles = Rbac.AdmissionsModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using SIH_ENOVA_PFE.Security
+
+@inject NavigationManager Nav
+
+<PageTitle>Admissions — Esanté Maroc</PageTitle>
+
+<p class="text-muted small py-4">Redirection vers le module facturation…</p>
+
+@code {
+    [SupplyParameterFromQuery(Name = "patientId")]
+    public int? PatientIdQuery { get; set; }
+
+    protected override void OnInitialized()
+    {
+        var q = PatientIdQuery is int pid ? $"?patientId={pid}" : string.Empty;
+        Nav.NavigateTo($"/mod/facturation/admissions{q}", replace: true);
+    }
+}

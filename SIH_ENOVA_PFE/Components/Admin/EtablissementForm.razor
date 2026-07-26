@@ -1,31 +1,37 @@
+﻿@using Microsoft.AspNetCore.Components.Forms
 @using SIH_ENOVA_PFE.Services.Admin
+@using SIH_ENOVA_PFE.Services.Ui
+@implements IAsyncDisposable
+@inject ModalDragInterop ModalPortal
 
-<div class="modal fade @(IsVisible ? "show d-block" : "d-none")" tabindex="-1" role="dialog" aria-modal="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg" @onclick:stopPropagation="true">
-        <div class="modal-content admin-modal-content">
-            <div class="modal-header admin-modal-header">
+@if (IsVisible)
+{
+    <div @ref="_overlayRef" class="app-modal-overlay admin-modal-scope" tabindex="-1" role="dialog" aria-modal="true">
+        <button type="button" class="app-modal-backdrop" aria-label="Fermer" @onclick="Cancel"></button>
+        <div @ref="_modalRootRef" class="app-modal-root admin-modal-content app-modal-root--admin-form" @onclick:stopPropagation="true">
+            <header class="app-modal-header admin-modal-header">
                 <div>
                     <h2 class="admin-modal-title">@Title</h2>
                     <p class="admin-modal-sub">@Subtitle</p>
                 </div>
                 <button type="button" class="btn-close" aria-label="Fermer" @onclick="Cancel"></button>
-            </div>
-            <EditForm Model="Model" OnValidSubmit="SubmitAsync">
-                <DataAnnotationsValidator />
-                <div class="modal-body admin-modal-body">
+            </header>
+            <div class="app-modal-body admin-modal-body">
+                <EditForm Model="Model" OnValidSubmit="SubmitAsync" class="app-modal-edit-form" @attributes="FormAttrs">
+                    <DataAnnotationsValidator />
                     <div class="row g-3">
                         <div class="col-md-8">
-                            <label class="form-label">Nom <span class="text-danger">*</span></label>
+                            <label class="form-label">Nom <FormRequiredMark /></label>
                             <InputText class="form-control" @bind-Value="Model.Name" />
                             <ValidationMessage For="@(() => Model.Name)" />
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label">Code <span class="text-danger">*</span></label>
+                            <label class="form-label">Code <FormRequiredMark /></label>
                             <InputText class="form-control" @bind-Value="Model.Code" />
                             <ValidationMessage For="@(() => Model.Code)" />
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Ville <span class="text-danger">*</span></label>
+                            <label class="form-label">Ville <FormRequiredMark /></label>
                             <InputText class="form-control" @bind-Value="Model.City" />
                             <ValidationMessage For="@(() => Model.City)" />
                         </div>
@@ -48,27 +54,26 @@
                             </div>
                         </div>
                     </div>
-                </div>
-                <div class="modal-footer admin-modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" @onclick="Cancel" disabled="@Saving">Annuler</button>
-                    <button type="submit" class="btn btn-primary px-4" disabled="@Saving">
-                        @if (Saving)
-                        {
-                            <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
-                        }
-                        Enregistrer
-                    </button>
-                </div>
-            </EditForm>
+                </EditForm>
+            </div>
+            <footer class="app-modal-footer admin-modal-footer">
+                <button type="button" class="btn btn-outline-secondary" @onclick="Cancel" disabled="@Saving">Annuler</button>
+                <button type="submit" form="@FormDomId" class="btn btn-primary px-4" disabled="@Saving">
+                    @if (Saving)
+                    {
+                        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                    }
+                    Enregistrer
+                </button>
+            </footer>
         </div>
     </div>
-</div>
-@if (IsVisible)
-{
-    <div class="modal-backdrop fade show"></div>
 }
 
 @code {
+    private const string FormDomId = "admin-etablissement-form";
+    private static readonly Dictionary<string, object> FormAttrs = new() { ["id"] = FormDomId };
+
     [Parameter, EditorRequired]
     public EtablissementFormModel Model { get; set; } = default!;
 
@@ -90,6 +95,24 @@
     [Parameter]
     public EventCallback OnValidSave { get; set; }
 
+    private ElementReference _overlayRef;
+    private ElementReference _modalRootRef;
+    private bool _portaled;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (IsVisible)
+        {
+            await ModalPortal.PrepareCenteredOpenAsync(_overlayRef, _modalRootRef);
+            _portaled = true;
+        }
+        else if (_portaled)
+        {
+            await ModalPortal.TeardownAdminModalAsync(_overlayRef, _modalRootRef);
+            _portaled = false;
+        }
+    }
+
     private async Task SubmitAsync()
     {
         await OnValidSave.InvokeAsync();
@@ -98,5 +121,13 @@
     private async Task Cancel()
     {
         await OnCancel.InvokeAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_portaled)
+        {
+            await ModalPortal.TeardownAdminModalAsync(_overlayRef, _modalRootRef);
+        }
     }
 }

@@ -1,0 +1,118 @@
+@if (Visible)
+{
+    <div class="app-modal-overlay hos-bed-modal-root" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="hos-bed-modal-title">
+        <button type="button" class="app-modal-backdrop" @onclick="Close" aria-label="Fermer"></button>
+        <div class="app-modal-root hos-bed-modal" @onclick:stopPropagation="true">
+            <header class="app-modal-header hos-bed-modal__head">
+                <h2 id="hos-bed-modal-title" class="hos-bed-modal__title">Choisir un lit</h2>
+                <button type="button" class="hos-bed-modal__close" @onclick="Close" aria-label="Fermer">×</button>
+            </header>
+
+            <div class="app-modal-body hos-bed-modal__body">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label small" for="hos-bed-unit">Unité</label>
+                        <input id="hos-bed-unit" class="form-control form-control-sm" value="@UnitName" readonly />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small" for="hos-bed-room">Chambre</label>
+                        <select id="hos-bed-room" class="form-select form-select-sm" @bind="_roomCode" @bind:after="OnRoomChanged">
+                            <option value="">@HospitalBedCatalog.NonDefini</option>
+                            @foreach (var room in HospitalBedCatalog.Rooms)
+                            {
+                                <option value="@room.Code">@room.Label</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+
+                <p class="hos-bed-modal__hint">Sélectionnez le lit que vous voulez que le patient occupe</p>
+
+                <ul class="hos-bed-list" role="listbox" aria-label="Lits disponibles">
+                    @foreach (var bed in FilteredBeds)
+                    {
+                        var occupied = IsOccupied(bed);
+                        var selected = string.Equals(_selectedBedCode, bed.BedCode, StringComparison.Ordinal)
+                            && string.Equals(_roomCode, bed.RoomCode, StringComparison.Ordinal);
+                        <li>
+                            <button type="button"
+                                    class="hos-bed-list__item @(selected ? "hos-bed-list__item--selected" : null) @(occupied ? "hos-bed-list__item--occupied" : null)"
+                                    disabled="@occupied"
+                                    @onclick="() => SelectBed(bed)">
+                                <span class="hos-bed-list__ico" aria-hidden="true">🛏</span>
+                                <span class="hos-bed-list__label">@bed.BedLabel — @bed.RoomLabel</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            </div>
+
+            <footer class="app-modal-footer hos-bed-modal__foot">
+                <button type="button" class="btn btn-outline-secondary" @onclick="Close">Quitter</button>
+                <button type="button" class="btn btn-primary" @onclick="Confirm" disabled="@(!CanConfirm)">Valider</button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public string UnitName { get; set; } = "Hospitalisation";
+    [Parameter] public string? InitialRoomCode { get; set; }
+    [Parameter] public string? InitialBedCode { get; set; }
+    [Parameter] public IReadOnlySet<string> OccupiedBedKeys { get; set; } = EmptyKeys;
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<BedSelectionResult> OnConfirm { get; set; }
+
+    private static readonly HashSet<string> EmptyKeys = new(StringComparer.OrdinalIgnoreCase);
+
+    private string _roomCode = string.Empty;
+    private string? _selectedBedCode;
+
+    private IEnumerable<HospitalBedCatalog.BedOption> FilteredBeds =>
+        HospitalBedCatalog.BedsForRoom(string.IsNullOrWhiteSpace(_roomCode) ? null : _roomCode);
+
+    private bool CanConfirm =>
+        !string.IsNullOrWhiteSpace(_roomCode)
+        && !string.IsNullOrWhiteSpace(_selectedBedCode)
+        && FilteredBeds.Any(b => b.BedCode == _selectedBedCode && !IsOccupied(b));
+
+    protected override void OnParametersSet()
+    {
+        if (Visible)
+        {
+            _roomCode = InitialRoomCode ?? string.Empty;
+            _selectedBedCode = InitialBedCode;
+        }
+    }
+
+    private void OnRoomChanged() => _selectedBedCode = null;
+
+    private bool IsOccupied(HospitalBedCatalog.BedOption bed) =>
+        OccupiedBedKeys.Contains(BedKey(bed.RoomCode, bed.BedCode));
+
+    private static string BedKey(string roomCode, string bedCode) => $"{roomCode}|{bedCode}";
+
+    private void SelectBed(HospitalBedCatalog.BedOption bed)
+    {
+        _roomCode = bed.RoomCode;
+        _selectedBedCode = bed.BedCode;
+    }
+
+    private async Task Confirm()
+    {
+        var bed = HospitalBedCatalog.Beds.FirstOrDefault(b =>
+            b.BedCode == _selectedBedCode && b.RoomCode == _roomCode);
+        if (bed is null)
+        {
+            return;
+        }
+
+        await OnConfirm.InvokeAsync(new BedSelectionResult(bed.RoomLabel, bed.BedCode, bed.RoomCode));
+        await Close();
+    }
+
+    private async Task Close() => await OnClose.InvokeAsync();
+
+    public sealed record BedSelectionResult(string RoomLabel, string BedCode, string RoomCode);
+}

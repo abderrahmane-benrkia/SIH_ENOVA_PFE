@@ -1,0 +1,59 @@
+@using Microsoft.JSInterop
+@using SIH_ENOVA_PFE.Services.Billing
+
+@inject IJSRuntime Js
+
+@if (IsOpen && Receipt is not null)
+{
+    <div class="app-modal-overlay" tabindex="-1" role="dialog" aria-modal="true">
+        <button type="button" class="app-modal-backdrop vc-modal__backdrop" @onclick="Close" aria-label="Fermer"></button>
+        <div class="app-modal-root app-modal-root--narrow vc-modal__panel vc-modal__panel--pay" @onclick:stopPropagation="true">
+            <header class="app-modal-header vc-modal__head no-print">
+                <div>
+                    <h2 class="vc-modal__title">Reçu d’encaissement</h2>
+                    <p class="vc-modal__sub">@Receipt.FactureNumber</p>
+                </div>
+                <button type="button" class="vc-modal__close" @onclick="Close" aria-label="Fermer">×</button>
+            </header>
+            <div class="app-modal-body vc-modal__body">
+                <div class="vc-print-area vc-receipt-print border rounded-3 p-3 bg-white">
+                    <div class="text-center mb-3">
+                        <div class="fw-bold">@AppBranding.AppName — Réception des fonds</div>
+                        <div class="small text-muted">@Receipt.EtablissementName</div>
+                    </div>
+                    <hr />
+                    <div class="small">
+                        <div><strong>Patient :</strong> @Receipt.PatientName</div>
+                        <div><strong>Facture :</strong> @Receipt.FactureNumber</div>
+                        <div><strong>Montant :</strong> @Receipt.Amount.ToString("N2") DH</div>
+                        <div><strong>Mode :</strong> @Receipt.PaymentMethod</div>
+                        @if (!string.IsNullOrWhiteSpace(Receipt.Reference))
+                        {
+                            <div><strong>Réf. :</strong> @Receipt.Reference</div>
+                        }
+                        <div><strong>Date :</strong> @Receipt.DateLocal</div>
+                        <div class="mt-2 text-muted">N° opération : @Receipt.EncaissementId</div>
+                    </div>
+                    <div class="mt-4 text-center small text-muted">Merci de votre règlement</div>
+                </div>
+            </div>
+            <footer class="app-modal-footer vc-modal__foot no-print">
+                <button type="button" class="btn btn-outline-primary" @onclick="PrintAsync">Imprimer le reçu</button>
+                <button type="button" class="btn btn-primary" @onclick="Close">Fermer</button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public EncaissementReceiptVm? Receipt { get; set; }
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private Task Close() => OnClose.InvokeAsync();
+
+    private async Task PrintAsync()
+    {
+        await Js.InvokeVoidAsync("vcPrintInvoice");
+    }
+}

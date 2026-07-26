@@ -1,0 +1,689 @@
+@startuml UC_Global_Complet
+' =============================================================================
+' UC GLOBAL DÉTAILLÉ — Inventaire texte / référence (éviter PNG : illisible)
+' Pour image rapport : utiliser UC_Global_Lisible ou UC_Global_Parcours_Detail
+' =============================================================================
+
+title SIH eSanté Maroc — Diagramme global des cas d'utilisation
+
+top to bottom direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+skinparam linetype ortho
+skinparam nodesep 20
+skinparam ranksep 15
+skinparam defaultFontSize 10
+
+skinparam usecase {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+}
+
+actor "Agent de saisie" as SAA
+actor "Médecin" as MED
+actor "Régisseur" as REG
+actor "Infirmier" as INF
+actor "Infirmier chef" as IC
+actor "Gestionnaire\nParc Auto" as GPA
+actor "Admin local" as AL
+actor "Admin national" as AN
+
+IC -[hidden]right- INF
+AN -[hidden]right- AL
+
+rectangle "SIH eSanté Maroc" as SYS {
+
+  package "1 · Connexion" #E8F4FC {
+    usecase "UC01 Se connecter au SIH" as C01
+    usecase "UC02 Accéder au menu des modules" as C02
+  }
+
+  package "2 · Accueil & dossier patient (SAA)" #DCFCE7 {
+    usecase "UC10 Enregistrer un patient" as A10
+    usecase "UC11 Rechercher une fiche patient" as A11
+    usecase "UC12 Retrouver patient autre HP" as A12
+    usecase "UC13 Ouvrir ou créer une admission" as A13
+    usecase "UC14 Saisir prestations facturables" as A14
+    usecase "UC15 Suivre dossier de facturation" as A15
+    usecase "UC16 Préparer / générer facture" as A16
+    usecase "UC17 Admin transfert (sortie patient)" as A17
+    usecase "UC18 Admin transfert optionnel (accompagnant)" as A18
+  }
+
+  package "3 · Dossier médical de consultation (DMC)" #FEF9C3 {
+    usecase "UC20 Patients du jour" as D20
+    usecase "UC21 Session consultation" as D21
+    usecase "UC22 Motif, diagnostic, décision" as D22
+    usecase "UC23 Antécédents et bilans" as D23
+    usecase "UC24 Ordonnance médicale" as D24
+    usecase "UC25 Examens et avis spécialisés" as D25
+    usecase "UC26 Prescrire transfert inter-HP" as D26
+    usecase "UC27 Imprimer ordonnance / fiche transfert" as D27
+    usecase "UC28 Enregistrer consultation" as D28
+    usecase "UC29 CRH (hospitalisation)" as D29
+  }
+
+  package "4 · Hospitalisation — soins au lit" #FCE7F3 {
+    usecase "UC30 Consulter dossier hospitalisé" as H30
+    usecase "UC31 Pancarte et observations" as H31
+    usecase "UC32 Soins infirmiers" as H32
+  }
+
+  package "5 · Hospitalisation — organisation" #EDE9FE {
+    usecase "UC40 Entrées et sorties" as H40
+    usecase "UC41 Affecter chambres et lits" as H41
+    usecase "UC42 Mouvements de séjour" as H42
+    usecase "UC43 Sortie administrative" as H43
+  }
+
+  package "6 · Régie (caisse)" #FFEDD5 {
+    usecase "UC50 Encaisser facture ou avance" as R50
+    usecase "UC51 Transferts entre caisses" as R51
+    usecase "UC52 Remboursements" as R52
+    usecase "UC53 Versements bancaires" as R53
+    usecase "UC54 Consulter dossier facturation" as R54
+  }
+
+  package "7 · Parc Automobile" #E2E8F0 {
+    usecase "UC60 Tableau de bord flotte" as P60
+    usecase "UC61 Gérer véhicules ambulance" as P61
+    usecase "UC62 Organiser missions ambulance" as P62
+    usecase "UC63 Maintenance et carburant" as P63
+    usecase "UC64 Consulter transferts prescrits" as P64
+    usecase "UC65 Affecter véhicule et chauffeur" as P65
+    usecase "UC66 Suivre et clôturer mission" as P66
+    usecase "UC67 Notifications → marquer lu" as P67
+  }
+
+  package "8 · Circuit transfert (enchaînement)" #FEE2E2 {
+    usecase "UC70 Médecin prescrit le transfert" as T70
+    usecase "UC71 Parc Auto organise le transport" as T71
+    usecase "UC72 Notification traitée (marquer lu)" as T72
+  }
+
+  package "9 · Administration" #D1FAE5 {
+    usecase "UC80 Gérer utilisateurs, rôles, modules (HP)" as AD80
+    usecase "UC81 Superviser parcours métier (HP)" as AD81
+    usecase "UC82 Référentiel établissements" as AD82
+    usecase "UC83 Gérer admins locaux" as AD83
+    usecase "UC84 Sélectionner HP et utilisateurs" as AD84
+  }
+}
+
+' Connexion
+SAA --> C01
+MED --> C01
+REG --> C01
+INF --> C01
+IC --> C01
+GPA --> C01
+AL --> C01
+AN --> C01
+SAA --> C02
+MED --> C02
+REG --> C02
+INF --> C02
+IC --> C02
+GPA --> C02
+AL --> C02
+AN --> C02
+
+' Agent de saisie
+SAA --> A10
+SAA --> A11
+SAA --> A12
+SAA --> A13
+SAA --> A14
+SAA --> A15
+SAA --> A16
+SAA --> A17
+SAA --> A18
+
+' Médecin
+MED --> D20
+MED --> D21
+MED --> D22
+MED --> D23
+MED --> D24
+MED --> D25
+MED --> D26
+MED --> D27
+MED --> D28
+MED --> D29
+
+' Infirmier
+INF --> H30
+INF --> H31
+INF --> H32
+
+' Infirmier chef
+IC --> H40
+IC --> H41
+IC --> H42
+IC --> H43
+
+' Régisseur
+REG --> R50
+REG --> R51
+REG --> R52
+REG --> R53
+REG --> R54
+
+' Parc Auto
+GPA --> P60
+GPA --> P61
+GPA --> P62
+GPA --> P63
+GPA --> P64
+GPA --> P65
+GPA --> P66
+GPA --> P67
+
+' Transfert (liens métier)
+MED --> T70
+GPA --> T71
+GPA --> T72
+T70 ..> T71 : <<include>>
+T71 ..> T72 : <<include>>
+
+' Administration
+AL --> AD80
+AL --> AD81
+AN --> AD82
+AN --> AD83
+AN --> AD84
+AN --> AD81
+
+' Hiérarchie acteurs
+IC -up-|> INF
+AN -up-|> AL
+
+note bottom of SYS
+  **Infirmier chef** hérite **Infirmier** (+ lits, entrées/sorties).
+  **Admin national** hérite **Admin local** (+ établissements nationaux).
+  **Admin local** : supervision de tous modules (non détaillé ici par flèche).
+  **Transfert** : admin SAA obligatoire à la SORTIE (UC17), optionnel UC18.
+  **Parc Auto** : fin logistique à UC67 (marquer lu). Pas de pharmacie.
+end note
+
+@enduml
+
+
+@startuml UC_Global_Lisible
+' =============================================================================
+' UC GLOBAL LISIBLE — À utiliser pour PNG / rapport (couloirs, pas de spaghetti)
+' Ne pas utiliser UC_Global_Complet pour l'image : trop de flèches croisées.
+' =============================================================================
+
+title SIH eSanté Maroc — Cas d'utilisation par rôle (vue lisible)
+
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+skinparam linetype ortho
+skinparam nodesep 35
+skinparam ranksep 10
+skinparam defaultFontSize 11
+skinparam ArrowColor #475569
+
+note as N0 #FFFDE7
+  **Connexion (tous)** : se connecter, menu modules
+  **Hiérarchie** : Infirmier chef <|-- Infirmier
+  Admin national <|-- Admin local
+end note
+
+' ── Ligne 1 : Accueil · Médecin · Régie · Parc Auto ────────────────────────
+together {
+  actor "Agent de\nsaisie" as SAA
+  rectangle "Accueil & facturation" as LSAA #DCFCE7 {
+    usecase "Enregistrer patient" as SA1
+    usecase "Rechercher fiche" as SA2
+    usecase "Patient autre HP" as SA3
+    usecase "Admission" as SA4
+    usecase "Prestations" as SA5
+    usecase "Suivre facturation" as SA6
+    usecase "Générer facture" as SA7
+    usecase "Admin transfert\n(sortie)" as SA8
+    SA1 -[hidden]down- SA2
+    SA2 -[hidden]down- SA3
+    SA3 -[hidden]down- SA4
+    SA4 -[hidden]down- SA5
+    SA5 -[hidden]down- SA6
+    SA6 -[hidden]down- SA7
+    SA7 -[hidden]down- SA8
+  }
+  SAA -right-> SA1
+}
+
+together {
+  actor "Médecin" as MED
+  rectangle "DMC" as LMED #FEF9C3 {
+    usecase "Patients du jour" as MD1
+    usecase "Session consultation" as MD2
+    usecase "Diagnostic & décision" as MD3
+    usecase "Antécédents / bilans" as MD4
+    usecase "Ordonnance" as MD5
+    usecase "Examens & avis" as MD6
+    usecase "Prescrire transfert" as MD7
+    usecase "Imprimer documents" as MD8
+    usecase "CRH sortie" as MD9
+    MD1 -[hidden]down- MD2
+    MD2 -[hidden]down- MD3
+    MD3 -[hidden]down- MD4
+    MD4 -[hidden]down- MD5
+    MD5 -[hidden]down- MD6
+    MD6 -[hidden]down- MD7
+    MD7 -[hidden]down- MD8
+    MD8 -[hidden]down- MD9
+  }
+  MED -right-> MD1
+}
+
+together {
+  actor "Régisseur" as REG
+  rectangle "Régie" as LREG #FFEDD5 {
+    usecase "Encaisser" as RG1
+    usecase "Transferts caisse" as RG2
+    usecase "Remboursements" as RG3
+    usecase "Versements banque" as RG4
+    usecase "Consulter facturation" as RG5
+    RG1 -[hidden]down- RG2
+    RG2 -[hidden]down- RG3
+    RG3 -[hidden]down- RG4
+    RG4 -[hidden]down- RG5
+  }
+  REG -right-> RG1
+}
+
+together {
+  actor "Parc\nAuto" as GPA
+  rectangle "Parc Automobile" as LGPA #E2E8F0 {
+    usecase "Tableau de bord" as GP1
+    usecase "Véhicules ambulance" as GP2
+    usecase "Missions ambulance" as GP3
+    usecase "Maintenance" as GP4
+    usecase "Transferts prescrits" as GP5
+    usecase "Affecter véhicule" as GP6
+    usecase "Clôturer mission" as GP7
+    usecase "Notif. marquer lu" as GP8
+    GP1 -[hidden]down- GP2
+    GP2 -[hidden]down- GP3
+    GP3 -[hidden]down- GP4
+    GP4 -[hidden]down- GP5
+    GP5 -[hidden]down- GP6
+    GP6 -[hidden]down- GP7
+    GP7 -[hidden]down- GP8
+  }
+  GPA -right-> GP1
+}
+
+LSAA -[hidden]right- LMED
+LMED -[hidden]right- LREG
+LREG -[hidden]right- LGPA
+
+' ── Ligne 2 : Infirmier · Infirmier chef · Administration ─────────────────────
+together {
+  actor "Infirmier" as INF
+  rectangle "Soins au lit" as LINF #FCE7F3 {
+    usecase "Dossier hospitalisé" as IF1
+    usecase "Pancarte" as IF2
+    usecase "Soins infirmiers" as IF3
+    IF1 -[hidden]down- IF2
+    IF2 -[hidden]down- IF3
+  }
+  INF -right-> IF1
+}
+
+together {
+  actor "Infirmier\nchef" as IC
+  rectangle "Organisation HP" as LIC #EDE9FE {
+    usecase "Entrées / sorties" as IC1
+    usecase "Chambres & lits" as IC2
+    usecase "Mouvements séjour" as IC3
+    usecase "Sortie administrative" as IC4
+    IC1 -[hidden]down- IC2
+    IC2 -[hidden]down- IC3
+    IC3 -[hidden]down- IC4
+  }
+  IC -right-> IC1
+  IC -up-|> INF
+}
+
+together {
+  actor "Admin\nlocal" as AL
+  actor "Admin\nnational" as AN
+  rectangle "Administration" as LADM #D1FAE5 {
+    usecase "Utilisateurs HP" as AD1
+    usecase "Superviser modules" as AD2
+    usecase "Réf. établissements" as AD3
+    usecase "Admins locaux" as AD4
+    usecase "Sélection HP" as AD5
+    AD1 -[hidden]down- AD2
+    AD2 -[hidden]down- AD3
+    AD3 -[hidden]down- AD4
+    AD4 -[hidden]down- AD5
+  }
+  AL -right-> AD1
+  AN -right-> AD3
+  AN -up-|> AL
+}
+
+LSAA -[hidden]down- LINF
+LINF -[hidden]right- LIC
+LIC -[hidden]right- LADM
+
+note as NTR #FEE2E2
+  **Transfert inter-HP**
+  Médecin (MD7) → Parc Auto (GP5–GP8)
+  → Admin SAA à la **sortie** (SA8)
+end note
+NTR .. MD7
+NTR .. GP5
+NTR .. SA8
+N0 .. LSAA
+
+@enduml
+
+
+@startuml UC_Global_Vue_Jury
+' =============================================================================
+' VUE 1 — Pour la soutenance (lisible, sans spaghetti)
+' Un couloir = un rôle → un module. Aucun lien entre modules.
+' =============================================================================
+
+title SIH eSanté Maroc — Vue d'ensemble des modules par rôle
+
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+skinparam linetype ortho
+skinparam nodesep 25
+skinparam ranksep 20
+skinparam ArrowColor #334155
+skinparam defaultFontSize 11
+
+rectangle "SIH eSanté Maroc" as SYS #F8FAFC {
+
+  package "1 · Connexion" #E8F4FC {
+    usecase "Se connecter\net choisir un module" as UC0
+  }
+
+  together {
+    package "2 · Accueil & patient" #DCFCE7 {
+      usecase "Patients, admissions,\nprestations, facturation" as UC2
+    }
+    package "3 · Consultation" #FEF9C3 {
+      usecase "Consultation, ordonnances,\ntransfert, CRH" as UC3
+    }
+    package "6 · Caisse" #FFEDD5 {
+      usecase "Encaissements,\ncaisse, remboursements" as UC6
+    }
+  }
+  UC0 -[hidden]down- UC2
+
+  together {
+    package "4 · Soins au lit" #FCE7F3 {
+      usecase "Pancarte, observations,\nsoins infirmiers" as UC4
+    }
+    package "5 · Organisation HP" #EDE9FE {
+      usecase "Entrées/sorties,\nchambres, lits, mouvements" as UC5
+    }
+    package "7 · Parc Auto" #E2E8F0 {
+      usecase "Flotte, missions,\naffectation ambulance" as UC7
+    }
+  }
+  UC2 -[hidden]down- UC4
+
+  package "8 · Transfert inter-étab." #FEE2E2 {
+    usecase "① Médecin prescrit\n② Parc Auto transporte\n③ Notif. marquer lu" as UC8
+  }
+  UC4 -[hidden]down- UC8
+
+  package "9 · Administration" #D1FAE5 {
+    usecase "Utilisateurs HP\n+ gouvernance nationale" as UC9
+  }
+  UC8 -[hidden]down- UC9
+}
+
+actor "Agent de saisie" as SAA
+actor "Médecin" as MED
+actor "Régisseur" as REG
+actor "Infirmier" as INF
+actor "Infirmier chef" as IC
+actor "Gestionnaire\nParc Auto" as GPA
+actor "Admin local" as AL
+actor "Admin national" as AN
+
+SAA -right-> UC2
+MED -right-> UC3
+REG -right-> UC6
+INF -right-> UC4
+IC -right-> UC5
+GPA -right-> UC7
+AL -right-> UC9
+AN -right-> UC9
+
+IC -up-|> INF
+AN -up-|> AL
+
+SAA -up-> UC0
+MED -up-> UC0
+REG -up-> UC0
+INF -up-> UC0
+IC -up-> UC0
+GPA -up-> UC0
+AL -up-> UC0
+AN -up-> UC0
+
+note bottom of SYS
+  **Hiérarchie** : Infirmier chef <|-- Infirmier | Admin national <|-- Admin local
+  **Admin local** = tous les modules métier (supervision) + utilisateurs du HP
+  **Circuit transfert (8)** : Médecin → Parc Auto (hors module : clinique + admin)
+  **Admin** : hiérarchie seule (pas sur chaque séquence)
+end note
+
+@enduml
+
+
+@startuml UC_Global_Parcours_Detail
+' =============================================================================
+' VUE 2 — Détail par rôle (couloirs verticaux, lignes courtes, pas de croisement)
+' =============================================================================
+
+title SIH eSanté Maroc — Parcours détaillés par rôle
+
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+skinparam linetype ortho
+skinparam nodesep 30
+skinparam ranksep 12
+skinparam ArrowColor #475569
+skinparam defaultFontSize 10
+
+' ── Couloir Agent de saisie ─────────────────────────────────────────────────
+together {
+  actor "Agent de\nsaisie" as SAA
+  rectangle " " as L2 #F0FDF4 {
+    usecase "Enregistrer patient" as S1
+    usecase "Rechercher fiche" as S2
+    usecase "Ouvrir admission" as S3
+    usecase "Saisir prestations" as S4
+    usecase "Suivre facturation" as S5
+    usecase "Admin à la sortie\n(transfert)" as S6
+    S1 -[hidden]down- S2
+    S2 -[hidden]down- S3
+    S3 -[hidden]down- S4
+    S4 -[hidden]down- S5
+    S5 -[hidden]down- S6
+  }
+  SAA -right-> S1
+}
+
+together {
+  actor "Infirmier" as INF2
+  rectangle " " as L4 #FCE7F3 {
+    usecase "Dossier hospitalisé" as I1
+    usecase "Pancarte & soins" as I2
+    I1 -[hidden]down- I2
+  }
+  INF2 -right-> I1
+}
+
+' ── Couloir Médecin ─────────────────────────────────────────────────────────
+together {
+  actor "Médecin" as MED
+  rectangle " " as L3 #FEF3C7 {
+    usecase "Examiner patient" as M1
+    usecase "Ordonnance / examens" as M2
+    usecase "Prescrire transfert" as M3
+    usecase "Imprimer documents" as M4
+    usecase "CRH de sortie" as M5
+    M1 -[hidden]down- M2
+    M2 -[hidden]down- M3
+    M3 -[hidden]down- M4
+    M4 -[hidden]down- M5
+  }
+  MED -right-> M1
+}
+
+' ── Couloir Régisseur ───────────────────────────────────────────────────────
+together {
+  actor "Régisseur" as REG
+  rectangle " " as L6 #FFF7ED {
+    usecase "Encaisser" as R1
+    usecase "Transferts caisse" as R2
+    usecase "Remboursements" as R3
+    usecase "Consulter facturation" as R4
+    R1 -[hidden]down- R2
+    R2 -[hidden]down- R3
+    R3 -[hidden]down- R4
+  }
+  REG -right-> R1
+}
+
+' ── Couloir Infirmier chef ────────────────────────────────────────────────────
+together {
+  actor "Infirmier\nchef" as IC
+  rectangle " " as L5 #EDE9FE {
+    usecase "Entrées / sorties" as C1
+    usecase "Chambres & lits" as C2
+    usecase "Mouvements séjour" as C3
+    usecase "Sortie administrative" as C4
+    C1 -[hidden]down- C2
+    C2 -[hidden]down- C3
+    C3 -[hidden]down- C4
+  }
+  IC -right-> C1
+}
+
+' ── Couloir Parc Auto ─────────────────────────────────────────────────────────
+together {
+  actor "Parc\nAuto" as GPA
+  rectangle " " as L7 #F1F5F9 {
+    usecase "Flotte & missions" as P1
+    usecase "Notifications transfert" as P2
+    usecase "Affecter véhicule" as P3
+    usecase "Suivre mission" as P4
+    P1 -[hidden]down- P2
+    P2 -[hidden]down- P3
+    P3 -[hidden]down- P4
+  }
+  GPA -right-> P1
+}
+
+' ── Couloir Administration ──────────────────────────────────────────────────
+together {
+  actor "Admin\nlocal" as AL
+  actor "Admin\nnational" as AN
+  rectangle " " as L9 #ECFDF5 {
+    usecase "Gérer utilisateurs HP" as A1
+    usecase "Superviser parcours SIH" as A2
+    usecase "Référentiel établissements" as A3
+    usecase "Admins locaux" as A4
+    usecase "Sélection HP / users" as A5
+    A1 -[hidden]down- A2
+    A2 -[hidden]down- A3
+    A3 -[hidden]down- A4
+    A4 -[hidden]down- A5
+  }
+  AN -up-|> AL
+  AL -right-> A1
+  AN -right-> A3
+}
+
+L2 -[hidden]right- L3
+L3 -[hidden]right- L6
+L6 -[hidden]right- L4
+L4 -[hidden]right- L5
+L5 -[hidden]right- L7
+L7 -[hidden]right- L9
+
+note as NTRANS
+  **Transfert** : Médecin (M3) → Parc Auto (P3–P4, notif.)
+  Admin SAA à la sortie (S6)
+end note
+NTRANS .. L3
+NTRANS .. L7
+NTRANS .. L2
+
+@enduml
+
+
+@startuml UC_Global_Circuit_Transfert
+' =============================================================================
+' VUE 3 — Circuit transfert seul (1 slide, très lisible)
+' =============================================================================
+
+title Circuit transfert inter-établissement
+
+left to right direction
+skinparam linetype ortho
+skinparam actorStyle awesome
+skinparam defaultFontSize 12
+
+actor "Médecin" as MED
+actor "Gestionnaire\nParc Auto" as GPA
+actor "Agent de\nsaisie" as SAA
+
+rectangle "Transfert inter-établissement" #FEE2E2 {
+  usecase "① Prescrire\nle transfert" as T1
+  usecase "② Affecter ambulance\net suivre mission" as T2
+  usecase "③ Notification\n(marquer lu)" as T3
+  usecase "④ Admin transfert\n(sortie patient)" as T4
+  T1 -right-> T2 : puis
+  T2 -right-> T3 : puis
+  T3 -right-> T4 : à la sortie
+}
+
+MED -down-> T1
+GPA -down-> T2
+GPA -down-> T3
+SAA -down-> T4
+
+@enduml
+
+
+@startuml UC_Global_Hierarchie_Roles
+top to bottom direction
+skinparam actorStyle awesome
+skinparam linetype ortho
+title Hiérarchie des rôles
+
+package "Métier" {
+  actor "Infirmier" as INF
+  actor "Infirmier chef" as IC
+  IC -up-|> INF
+  actor "Médecin" as MED
+  actor "Agent de saisie" as SAA
+  actor "Régisseur" as REG
+  actor "Gestionnaire Parc Auto" as GPA
+}
+
+package "Administration" {
+  actor "Admin local\n(tous rôles + users HP)" as AL
+  actor "Admin national\n(+ établissements)" as AN
+  AN -up-|> AL
+}
+
+@enduml

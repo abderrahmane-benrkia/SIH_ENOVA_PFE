@@ -1,0 +1,134 @@
+@page "/mod/avis-specialises"
+@attribute [Authorize(Roles = Rbac.DossierConsultationModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Services.Consultations
+
+@inject DoctorConsultationService ConsultationService
+@inject AuthenticationStateProvider AuthState
+
+<PageTitle>Avis spécialisés — Esanté Maroc</PageTitle>
+
+<section class="consult-list" aria-labelledby="avis-title">
+    <header class="pat-hero ds-fade-in">
+        <p class="pat-hero__kicker">Dossier de consultation</p>
+        <h1 id="avis-title" class="pat-hero__title">Avis spécialisés</h1>
+        <p class="pat-hero__lead">Orientations et demandes d’avis saisies lors des consultations.</p>
+    </header>
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger border-0 shadow-sm">@_error</div>
+    }
+    @if (!string.IsNullOrEmpty(_message))
+    {
+        <div class="alert alert-success border-0 shadow-sm">@_message</div>
+    }
+
+    <div class="card border-0 shadow-sm consult-list__card">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 consult-table">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Date</th>
+                            <th>Patient</th>
+                            <th>Admission</th>
+                            <th>Diagnostic</th>
+                            <th>Avis / orientation</th>
+                            <th>Suivi</th>
+                            <th class="text-end">Dossier</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (_loading)
+                        {
+                            <tr><td colspan="7" class="text-center py-4 text-secondary">Chargement…</td></tr>
+                        }
+                        else if (_rows.Count == 0)
+                        {
+                            <tr><td colspan="7" class="text-center py-4 text-secondary">Aucune demande d’avis spécialisée enregistrée pour le moment.</td></tr>
+                        }
+                        else
+                        {
+                            @foreach (var r in _rows)
+                            {
+                                <tr>
+                                    <td class="text-nowrap small">@r.ConsultedAtUtc.ToLocalTime().ToString("g")</td>
+                                    <td class="fw-semibold">@r.PatientName</td>
+                                    <td><code>@r.AdmissionNumber</code></td>
+                                    <td>@r.Diagnostic</td>
+                                    <td>
+                                        <div>@r.DecisionNotes</div>
+                                        <small class="text-secondary">@Display(r.RequestedServiceName) @Display(r.RequestedDoctorName)</small>
+                                    </td>
+                                    <td style="min-width: 280px;">
+                                        <span class="badge text-bg-info">@r.Status</span>
+                                        <textarea class="form-control form-control-sm mt-2" rows="2" @bind="_responseDrafts[r.Id]" placeholder="Réponse spécialiste"></textarea>
+                                        <button type="button" class="btn btn-sm btn-outline-success mt-2" @onclick="() => SaveResponseAsync(r.Id)">Enregistrer réponse</button>
+                                    </td>
+                                    <td class="text-end">
+                                        <a class="btn btn-sm btn-outline-primary" href="@($"/mod/dossier-consultation/consultation/{r.AdmissionId}")">Ouvrir</a>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
+<style>
+    .consult-list__card { border-radius: 14px; overflow: hidden; }
+    .consult-table thead th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; border-bottom-width: 1px; }
+    .consult-table td { vertical-align: middle; padding-top: 0.85rem; padding-bottom: 0.85rem; }
+</style>
+
+@code {
+    private bool _loading = true;
+    private string? _error;
+    private string? _message;
+    private List<ClinicalAvisDto> _rows = new();
+    private Dictionary<int, string?> _responseDrafts = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            _rows = (await ConsultationService.ListRecentAvisSpecialisesAsync(state.User)).ToList();
+            _responseDrafts = _rows.ToDictionary(r => r.Id, r => r.Response);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task SaveResponseAsync(int id)
+    {
+        _error = null;
+        _message = null;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var (ok, err) = await ConsultationService.UpdateAvisResponseAsync(id, _responseDrafts.GetValueOrDefault(id), state.User);
+        if (!ok)
+        {
+            _error = err;
+            return;
+        }
+
+        _message = "Réponse spécialiste enregistrée.";
+        _rows = (await ConsultationService.ListRecentAvisSpecialisesAsync(state.User)).ToList();
+        _responseDrafts = _rows.ToDictionary(r => r.Id, r => r.Response);
+    }
+
+    private static string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value.Trim();
+}

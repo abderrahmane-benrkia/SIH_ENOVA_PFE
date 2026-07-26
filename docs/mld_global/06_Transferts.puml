@@ -1,0 +1,159 @@
+@startuml
+top to bottom direction
+skinparam shadowing false
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  FontSize 8
+}
+
+title MLD - Domaine 6 : Transferts inter-etablissements (5 tables SQL Server)
+
+class "Patients" as PAT <<Table>> { **Id** : INT <<PK>> }
+class "Etablissements" as ETAB <<Table>> { **Id** : INT <<PK>> }
+class "PatientAdmissions" as ADM <<Table>> { **Id** : INT <<PK>> }
+class "HospitalStays" as SEJ <<Table>> { **Id** : INT <<PK>> }
+class "ServiceHospitals" as SVC <<Table>> { **Id** : INT <<PK>> }
+class "Users" as USR <<Table>> { **Id** : INT <<PK>> }
+class "Vehicles" as VEH <<Table>> { **Id** : INT <<PK>> }
+class "VehicleMissions" as MIS <<Table>> { **Id** : INT <<PK>> }
+
+class "PatientInterEtabTransfers" as TRT <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  PatientId : INT <<FK>> NOT NULL
+  PatientDisplayName : NVARCHAR(160) NULL
+  PatientCinSnapshot : NVARCHAR(20) NULL
+  OriginEtablissementId : INT <<FK>> NOT NULL
+  DestinationEtablissementId : INT <<FK>> NOT NULL
+  DestinationServiceHospitalId : INT <<FK>> NULL
+  OriginAdmissionId : INT <<FK>> NULL
+  OriginHospitalStayId : INT <<FK>> NULL
+  DestinationAdmissionId : INT <<FK>> NULL
+  VehicleMissionId : INT <<FK>> NULL
+  Reason : NVARCHAR(500) NOT NULL
+  ClinicalSummary : NVARCHAR(2000) NULL
+  UrgencyLevel : NVARCHAR(20) NOT NULL
+  Status : NVARCHAR(40) NOT NULL
+  InitiatedAtUtc : DATETIME2 NOT NULL
+  UpdatedAtUtc : DATETIME2 NULL
+  InitiatedByUserId : INT <<FK>> NULL
+  ValidationRequestedAtUtc : DATETIME2 NULL
+  ValidationRequestedByUserId : INT <<FK>> NULL
+  DecisionAtUtc : DATETIME2 NULL
+  DecisionByUserId : INT <<FK>> NULL
+  DecisionNotes : NVARCHAR(1000) NULL
+  RefusalReason : NVARCHAR(1000) NULL
+  MissionCreatedByUserId : INT <<FK>> NULL
+  ReceivedAtUtc : DATETIME2 NULL
+  ReceivedByUserId : INT <<FK>> NULL
+  DestinationNotifiedAtUtc : DATETIME2 NULL
+  DispatchedAtUtc : DATETIME2 NULL
+  ExpectedArrivalAtUtc : DATETIME2 NULL
+  SimulationMarker : NVARCHAR(80) NULL
+  --
+  UK (SimulationMarker) filtre non NULL
+  IDX (OriginAdmissionId, Status)
+  FK PatientId RESTRICT
+  FK OriginEtablissementId RESTRICT
+  FK DestinationEtablissementId RESTRICT
+  FK VehicleMissionId NO ACTION
+}
+
+class "InterEtabTransferAmbulanceSheets" as FAM <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  TransferId : INT <<FK>> NOT NULL
+  ParamedicName : NVARCHAR(120) NOT NULL
+  ParamedicMatricule : NVARCHAR(40) NULL
+  DriverName : NVARCHAR(120) NOT NULL
+  VehicleId : INT <<FK>> NULL
+  Priority : NVARCHAR(20) NOT NULL
+  VitalSignsAtDeparture : NVARCHAR(500) NULL
+  EquipmentOnBoard : NVARCHAR(500) NULL
+  TransportInstructions : NVARCHAR(1000) NULL
+  PickupLocation : NVARCHAR(200) NOT NULL
+  DepartureTimeUtc : DATETIME2 NULL
+  EstimatedArrivalUtc : DATETIME2 NULL
+  TransportObservations : NVARCHAR(2000) NULL
+  CompletedAtUtc : DATETIME2 NULL
+  CompletedByUserId : INT <<FK>> NULL
+  --
+  UK (TransferId)
+  FK TransferId CASCADE
+  FK VehicleId NO ACTION
+}
+
+class "InterEtabTransferNurseSheets" as FIN <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  TransferId : INT <<FK>> NOT NULL
+  AccompanyingRole : NVARCHAR(40) NOT NULL
+  AccompanyingUserId : INT <<FK>> NULL
+  NurseName : NVARCHAR(120) NOT NULL
+  NurseMatricule : NVARCHAR(40) NULL
+  DiagnosisSummary : NVARCHAR(500) NULL
+  TreatmentInProgress : NVARCHAR(500) NULL
+  AllergiesAndAlerts : NVARCHAR(300) NULL
+  MonitoringDuringTransport : NVARCHAR(500) NULL
+  ClinicalHandoverNotes : NVARCHAR(2000) NULL
+  DestinationServiceContact : NVARCHAR(300) NULL
+  CompletedAtUtc : DATETIME2 NULL
+  CompletedByUserId : INT <<FK>> NULL
+  --
+  UK (TransferId)
+  FK TransferId CASCADE
+}
+
+class "InterEtabTransferAttachments" as PJ <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  TransferId : INT <<FK>> NOT NULL
+  Category : NVARCHAR(40) NOT NULL
+  Title : NVARCHAR(200) NOT NULL
+  FileName : NVARCHAR(260) NULL
+  RelativePath : NVARCHAR(300) NULL
+  CreatedAtUtc : DATETIME2 NOT NULL
+  CreatedByUserId : INT <<FK>> NULL
+  --
+  IDX TransferId
+  FK TransferId CASCADE
+}
+
+class "EtablissementNotifications" as NOTIF <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  DestinationEtablissementId : INT <<FK>> NOT NULL
+  OriginEtablissementId : INT <<FK>> NOT NULL
+  Type : NVARCHAR(40) NOT NULL
+  TargetModule : NVARCHAR(40) NOT NULL
+  TransferId : INT <<FK>> NULL
+  VehicleMissionId : INT <<FK>> NULL
+  Title : NVARCHAR(200) NOT NULL
+  Message : NVARCHAR(2000) NOT NULL
+  DispatchedAtUtc : DATETIME2 NULL
+  ExpectedArrivalAtUtc : DATETIME2 NULL
+  CreatedAtUtc : DATETIME2 NOT NULL
+  ReadAtUtc : DATETIME2 NULL
+  ReadByUserId : INT <<FK>> NULL
+  --
+  IDX (DestinationEtablissementId, ReadAtUtc, CreatedAtUtc)
+  FK DestinationEtablissementId RESTRICT
+  FK OriginEtablissementId RESTRICT
+  FK TransferId SET NULL
+  FK VehicleMissionId SET NULL
+}
+
+PAT "1" -- "0..*" TRT : PatientId
+ETAB "1" -- "0..*" TRT : OriginEtablissementId
+ETAB "1" -- "0..*" TRT : DestinationEtablissementId
+ADM "0..1" -- "0..*" TRT : OriginAdmissionId
+SEJ "0..1" -- "0..*" TRT : OriginHospitalStayId
+SVC "0..1" -- "0..*" TRT : DestinationServiceHospitalId
+MIS "0..1" -- "0..1" TRT : VehicleMissionId
+TRT "1" -- "0..1" FAM : TransferId
+TRT "1" -- "0..1" FIN : TransferId
+TRT "1" -- "0..*" PJ : TransferId
+VEH "0..1" -- "0..*" FAM : VehicleId
+ETAB "1" -- "0..*" NOTIF : DestinationEtablissementId
+TRT "0..1" -- "0..*" NOTIF : TransferId
+MIS "0..1" -- "0..*" NOTIF : VehicleMissionId
+
+@enduml

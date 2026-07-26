@@ -1,0 +1,277 @@
+@startuml DC_Noyau_Transversal_PFE
+
+left to right direction
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontSize 10
+skinparam packageStyle rectangle
+skinparam linetype ortho
+
+title Diagramme de Classes - Vue transversale PFE\n(Administration · Patient · Admission · Transfert · Parc Auto)\nCardinalités UML + méthodes métier
+
+legend bottom
+  Cardinalités : côté gauche = classe source, côté droit = classe cible
+  Ex. Patient "1" -- "0..*" Admission : un patient a 0 à n admissions
+  ServiceHospital = catalogue national (pas de FK Etablissement)
+endlegend
+
+package "Administration et Structures" #E8F4FD {
+
+  class Etablissement {
+    +Id : int
+    +Name : string
+    +Code : string
+    +City : string
+    +Type : string
+    +IsActive : bool
+    --
+    +EstActif() : bool
+    +Desactiver() : void
+  }
+
+  class ServiceHospital {
+    +Id : int
+    +Name : string
+    --
+    +GetLibelle() : string
+  }
+
+  class Doctor {
+    +Id : int
+    +UserId : int
+    +Specialty : string
+    +ServiceHospitalId : int
+    --
+    +GetDisplayName() : string
+    +AppartientAuService(serviceId: int) : bool
+  }
+}
+
+package "Patient et partage inter-etab" #E8F8F0 {
+
+  class Patient {
+    +Id : int
+    +Ipp : string
+    +Cin : string
+    +FirstName : string
+    +LastName : string
+    +EtablissementId : int
+    +BloodGroup : string
+    +Allergies : string
+    --
+    +GetFullName() : string
+    +GetAgeYears() : int
+  }
+
+  class PatientEstablishmentShare {
+    +Id : int
+    +PatientId : int
+    +EtablissementId : int
+    +LinkedAt : DateTime
+    +LinkedByUserId : int
+    --
+    +EstPartageValide() : bool
+  }
+
+  class PatientMedicalHistoryEntry {
+    +Id : int
+    +PatientId : int
+    +Category : string
+    +Title : string
+    +Details : string
+    +Status : string
+    --
+    +EstActif() : bool
+    +Resoudre() : void
+  }
+
+  class PatientClinicalRecord {
+    +Id : int
+    +PatientId : int
+    +RecordType : string
+    +Title : string
+    +Content : string
+    +SourceConsultationId : int
+    +SourceAdmissionId : int
+    --
+    +EstArchive() : bool
+    +GetResume() : string
+  }
+}
+
+package "Admission et facturation" #FFF8E8 {
+
+  class PatientAdmission {
+    +Id : int
+    +AdmissionNumber : string
+    +PatientId : int
+    +EtablissementId : int
+    +ServiceHospitalId : int
+    +TreatingDoctorId : int
+    +PrescriberDoctorId : int
+    +AdmissionStatus : string
+    +PaymentStatus : string
+    +TotalGlobal : decimal
+    --
+    +EstCloturee() : bool
+    +MettreAJourStatutConsultation(statut: string) : void
+  }
+
+  class AdmissionPrestation {
+    +Id : int
+    +PatientAdmissionId : int
+    +PrestationCatalogId : int
+    +Quantity : int
+    +UnitPrice : decimal
+    --
+    +CalculerMontantLigne() : decimal
+  }
+
+  class Consultation {
+    +Id : int
+    +PatientAdmissionId : int
+    +DoctorId : int
+    +Motif : string
+    +Diagnostic : string
+    +DecisionCode : string
+    --
+    +EnregistrerDiagnostic(diagnostic: string) : void
+    +EstTerminee() : bool
+  }
+
+  class Facture {
+    +Id : int
+    +FactureNumber : string
+    +PatientAdmissionId : int
+    +TotalGlobal : decimal
+    +Status : string
+    --
+    +CalculerTotaux() : decimal
+    +MarquerImprimee() : void
+  }
+}
+
+package "Transfert inter-etablissements" #FEF9C3 {
+
+  class PatientInterEtabTransfer {
+    +Id : int
+    +PatientId : int
+    +OriginEtablissementId : int
+    +DestinationEtablissementId : int
+    +DestinationServiceHospitalId : int
+    +OriginAdmissionId : int
+    +DestinationAdmissionId : int
+    +VehicleMissionId : int
+    +Reason : string
+    +UrgencyLevel : string
+    +Status : string
+    +RefusalReason : string
+    --
+    +Accepter() : void
+    +Refuser(motif: string) : void
+  }
+
+  class EtablissementNotification {
+    +Id : int
+    +TransferId : int
+    +OriginEtablissementId : int
+    +DestinationEtablissementId : int
+    +Type : string
+    +Title : string
+    +Message : string
+    +ReadAtUtc : DateTime
+    --
+    +EstLue() : bool
+    +MarquerCommeLue(userId: int) : void
+  }
+}
+
+package "Parc automobile et transport" #E0F2FE {
+
+  class Vehicle {
+    +Id : int
+    +EtablissementId : int
+    +Matricule : string
+    +Type : string
+    +Brand : string
+    +Status : string
+    +Kilometrage : int
+    --
+    +EstDisponible() : bool
+    +MettreEnMaintenance() : void
+  }
+
+  class VehicleMission {
+    +Id : int
+    +VehicleId : int
+    +PatientId : int
+    +OriginEtablissementId : int
+    +DestinationEtablissementId : int
+    +DriverName : string
+    +Priority : string
+    +Status : string
+    +DepartureDate : DateTime
+    +ReturnDate : DateTime
+    --
+    +Demarrer(departKm: int) : void
+    +Cloturer(retourKm: int) : void
+  }
+}
+
+' --- Administration ---
+Etablissement "1" -- "1..*" Patient : proprietaire >
+ServiceHospital "1" -- "0..*" Doctor : rattache >
+ServiceHospital "1" -- "0..*" PatientAdmission : accueille >
+
+' --- Patient et partage ---
+Patient "1" *-- "0..*" PatientEstablishmentShare : partage >
+Etablissement "1" -- "0..*" PatientEstablishmentShare : recoit >
+Patient "1" *-- "0..*" PatientMedicalHistoryEntry : possede >
+Patient "1" *-- "0..*" PatientClinicalRecord : possede >
+
+' --- Admission et facturation ---
+Patient "1" *-- "0..*" PatientAdmission : a >
+Etablissement "1" -- "0..*" PatientAdmission : enregistre >
+Doctor "0..1" -- "0..*" PatientAdmission : traite >
+Doctor "0..1" -- "0..*" PatientAdmission : prescrit >
+PatientAdmission "1" *-- "0..*" AdmissionPrestation : contient >
+PatientAdmission "1" *-- "0..*" Consultation : genere >
+Doctor "1" -- "0..*" Consultation : realise >
+Consultation "0..1" -- "0..*" PatientClinicalRecord : produit >
+PatientAdmission "0..1" -- "0..*" PatientClinicalRecord : source >
+PatientAdmission "1" -- "0..*" Facture : facture >
+
+' --- Transfert inter-etablissements ---
+Patient "1" *-- "0..*" PatientInterEtabTransfer : origine >
+Etablissement "1" -- "0..*" PatientInterEtabTransfer : emet >
+Etablissement "1" -- "0..*" PatientInterEtabTransfer : recoit >
+PatientAdmission "0..1" -- "0..*" PatientInterEtabTransfer : admission origine >
+PatientAdmission "0..1" -- "0..*" PatientInterEtabTransfer : admission destination >
+PatientInterEtabTransfer "0..1" -- "0..1" VehicleMission : necessite >
+PatientInterEtabTransfer "1" -- "0..*" EtablissementNotification : genere >
+
+' --- Parc automobile ---
+Etablissement "1" -- "0..*" Vehicle : possede >
+Vehicle "1" *-- "0..*" VehicleMission : affecte >
+Patient "0..1" -- "0..*" VehicleMission : transporte >
+
+note right of ServiceHospital
+  Catalogue de services partage
+  (pas de FK EtablissementId).
+  L isolation HP passe par User.EtablissementId
+  et PatientAdmission.EtablissementId.
+end note
+
+note right of Doctor
+  Lie a User via UserId.
+  Visible uniquement dans le HP
+  de l utilisateur (EtablissementId).
+end note
+
+note bottom of PatientInterEtabTransfer
+  Cardinalite 0..1 vers VehicleMission :
+  un transfert peut declencher au plus
+  une mission ambulance a la fois.
+end note
+
+@enduml

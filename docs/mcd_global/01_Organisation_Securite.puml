@@ -1,0 +1,130 @@
+@startuml
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 9
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+
+title MCD - Domaine 1 : Organisation et Sécurité
+
+entity ETABLISSEMENT {
+  * Id : ENTIER <<PK>>
+  --
+  Nom : TEXTE(200)
+  Code : TEXTE(50)
+  Ville : TEXTE(120)
+  Type : TEXTE(80)
+  Adresse : TEXTE(300)
+  Telephone : TEXTE(40)
+  EstActif : BOOLEEN
+  EstSupprime : BOOLEEN
+  DateSuppression : DATE_HEURE
+}
+
+entity SERVICE_HOSPITALIER {
+  * Id : ENTIER <<PK>>
+  --
+  Nom : TEXTE(120)
+}
+
+entity UNITE_HOSPITALIERE {
+  * Id : ENTIER <<PK>>
+  --
+  o ServiceHospitalId : ENTIER <<FK>>
+  Nom : TEXTE(120)
+}
+
+entity ROLE {
+  * Id : ENTIER <<PK>>
+  --
+  Nom : TEXTE(50)
+}
+
+entity MODULE {
+  * Id : ENTIER <<PK>>
+  --
+  Nom : TEXTE(200)
+  Route : TEXTE(300)
+}
+
+entity UTILISATEUR {
+  * Id : ENTIER <<PK>>
+  --
+  NomUtilisateur : TEXTE(50)
+  HashMotDePasse : TEXTE(400)
+  Prenom : TEXTE(80)
+  Nom : TEXTE(80)
+  NomComplet : TEXTE(200)
+  Cin : TEXTE(20)
+  Email : TEXTE(200)
+  Telephone : TEXTE(40)
+  o RoleId : ENTIER <<FK>>
+  o ServiceHospitalId : ENTIER <<FK>>
+  o UniteHospitaliereId : ENTIER <<FK>>
+  o EtablissementId : ENTIER <<FK>>
+  EstActif : BOOLEEN
+  DoitChangerMotDePasse : BOOLEEN
+  DateChangementMotDePasse : DATE_HEURE
+  DateExpiration : DATE_HEURE
+  DateCreation : DATE_HEURE
+}
+
+entity MEDECIN {
+  * Id : ENTIER <<PK>>
+  --
+  UtilisateurId : ENTIER <<FK>>
+  Specialite : TEXTE(120)
+  o ServiceHospitalId : ENTIER <<FK>>
+}
+
+entity ASSIGNATION_ROLE_MODULE {
+  * Id : ENTIER <<PK>>
+  --
+  RoleId : ENTIER <<FK>>
+  ModuleId : ENTIER <<FK>>
+}
+
+entity ASSIGNATION_UTILISATEUR_MODULE {
+  * Id : ENTIER <<PK>>
+  --
+  UtilisateurId : ENTIER <<FK>>
+  ModuleId : ENTIER <<FK>>
+  EstActif : BOOLEEN
+  DateAssignation : DATE_HEURE
+  o AssigneParUtilisateurId : ENTIER <<FK>>
+}
+
+entity HISTORIQUE_CONNEXION {
+  * Id : ENTIER <<PK>>
+  --
+  UtilisateurId : ENTIER <<FK>>
+  DateConnexion : DATE_HEURE
+  AdresseIP : TEXTE(64)
+}
+
+entity JOURNAL_AUDIT {
+  * Id : ENTIER <<PK>>
+  --
+  UtilisateurId : ENTIER <<FK>>
+  Action : TEXTE(500)
+  DateAction : DATE_HEURE
+}
+
+ETABLISSEMENT |o--o{ UTILISATEUR : emploie
+ROLE ||--o{ UTILISATEUR : possede
+SERVICE_HOSPITALIER ||--o{ UNITE_HOSPITALIERE : comporte
+SERVICE_HOSPITALIER |o--o{ UTILISATEUR : affecte
+UNITE_HOSPITALIERE |o--o{ UTILISATEUR : rattache
+UTILISATEUR ||--|| MEDECIN : est
+SERVICE_HOSPITALIER ||--o{ MEDECIN : exerce
+ROLE ||--o{ ASSIGNATION_ROLE_MODULE : autorise
+MODULE ||--o{ ASSIGNATION_ROLE_MODULE : concerne
+UTILISATEUR ||--o{ ASSIGNATION_UTILISATEUR_MODULE : accorde
+MODULE ||--o{ ASSIGNATION_UTILISATEUR_MODULE : accorde
+UTILISATEUR ||--o{ HISTORIQUE_CONNEXION : trace
+UTILISATEUR ||--o{ JOURNAL_AUDIT : enregistre
+
+@enduml

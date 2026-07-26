@@ -1,0 +1,106 @@
+<div class="hos-panel hos-eval-enova">
+    <div class="hos-panel__head">
+        <h2 class="hos-panel__title">Évaluation initiale du patient</h2>
+        @if (CanEdit)
+        {
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-danger" @onclick="OnQuit">Quitter</button>
+                <button type="button" class="btn btn-sm btn-primary" @onclick="OnSave" disabled="@Saving">@(Step < TotalSteps ? $"Suivant {Step}/{TotalSteps}" : "Enregistrer")</button>
+            </div>
+        }
+    </div>
+
+    <section class="hos-eval-section">
+        <h3 class="hos-eval-section__title">Respiration</h3>
+        <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="hos-eval-resp" @bind="RespirationAutonomy" disabled="@(!CanEdit)" />
+            <label class="form-check-label" for="hos-eval-resp">Autonomie</label>
+        </div>
+    </section>
+
+    <section class="hos-eval-section">
+        <h3 class="hos-eval-section__title">Mesures</h3>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label small" for="hos-eval-weight">Poids (Kg)</label>
+                <input id="hos-eval-weight" type="number" step="0.1" class="form-control form-control-sm" @bind="WeightKg" disabled="@(!CanEdit)" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small" for="hos-eval-height">Taille (cm)</label>
+                <input id="hos-eval-height" type="number" step="1" class="form-control form-control-sm" @bind="HeightCm" disabled="@(!CanEdit)" />
+            </div>
+        </div>
+    </section>
+
+    <section class="hos-eval-section">
+        <h3 class="hos-eval-section__title">Alimentation</h3>
+        <div class="d-flex flex-wrap gap-3 mb-2">
+            @foreach (var opt in AutonomyOptions)
+            {
+                <label class="form-check">
+                    <input class="form-check-input" type="radio" name="hos-food-auto" checked="@(FoodAutonomy == opt)" disabled="@(!CanEdit)"
+                           @onchange="() => FoodAutonomy = opt" />
+                    <span class="form-check-label">@opt</span>
+                </label>
+            }
+        </div>
+        <div class="d-flex flex-wrap gap-3 mb-2">
+            <label class="form-check"><input class="form-check-input" type="checkbox" @bind="DentalProsthesis" disabled="@(!CanEdit)" /> Prothèse dentaire</label>
+            <label class="form-check"><input class="form-check-input" type="checkbox" @bind="HasDiet" disabled="@(!CanEdit)" /> Régime</label>
+        </div>
+        @if (HasDiet)
+        {
+            <label class="form-label small" for="hos-eval-diet">Descriptif régime</label>
+            <textarea id="hos-eval-diet" class="form-control form-control-sm" rows="3" @bind="DietDescription" disabled="@(!CanEdit)"></textarea>
+        }
+    </section>
+
+    <section class="hos-eval-section">
+        <h3 class="hos-eval-section__title">Allergie</h3>
+        <div class="form-check form-switch mb-2">
+            <input class="form-check-input" type="checkbox" id="hos-eval-allergy" @bind="HasAllergy" disabled="@(!CanEdit)" />
+            <label class="form-check-label" for="hos-eval-allergy">Allergie</label>
+        </div>
+        @if (HasAllergy)
+        {
+            <div class="d-flex flex-wrap gap-3">
+                <label class="form-check"><input class="form-check-input" type="checkbox" @bind="AllergyFood" disabled="@(!CanEdit)" /> Alimentaire</label>
+                <label class="form-check"><input class="form-check-input" type="checkbox" @bind="AllergyDrug" disabled="@(!CanEdit)" /> Médicament / dispositif</label>
+                <label class="form-check"><input class="form-check-input" type="checkbox" @bind="AllergyIodine" disabled="@(!CanEdit)" /> Iode</label>
+            </div>
+        }
+    </section>
+</div>
+
+@code {
+  private static readonly string[] AutonomyOptions = ["Autonome", "Aide totale", "Aide partielle"];
+
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public bool Saving { get; set; }
+    [Parameter] public int Step { get; set; } = 1;
+    [Parameter] public int TotalSteps { get; set; } = 2;
+    [Parameter] public bool RespirationAutonomy { get; set; }
+    [Parameter] public EventCallback<bool> RespirationAutonomyChanged { get; set; }
+    [Parameter] public decimal? WeightKg { get; set; }
+    [Parameter] public EventCallback<decimal?> WeightKgChanged { get; set; }
+    [Parameter] public decimal? HeightCm { get; set; }
+    [Parameter] public EventCallback<decimal?> HeightCmChanged { get; set; }
+    [Parameter] public string FoodAutonomy { get; set; } = "Autonome";
+    [Parameter] public EventCallback<string> FoodAutonomyChanged { get; set; }
+    [Parameter] public bool DentalProsthesis { get; set; }
+    [Parameter] public EventCallback<bool> DentalProsthesisChanged { get; set; }
+    [Parameter] public bool HasDiet { get; set; }
+    [Parameter] public EventCallback<bool> HasDietChanged { get; set; }
+    [Parameter] public string DietDescription { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> DietDescriptionChanged { get; set; }
+    [Parameter] public bool HasAllergy { get; set; }
+    [Parameter] public EventCallback<bool> HasAllergyChanged { get; set; }
+    [Parameter] public bool AllergyFood { get; set; }
+    [Parameter] public EventCallback<bool> AllergyFoodChanged { get; set; }
+    [Parameter] public bool AllergyDrug { get; set; }
+    [Parameter] public EventCallback<bool> AllergyDrugChanged { get; set; }
+    [Parameter] public bool AllergyIodine { get; set; }
+    [Parameter] public EventCallback<bool> AllergyIodineChanged { get; set; }
+    [Parameter] public EventCallback OnSave { get; set; }
+    [Parameter] public EventCallback OnQuit { get; set; }
+}

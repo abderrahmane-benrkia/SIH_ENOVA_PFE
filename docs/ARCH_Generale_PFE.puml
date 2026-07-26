@@ -1,0 +1,105 @@
+@startuml ARCH_Generale_PFE
+' Architecture Générale — SIH eSanté Maroc (SIH_ENOVA_PFE)
+' Source : Program.cs, .csproj, ApplicationDbContext — .NET 8 Blazor Server
+' Format : A4 paysage — rapport PFE
+
+left to right direction
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 40
+skinparam ranksep 35
+skinparam defaultFontSize 10
+skinparam componentStyle rectangle
+
+title Architecture Générale — SIH eSanté Maroc\n(Blazor Server · .NET 8 · Cookie Auth · EF Core · SQL Server)
+
+actor "Utilisateurs\n(8 rôles métier)" as Users
+note right of Users
+  AdminNational, AdminLocal
+  Administratif (SAA)
+  Regisseur, Medecin
+  InfirmierChef, Infirmier
+  Pharmacien
+end note
+
+node "Navigateur Web" as Browser {
+  [Interface utilisateur\n(HTML / CSS / JS)]
+}
+
+cloud "Réseau HTTPS" as Net
+
+package "SIH_ENOVA_PFE\n(ASP.NET Core — Blazor Server)" as App #F8FAFC {
+
+  component "Program.cs\nPoint d'entrée · DI · Middleware" as Entry #E8F4FD
+
+  together {
+    package "Présentation Blazor" as UI #FFFFFF {
+      component "Components/\nApp.razor · Routes.razor" as Shell
+      component "Pages/\n68 pages .razor" as Pages
+      component "Components/\ncomposants partagés" as Comp
+      component "wwwroot/\ncss · js · images" as Www
+    }
+
+    package "Sécurité" as Sec #FFF8E8 {
+      component "Cookie Authentication\n/auth/login · /auth/logout" as Auth
+      component "Security/\nRbac · AppClaims · Policies" as Rbac
+      component "Middleware HTTP\nmot de passe · agent SAA" as Mid
+    }
+  }
+
+  package "Services Métier\n(Scoped — 15 dossiers)" as Svc #E8FDF5 {
+    component "Admin · Auth · Menu" as SvcCore
+    component "Patients · Admissions" as SvcPat
+    component "Billing · Consultations" as SvcBill
+    component "Hospitalisation · Transfers" as SvcHosp
+    component "ParkAuto · Prestations · Profile" as SvcOther
+  }
+
+  package "Accès aux données" as Data #F5F0FF {
+    component "IDbContextFactory\n<ApplicationDbContext>" as Factory
+    component "ApplicationDbContext\n50 DbSets · Models/" as Ctx
+  }
+
+  component "API minimales\nPDF facture / quittance\nprofil utilisateur" as Api #F0F0F0
+}
+
+database "SQL Server\nSIH_ENOVA_PFE_DB" as DB #E8F4FD
+
+' ── Flux principaux ──────────────────────────────────────────────────────────
+
+Users --> Browser : authentification\nnavigation métier
+Browser <--> Net : requêtes HTTP\n+ circuit Blazor (SignalR)
+Net <--> Entry
+
+Entry --> Shell : routage Blazor\nInteractiveServer
+Shell --> Pages
+Pages --> Comp : composition UI
+Pages ..> Www : ressources statiques\n(UseStaticFiles)
+
+Pages --> Auth : accès protégé\n[Authorize]
+Auth --> Rbac : rôles · modules\nclaims session
+Entry --> Mid : contrôle HTTP\navant pages
+
+Pages --> Svc : @inject services\n(appels métier)
+Api --> Svc : rendu PDF\n(RegieService, etc.)
+Entry --> Api
+
+SvcCore --> Factory
+SvcPat --> Factory
+SvcBill --> Factory
+SvcHosp --> Factory
+SvcOther --> Factory
+
+Factory --> Ctx : CreateDbContextAsync()
+Ctx --> DB : EF Core 8\nUseSqlServer()
+
+legend bottom left
+  |= Couche |= Rôle |
+  | Présentation | Pages .razor + composants Blazor Server |
+  | Sécurité | Cookie auth, RBAC, middleware AgentHttpAccess |
+  | Services | Logique métier injectée (Scoped) |
+  | Données | ApplicationDbContext via DbContextFactory |
+  | Persistance | SQL Server (connection string DefaultConnection) |
+endlegend
+
+@enduml

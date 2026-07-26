@@ -1,0 +1,187 @@
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Services.Billing
+@using SIH_ENOVA_PFE.Services.Ui
+@implements IAsyncDisposable
+@inject ModalDragInterop ModalPortal
+
+@if (IsOpen && Detail is not null)
+{
+    <div @ref="_overlayRef" class="app-modal-overlay admin-modal-scope" tabindex="-1" role="dialog" aria-modal="true">
+        <button type="button" class="app-modal-backdrop" aria-label="Fermer" @onclick="Close"></button>
+        <div @ref="_modalRootRef" class="app-modal-root admin-modal-content app-modal-root--admin-form reg-enc-modal" @onclick:stopPropagation="true">
+            <header class="app-modal-header admin-modal-header">
+                <div>
+                    <h2 class="admin-modal-title">Encaissement de @Detail.PatientName.ToUpperInvariant()</h2>
+                    <p class="admin-modal-sub">@Detail.FactureNumber · Reste patient @Detail.RemainingPatient.ToString("N2") DH</p>
+                </div>
+                <button type="button" class="btn-close" aria-label="Fermer" @onclick="Close"></button>
+            </header>
+            <div class="app-modal-body admin-modal-body">
+                @if (!string.IsNullOrWhiteSpace(ServerError))
+                {
+                    <div class="alert alert-danger py-2 small mb-3" role="alert">@ServerError</div>
+                }
+
+                <div class="reg-enc-modal__totals">
+                    <div><span>Total</span><strong>@Detail.TotalGlobal.ToString("N2")</strong></div>
+                    <div class="reg-enc-modal__remain"><span>Le reste à payer</span><strong>@Detail.RemainingPatient.ToString("N2")</strong></div>
+                    <div><span>La part patient</span><strong>@Detail.TotalPatient.ToString("N2")</strong></div>
+                    <div><span>La part organisme</span><strong>@Detail.TotalOrganisme.ToString("N2")</strong></div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <label class="form-label">Facture</label>
+                        <div class="d-flex gap-2">
+                            <input class="form-control" readonly value="@Detail.FactureNumber" />
+                            <a class="btn btn-outline-secondary" href="@PdfHref" target="_blank" rel="noopener" title="Voir la facture PDF">PDF</a>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Type d'encaissement</label>
+                        <input class="form-control" readonly value="@EncaissementCollectionTypes.Reglement" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Mode de règlement</label>
+                        <select class="form-select" @bind="_method">
+                            @foreach (var m in PaymentMethods.All)
+                            {
+                                <option value="@m">@m</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Montant</label>
+                        <input type="number" step="0.01" min="0" class="form-control" @bind="_amount" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Rubrique</label>
+                        <input class="form-control" @bind="_rubrique" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Caisse</label>
+                        <select class="form-select" @bind="_caisse">
+                            @foreach (var c in RegieCashRegisters.All)
+                            {
+                                <option value="@c">@c</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Référence</label>
+                        <input class="form-control" @bind="_reference" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Observation</label>
+                        <textarea class="form-control" rows="3" @bind="_observation"></textarea>
+                    </div>
+                </div>
+            </div>
+            <footer class="app-modal-footer admin-modal-footer">
+                <button type="button" class="btn btn-outline-secondary" @onclick="Close" disabled="@_busy">Annuler</button>
+                <button type="button" class="btn btn-primary px-4 ms-auto" disabled="@_busy" @onclick="SubmitAsync">
+                    @if (_busy)
+                    {
+                        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                    }
+                    Encaisser
+                </button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public FactureDetailDto? Detail { get; set; }
+    [Parameter] public int? EncaissementId { get; set; }
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public string? ServerError { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<RegieEncaissementSaveCommand> OnSave { get; set; }
+
+    private ElementReference _overlayRef;
+    private ElementReference _modalRootRef;
+    private bool _portaled;
+
+    private decimal _amount;
+    private string _method = PaymentMethods.Especes;
+    private string? _reference;
+    private string _rubrique = "L13";
+    private string _caisse = RegieCashRegisters.CentraleMereEnfant;
+    private string _observation = string.Empty;
+    private bool _busy;
+    private bool _wasOpen;
+
+    private string PdfHref => Detail is null ? "#" : $"/api/billing/factures/{Detail.Id}/pdf";
+
+    protected override void OnParametersSet()
+    {
+        if (IsOpen && !_wasOpen && Detail is not null)
+        {
+            _amount = Detail.RemainingPatient;
+            _method = PaymentMethods.Especes;
+            _reference = null;
+            _observation = string.Empty;
+        }
+
+        _wasOpen = IsOpen;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (IsOpen)
+        {
+            await ModalPortal.PrepareCenteredOpenAsync(_overlayRef, _modalRootRef);
+            _portaled = true;
+        }
+        else if (_portaled)
+        {
+            await ModalPortal.TeardownAdminModalAsync(_overlayRef, _modalRootRef);
+            _portaled = false;
+        }
+    }
+
+    private Task Close() => OnClose.InvokeAsync();
+
+    private async Task SubmitAsync()
+    {
+        if (Detail is null)
+        {
+            return;
+        }
+
+        if (_amount <= 0)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            await OnSave.InvokeAsync(new RegieEncaissementSaveCommand
+            {
+                EncaissementId = EncaissementId,
+                FactureId = Detail.Id,
+                Amount = _amount,
+                PaymentMethod = _method,
+                Reference = _reference,
+                Rubrique = _rubrique,
+                CashRegister = _caisse,
+                Observation = _observation,
+                ConfirmPayment = true,
+            });
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_portaled)
+        {
+            await ModalPortal.TeardownAdminModalAsync(_overlayRef, _modalRootRef);
+        }
+    }
+}

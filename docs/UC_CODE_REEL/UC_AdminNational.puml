@@ -1,0 +1,57 @@
+@startuml UC_AdminNational
+title Cas d'utilisation — Administrateur national (AdminNational)
+
+left to right direction
+skinparam actorStyle awesome
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam defaultFontSize 12
+
+actor "Administrateur\nnational" as ACT
+
+package "Connexion" {
+  usecase "Se connecter" as UC01
+  usecase "Changer mot de passe" as UC02
+  usecase "Menu modules" as UC03
+  usecase "Choisir établissement actif" as UC13
+}
+
+package "Gouvernance nationale" #D1FAE5 {
+  usecase "Gérer établissements" as UC10
+  usecase "Gérer admins locaux" as UC11
+  usecase "Gérer utilisateurs HP" as UC12
+}
+
+package "Parcours métier (supervision)" #F8FAFC {
+  usecase "Patients & admissions" as UC20
+  usecase "Facturation & factures" as UC30
+  usecase "Régie (supervision)" as UC40
+  usecase "Consultation (DMC)" as UC50
+  usecase "Transfert inter-hôpital" as UC60
+  usecase "Hospitalisation" as UC70
+  usecase "Parc automobile" as UC80
+}
+
+ACT --> UC01
+ACT --> UC02
+ACT --> UC03
+ACT --> UC13
+ACT --> UC10
+ACT --> UC11
+ACT --> UC12
+ACT --> UC20
+ACT --> UC30
+ACT --> UC40
+ACT --> UC50
+ACT --> UC60
+ACT --> UC70
+ACT --> UC80
+
+note right of ACT
+  **Code** : Rbac.AdminNational
+  EtablissementId = null.
+  Accès tous modules officiels via UserModules.
+  Peut prescrire transfert et réceptionner (supervision).
+end note
+
+@enduml

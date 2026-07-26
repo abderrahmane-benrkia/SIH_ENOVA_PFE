@@ -1,0 +1,259 @@
+@page "/mod/park-auto/transferts"
+@attribute [Authorize(Policy = AuthPolicies.ParkAutoModuleAccess)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.WebUtilities
+@using SIH_ENOVA_PFE.Components.ParkAuto
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Security
+@using SIH_ENOVA_PFE.Services.Transfers
+
+@inject ConsultationInterEtabTransferService TransferSvc
+@inject AuthenticationStateProvider AuthState
+@inject NavigationManager Nav
+
+<PageTitle>Transferts prescrits — Parc Auto</PageTitle>
+
+<section class="pa-page">
+    <header class="pa-banner mb-4">
+        <div>
+            <p class="pa-banner__kicker">Parc Automobile — HP émetteur</p>
+            <h1 class="pa-banner__title">Transferts prescrits</h1>
+            <p class="text-muted small mb-0">
+                Transferts acceptés par le HP destination — affectation ambulance et départ du patient.
+            </p>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <a class="btn btn-outline-primary btn-sm" href="@ParkAutoNav.InitierTransfert">Initier un transfert</a>
+            <a class="btn btn-outline-secondary btn-sm" href="@ParkAutoNav.HistoriqueTransferts">Historique</a>
+        </div>
+    </header>
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger border-0">@_error</div>
+    }
+    @if (!string.IsNullOrEmpty(_message))
+    {
+        <div class="alert alert-success border-0">@_message</div>
+    }
+
+    @if (_loading)
+    {
+        <p class="text-muted">Chargement…</p>
+    }
+    else if (_pending.Count == 0)
+    {
+        <div class="pa-card p-4 text-muted">
+            Aucun transfert accepté en attente d'affectation ambulance.
+            <a class="ms-1" href="@ParkAutoNav.InitierTransfert">Initier / valider un transfert</a>
+        </div>
+    }
+    else
+    {
+        <div class="row g-3">
+            <div class="col-lg-5">
+                <div class="pa-card">
+                    <h2 class="h6 pa-card__title">À affecter (@_pending.Count)</h2>
+                    <div class="list-group list-group-flush">
+                        @foreach (var row in _pending)
+                        {
+                            <button type="button"
+                                    class="list-group-item list-group-item-action @(row.TransferId == _selectedId ? "active" : "")"
+                                    @onclick="() => Select(row)">
+                                <div class="d-flex justify-content-between">
+                                    <strong>@row.PatientName</strong>
+                                    <span class="badge @(row.UrgencyLabel.Contains("grave", StringComparison.OrdinalIgnoreCase) ? "text-bg-danger" : "text-bg-secondary")">@row.UrgencyLabel</span>
+                                </div>
+                                <div class="small opacity-75">→ @row.DestinationName</div>
+                            </button>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-7">
+                @if (_selected is null)
+                {
+                    <div class="pa-card p-4 text-muted">Sélectionnez un transfert accepté dans la liste.</div>
+                }
+                else
+                {
+                    <div class="pa-card p-4">
+                        <h2 class="h6">@_selected.PatientName</h2>
+                        <dl class="row small mb-3">
+                            <dt class="col-sm-4">Admission</dt>
+                            <dd class="col-sm-8">@_selected.AdmissionNumber</dd>
+                            <dt class="col-sm-4">Destination</dt>
+                            <dd class="col-sm-8">@_selected.DestinationName</dd>
+                            <dt class="col-sm-4">Service demandé</dt>
+                            <dd class="col-sm-8">@(_selected.DestinationServiceName ?? "—")</dd>
+                            <dt class="col-sm-4">Motif</dt>
+                            <dd class="col-sm-8">@_selected.Reason</dd>
+                            <dt class="col-sm-4">Accompagnant</dt>
+                            <dd class="col-sm-8">@_selected.AccompanyingName (@_selected.AccompanyingRoleLabel)</dd>
+                        </dl>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Véhicule ambulance <FormRequiredMark /></label>
+                                <select class="form-select" @bind="_vehicleId">
+                                    <option value="0">— Sélectionner —</option>
+                                    @foreach (var v in _vehicles)
+                                    {
+                                        <option value="@v.Id">@v.Label</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Priorité mission</label>
+                                <select class="form-select" @bind="_priority">
+                                    @foreach (var p in VehicleMissionPriorities.All)
+                                    {
+                                        <option value="@p">@p</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Ambulancier / chauffeur <FormRequiredMark /></label>
+                                <InputText class="form-control" @bind-Value="_ambulancierName" placeholder="Nom complet" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Matricule</label>
+                                <InputText class="form-control" @bind-Value="_paramedicMatricule" placeholder="Matricule professionnel" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Arrivée prévue au HP destination <FormRequiredMark /></label>
+                                <input type="datetime-local" class="form-control"
+                                       @bind="_expectedArrivalLocal"
+                                       @bind:format="yyyy-MM-ddTHH:mm" />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Notes transport</label>
+                                <InputTextArea class="form-control" rows="2" @bind-Value="_transportNotes" placeholder="Instructions, équipement, remarques…" />
+                            </div>
+                            <div class="col-12 d-flex justify-content-end">
+                                <button type="button" class="btn btn-primary px-4" disabled="@_busy" @onclick="AssignAndDispatchAsync">
+                                    @(_busy ? "Traitement…" : "Affecter ambulance")
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</section>
+
+@code {
+    private List<ParkPendingTransferDto> _pending = new();
+    private List<VehicleOptionDto> _vehicles = new();
+    private ParkPendingTransferDto? _selected;
+    private int? _selectedId;
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+    private string? _message;
+
+    private int _vehicleId;
+    private string _ambulancierName = string.Empty;
+    private string? _paramedicMatricule;
+    private string _priority = VehicleMissionPriorities.Normale;
+    private string? _transportNotes;
+    private DateTime _expectedArrivalLocal = DateTime.Now.AddMinutes(45);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ReloadAsync();
+        TrySelectFromQuery();
+    }
+
+    private void TrySelectFromQuery()
+    {
+        var uri = Nav.ToAbsoluteUri(Nav.Uri);
+        if (QueryHelpers.ParseQuery(uri.Query).TryGetValue("transferId", out var tid)
+            && int.TryParse(tid.FirstOrDefault(), out var transferId))
+        {
+            var row = _pending.FirstOrDefault(p => p.TransferId == transferId);
+            if (row is not null)
+            {
+                Select(row);
+            }
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        _loading = true;
+        _error = null;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _pending = (await TransferSvc.ListPendingForParkAutoAsync(state.User)).ToList();
+        _vehicles = (await TransferSvc.ListAmbulancesAsync(state.User)).ToList();
+        if (_selectedId is int sid && _pending.All(p => p.TransferId != sid))
+        {
+            _selected = null;
+            _selectedId = null;
+        }
+
+        _loading = false;
+    }
+
+    private void Select(ParkPendingTransferDto row)
+    {
+        _selected = row;
+        _selectedId = row.TransferId;
+        _priority = row.UrgencyLabel.Contains("grave", StringComparison.OrdinalIgnoreCase)
+            ? VehicleMissionPriorities.Urgente
+            : VehicleMissionPriorities.Normale;
+        _expectedArrivalLocal = DateTime.Now.AddMinutes(45);
+        _error = null;
+        _message = null;
+        _ambulancierName = string.Empty;
+        _paramedicMatricule = null;
+    }
+
+    private async Task AssignAndDispatchAsync()
+    {
+        if (_selected is null)
+        {
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        _message = null;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            var crewName = _ambulancierName.Trim();
+            var (ok, err) = await TransferSvc.AssignAmbulanceAndDispatchAsync(
+                new AssignParkAmbulanceCommand
+                {
+                    TransferId = _selected.TransferId,
+                    VehicleId = _vehicleId,
+                    DriverName = crewName,
+                    ParamedicName = crewName,
+                    ParamedicMatricule = _paramedicMatricule,
+                    Priority = _priority,
+                    TransportNotes = _transportNotes,
+                    ExpectedArrivalAtUtc = _expectedArrivalLocal.ToUniversalTime(),
+                },
+                state.User);
+            if (!ok)
+            {
+                _error = err;
+                return;
+            }
+
+            _message = "Ambulance affectée — le transfert passe dans l'historique.";
+            _selected = null;
+            _selectedId = null;
+            _vehicleId = 0;
+            await ReloadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

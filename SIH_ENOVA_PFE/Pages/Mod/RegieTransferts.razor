@@ -1,0 +1,201 @@
+﻿@page "/mod/regie/transferts"
+@attribute [Authorize(Policy = AuthPolicies.RegieModuleAccess)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Components.Regie
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Services.Billing
+
+@inject RegieService RegieBilling
+@inject AuthenticationStateProvider AuthState
+
+<PageTitle>Transfert des encaissements — Régie</PageTitle>
+
+<RegiePageChrome Title="Transfert des encaissements"
+                 Breadcrumbs="_breadcrumbs">
+    @if (!string.IsNullOrEmpty(_banner))
+    {
+        <div class="alert alert-success mx-3 py-2 small">@_banner</div>
+    }
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger mx-3 py-2 small">@_error</div>
+    }
+
+    <section class="reg-enova-filter">
+        <h2 class="reg-enova-filter__title">Critères de recherche</h2>
+        <div class="row g-2">
+            <div class="col-md-3">
+                <label class="form-label small">Caisse <FormRequiredMark /></label>
+                <select class="form-select form-select-sm" @bind="_caisse">
+                    @foreach (var c in RegieCashRegisters.All)
+                    {
+                        <option value="@c">@c</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Envoyé</label>
+                <select class="form-select form-select-sm" @bind="_sentFilter">
+                    <option value="non">NON</option>
+                    <option value="oui">OUI</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">N° d'admission</label>
+                <input class="form-control form-control-sm" @bind="_admissionNumber" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">IPP</label>
+                <input class="form-control form-control-sm" @bind="_ipp" />
+            </div>
+        </div>
+        <div class="reg-enova-filter__actions">
+            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ResetAsync">Réinitialiser</button>
+            <button type="button" class="btn btn-sm btn-primary reg-enova-btn-search" @onclick="SearchAsync">Rechercher</button>
+        </div>
+    </section>
+
+    <div class="reg-transfer-actions">
+        <button type="button" class="btn btn-sm btn-warning" @onclick="SelectAll">Sélectionner tous les encaissements</button>
+        <button type="button" class="btn btn-sm btn-success" disabled="@_selected.Count == 0" @onclick="SendAsync">Envoyer les encaissements</button>
+    </div>
+
+    <section class="reg-results">
+        <div class="reg-results__head">
+            <h2 class="h6 mb-0">Liste des encaissements</h2>
+            <span class="reg-results__count">@_rows.Count enregistrement(s)</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover reg-table mb-0">
+                <thead>
+                    <tr>
+                        <th><input type="checkbox" @onchange="ToggleAllOnPage" checked="@_allSelected" /></th>
+                        <th>Date enc.</th>
+                        <th>N° adm.</th>
+                        <th>N° facture</th>
+                        <th>Patient</th>
+                        <th>Mode</th>
+                        <th>Montant</th>
+                        <th>Statut</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in _rows)
+                    {
+                        var id = r.EncaissementId!.Value;
+                        <tr>
+                            <td>
+                                <input type="checkbox" checked="@_selected.Contains(id)" @onchange="e => ToggleRow(id, e)" />
+                            </td>
+                            <td>@(r.EncaissementDateUtc?.ToLocalTime().ToString("dd/MM/yyyy") ?? "—")</td>
+                            <td><code class="small">@r.AdmissionNumber</code></td>
+                            <td><span class="reg-facture-badge">@r.FactureNumber</span></td>
+                            <td>@r.PatientName</td>
+                            <td>@r.PaymentMethod</td>
+                            <td>@r.Amount.ToString("N2")</td>
+                            <td>@r.Status</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</RegiePageChrome>
+
+@code {
+    private static readonly IReadOnlyList<RegiePageChrome.Breadcrumb> _breadcrumbs =
+    [
+        new("Accueil", "/menu"),
+        new("Gestion de la régie", RegieNav.Base),
+        new("Transfert des encaissements", null),
+    ];
+
+    private List<RegieEncaissementRowDto> _rows = new();
+    private HashSet<int> _selected = new();
+    private bool _allSelected;
+    private string? _banner;
+    private string? _error;
+    private string _caisse = RegieCashRegisters.CentraleMereEnfant;
+    private string _sentFilter = "non";
+    private string _admissionNumber = string.Empty;
+    private string _ipp = string.Empty;
+
+    protected override async Task OnInitializedAsync() => await SearchAsync();
+
+    private async Task SearchAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var filter = new RegieTransferSearchFilter
+        {
+            CashRegister = _caisse,
+            Sent = _sentFilter == "oui",
+            AdmissionNumber = _admissionNumber,
+            PatientIpp = _ipp,
+        };
+        _rows = (await RegieBilling.SearchForTransferAsync(filter, state.User)).ToList();
+        _selected.Clear();
+        _allSelected = false;
+    }
+
+    private async Task ResetAsync()
+    {
+        _caisse = RegieCashRegisters.CentraleMereEnfant;
+        _sentFilter = "non";
+        _admissionNumber = string.Empty;
+        _ipp = string.Empty;
+        await SearchAsync();
+    }
+
+    private void SelectAll()
+    {
+        _selected = _rows.Where(r => r.EncaissementId is not null).Select(r => r.EncaissementId!.Value).ToHashSet();
+        _allSelected = true;
+    }
+
+    private void ToggleAllOnPage(ChangeEventArgs e)
+    {
+        if (e.Value is bool b && b)
+        {
+            SelectAll();
+        }
+        else
+        {
+            _selected.Clear();
+            _allSelected = false;
+        }
+    }
+
+    private void ToggleRow(int id, ChangeEventArgs e)
+    {
+        if (e.Value is bool on && on)
+        {
+            _selected.Add(id);
+        }
+        else
+        {
+            _selected.Remove(id);
+        }
+    }
+
+    private async Task SendAsync()
+    {
+        _error = null;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var (ok, err, _) = await RegieBilling.SendTransferAsync(
+            _selected.ToList(),
+            _caisse,
+            RegieCashRegisters.CentraleSpecialites,
+            state.User);
+        if (!ok)
+        {
+            _error = err;
+            return;
+        }
+
+        _banner = $"{_selected.Count} encaissement(s) envoyé(s).";
+        await SearchAsync();
+    }
+}

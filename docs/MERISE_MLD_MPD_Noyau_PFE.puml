@@ -1,0 +1,214 @@
+@startuml MERISE_MLD_Noyau_PFE
+' MLD — schéma en étoile autour de PatientAdmissions (lisible A4)
+' FK complètes dans les tables · lignes = relations principales uniquement
+
+top to bottom direction
+skinparam shadowing false
+skinparam linetype polyline
+skinparam nodesep 40
+skinparam ranksep 30
+skinparam defaultFontSize 9
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #FEFEFE
+  BorderColor #2C3E50
+  FontSize 9
+  HeaderBackgroundColor #D5F5E3
+}
+
+title MLD — Schéma relationnel (7 tables)\nFK listées dans chaque table · liens tracés = clé de lecture
+
+' ══ Niveau 1 ══════════════════════════════════════════════════════════════════
+
+class "Etablissements" as T1 <<Table>> {
+  **Id** : INT <<PK>>
+  --
+  Code : NVARCHAR(50) <<UK>>
+  Name : NVARCHAR(200)
+  City · Type · IsActive
+}
+
+' ══ Niveau 2 ══════════════════════════════════════════════════════════════════
+
+together {
+  class "Users" as T2 <<Table>> {
+    **Id** : INT <<PK>>
+    --
+    Username : NVARCHAR(50) <<UK>>
+    FirstName · LastName
+    RoleId : INT <<FK>>
+    #EtablissementId : INT <<FK>> NULL
+  }
+
+  class "Patients" as T3 <<Table>> {
+    **Id** : INT <<PK>>
+    --
+    Ipp · Cin · FirstName · LastName
+    BirthDate : DATE
+    #EtablissementId : INT <<FK>>
+  }
+}
+
+' ══ Niveau 3 — Hub central ════════════════════════════════════════════════════
+
+class "PatientAdmissions" as T4 <<Table>> {
+  **Id** : INT <<PK>>
+  --
+  AdmissionNumber : NVARCHAR(32)
+  #PatientId : INT <<FK>>
+  #EtablissementId : INT <<FK>>
+  #CreatedByUserId : INT <<FK>> NULL
+  TypeAdmission · RealAdmissionDate
+  AdmissionStatus · TotalGlobal
+}
+
+' ══ Niveau 4 — Tables filles ═════════════════════════════════════════════════
+
+together {
+  class "Consultations" as T5 <<Table>> {
+    **Id** : INT <<PK>>
+    --
+    #PatientAdmissionId : INT <<FK>>
+    DoctorId : INT <<FK>>*
+    ConsultedAtUtc · Motif
+    Diagnostic · DecisionCode
+  }
+
+  class "HospitalStays" as T6 <<Table>> {
+    **Id** : INT <<PK>>
+    --
+    #PatientAdmissionId : INT <<FK>>
+    #PatientId : INT <<FK>>
+    #EtablissementId : INT <<FK>>
+    #CreatedByUserId : INT <<FK>>
+    RoomCode · BedCode · Status
+  }
+
+  class "Factures" as T7 <<Table>> {
+    **Id** : INT <<PK>>
+    --
+    FactureNumber : NVARCHAR(40)
+    #PatientAdmissionId : INT <<FK>>
+    #PatientId : INT <<FK>>
+    #EtablissementId : INT <<FK>>
+    #GeneratedByUserId : INT <<FK>>
+    DateCreation · TotalGlobal · Status
+  }
+}
+
+' ── Relations tracées (étoile — sans croisement) ─────────────────────────────
+
+T1 -down-> T2 : EtablissementId
+T1 -down-> T3 : EtablissementId
+T3 -down-> T4 : PatientId
+T2 -down-> T4 : CreatedByUserId
+T1 -down-> T4 : EtablissementId
+
+T4 -down-> T5 : PatientAdmissionId
+T4 -down-> T6 : PatientAdmissionId
+T4 -down-> T7 : PatientAdmissionId
+
+note right of T6
+  **FK complémentaires**
+  (colonnes # dans la table,
+  pas de ligne supplémentaire)
+
+  HospitalStays :
+  • PatientId → Patients
+  • EtablissementId → Etablissements
+  • CreatedByUserId → Users
+
+  Factures :
+  • PatientId → Patients
+  • EtablissementId → Etablissements
+  • GeneratedByUserId → Users
+
+  * DoctorId → Doctors (hors périmètre)
+end note
+
+legend bottom left
+  |= Symbole |= Signification |
+  | #Colonne | Clé étrangère |
+  | Ligne verticale | Relation 1..N tracée |
+  | UK | Index unique SQL Server |
+endlegend
+
+@enduml
+
+@startuml MERISE_MPD_Noyau_PFE
+' MPD — vue physique compacte (tables SQL Server)
+
+top to bottom direction
+skinparam shadowing false
+skinparam defaultFontSize 9
+skinparam classAttributeIconSize 0
+
+title MPD — SQL Server · EF Core 8 · SIH_ENOVA_PFE_DB
+
+together {
+  class "Etablissements" as M1 {
+    Id INT IDENTITY PK
+    Code NVARCHAR(50) UK
+    Name NVARCHAR(200) NOT NULL
+  }
+  class "Users" as M2 {
+    Id INT IDENTITY PK
+    Username NVARCHAR(50) UK
+    EtablissementId INT FK NULL
+    RoleId INT FK NOT NULL
+  }
+  class "Patients" as M3 {
+    Id INT IDENTITY PK
+    EtablissementId INT FK NOT NULL
+    Cin NVARCHAR(20) NOT NULL
+    UK (EtablissementId, Cin)
+  }
+}
+
+class "PatientAdmissions" as M4 {
+  Id INT IDENTITY PK
+  PatientId INT FK → Patients **Cascade**
+  EtablissementId INT FK → Etablissements
+  CreatedByUserId INT FK NULL → Users
+  UK (EtablissementId, AdmissionNumber)
+}
+
+together {
+  class "Consultations" as M5 {
+    Id INT IDENTITY PK
+    PatientAdmissionId INT FK
+    DoctorId INT FK
+  }
+  class "HospitalStays" as M6 {
+    Id INT IDENTITY PK
+    PatientAdmissionId INT FK
+    PatientId · EtablissementId INT FK
+    CreatedByUserId INT FK
+    UK (EtablissementId, RoomCode, BedCode) si Active
+  }
+  class "Factures" as M7 {
+    Id INT IDENTITY PK
+    PatientAdmissionId · PatientId INT FK
+    EtablissementId · GeneratedByUserId INT FK
+    UK (EtablissementId, FactureNumber)
+  }
+}
+
+M1 -down-> M2
+M1 -down-> M3
+M3 -down-> M4
+M2 -down-> M4
+M1 -down-> M4
+M4 -down-> M5
+M4 -down-> M6
+M4 -down-> M7
+
+note bottom
+  **Types de relations physiques (7 tables)**
+  • Toutes les associations : **1..N** via clés étrangères
+  • Aucune table associative **N..N** dans ce périmètre
+  • ON DELETE Cascade : PatientAdmissions.PatientId uniquement
+  • Toutes les autres FK : Restrict
+end note
+
+@enduml

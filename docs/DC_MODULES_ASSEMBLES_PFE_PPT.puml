@@ -1,0 +1,249 @@
+@startuml DC_MODULES_ASSEMBLES_PFE_PPT
+
+left to right direction
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 18
+skinparam ranksep 22
+skinparam classAttributeIconSize 0
+skinparam defaultFontSize 10
+skinparam ClassFontSize 10
+skinparam PackageFontSize 11
+skinparam ArrowThickness 1.4
+skinparam ArrowColor #1E40AF
+skinparam ClassBorderColor #1E293B
+skinparam PackageBorderColor #475569
+skinparam minClassWidth 120
+skinparam Padding 4
+
+title Diagramme de Classes - SIH eSante Maroc\nVue presentation (4 modules)
+
+legend bottom
+  Attributs **essentiels** pour la diapo.
+  Modele complet EF Core : DC_MODULES_ASSEMBLES_PFE.puml
+endlegend
+
+' =============================================================================
+' COLONNE 1 — ADMINISTRATION
+' =============================================================================
+
+package "1. Administration" #DBEAFE {
+
+  class Etablissement {
+    +Id
+    +Name, Code
+    +City, Type
+    +IsActive
+  }
+
+  class ServiceHospital {
+    +Id
+    +Name
+  }
+
+  class User {
+    +Id
+    +Username
+    +FirstName, LastName
+    +RoleId
+    +EtablissementId
+    +IsActive
+  }
+
+  class Doctor {
+    +Id
+    +UserId
+    +Specialty
+    +ServiceHospitalId
+  }
+
+  Etablissement -[hidden]down- ServiceHospital
+  ServiceHospital -[hidden]down- User
+  User -[hidden]down- Doctor
+}
+
+note bottom of User
+  RBAC : Role, Module,
+  RoleModule, UserModule
+end note
+
+' =============================================================================
+' COLONNE 2 — ADMISSIONS ET FACTURATION
+' =============================================================================
+
+package "2. Admissions et Facturation" #FEF3C7 {
+
+  class Patient {
+    +Id
+    +Ipp, Cin
+    +FirstName, LastName
+    +BirthDate, Gender
+    +DebtorType
+    +EtablissementId
+  }
+
+  class PatientEstablishmentShare {
+    +PatientId
+    +EtablissementId
+    +LinkedAt
+  }
+
+  class PatientAdmission {
+    +Id
+    +AdmissionNumber
+    +PatientId
+    +TypeAdmission
+    +DebtorType
+    +AdmissionStatus
+    +ConsultationStatus
+    +TotalGlobal
+  }
+
+  class AdmissionPrestation {
+    +PatientAdmissionId
+    +PrestationCatalogId
+    +Quantity, UnitPrice
+  }
+
+  class Facture {
+    +FactureNumber
+    +PatientAdmissionId
+    +TotalGlobal
+    +Status
+  }
+
+  Patient -[hidden]down- PatientEstablishmentShare
+  PatientEstablishmentShare -[hidden]down- PatientAdmission
+  PatientAdmission -[hidden]down- AdmissionPrestation
+  AdmissionPrestation -[hidden]down- Facture
+}
+
+note bottom of Patient
+  Age calcule
+  depuis BirthDate
+end note
+
+' =============================================================================
+' COLONNE 3 — DOSSIER DE CONSULTATION
+' =============================================================================
+
+package "3. Dossier consultation" #FCE7F3 {
+
+  class Consultation {
+    +Id
+    +PatientAdmissionId
+    +DoctorId
+    +Motif, Diagnostic
+    +DecisionCode
+  }
+
+  class Prescription {
+    +ConsultationId
+  }
+
+  class PrescriptionItem {
+    +MedicineName
+    +Dosage, Duration
+  }
+
+  class PatientMedicalHistoryEntry {
+    +PatientId
+    +Category, Title
+    +Status
+  }
+
+  class PatientClinicalRecord {
+    +PatientId
+    +RecordType, Title
+    +SourceConsultationId
+  }
+
+  class PatientInterEtabTransfer {
+    +PatientId
+    +OriginEtablissementId
+    +DestinationEtablissementId
+    +VehicleMissionId
+    +Status
+  }
+
+  Consultation -[hidden]down- Prescription
+  Prescription -[hidden]down- PrescriptionItem
+  PrescriptionItem -[hidden]down- PatientMedicalHistoryEntry
+  PatientMedicalHistoryEntry -[hidden]down- PatientClinicalRecord
+  PatientClinicalRecord -[hidden]down- PatientInterEtabTransfer
+}
+
+' =============================================================================
+' COLONNE 4 — PARC AUTOMOBILE
+' =============================================================================
+
+package "4. Parc Automobile" #E0F2FE {
+
+  class Vehicle {
+    +Id
+    +EtablissementId
+    +Matricule, Type
+    +Status
+    +Kilometrage
+  }
+
+  class VehicleMission {
+    +VehicleId
+    +PatientId
+    +DriverName
+    +Priority, Status
+    +DepartureDate
+  }
+
+  class VehicleMaintenance {
+    +VehicleId
+    +MaintenanceType
+    +Cost, Status
+  }
+
+  class EtablissementNotification {
+    +TransferId
+    +DestinationEtablissementId
+    +Type, Title
+    +ReadAtUtc
+  }
+
+  Vehicle -[hidden]down- VehicleMission
+  VehicleMission -[hidden]down- VehicleMaintenance
+  VehicleMaintenance -[hidden]down- EtablissementNotification
+}
+
+' --- Alignement des 4 colonnes ---
+Etablissement -[hidden]right- Patient
+Patient -[hidden]right- Consultation
+Consultation -[hidden]right- Vehicle
+
+' --- Relations inter-modules (ponts uniquement) ---
+Etablissement "1" o-- "0..*" User
+User "1" o-- "0..1" Doctor
+ServiceHospital "1" o-- "0..*" Doctor
+
+Etablissement "1" o-- "0..*" Patient
+Patient "1" *-- "0..*" PatientEstablishmentShare
+Patient "1" *-- "0..*" PatientAdmission
+Doctor "0..1" o-- "0..*" PatientAdmission
+PatientAdmission "1" *-- "0..*" AdmissionPrestation
+PatientAdmission "1" o-- "0..*" Facture
+
+PatientAdmission "1" *-- "0..*" Consultation
+Doctor "1" o-- "0..*" Consultation
+Consultation "1" *-- "0..1" Prescription
+Prescription "1" *-- "1..*" PrescriptionItem
+Patient "1" *-- "0..*" PatientMedicalHistoryEntry
+Patient "1" *-- "0..*" PatientClinicalRecord
+Patient "1" *-- "0..*" PatientInterEtabTransfer
+PatientAdmission "0..1" o-- "0..*" PatientInterEtabTransfer
+
+Etablissement "1" o-- "0..*" Vehicle
+Vehicle "1" *-- "0..*" VehicleMission
+Vehicle "1" *-- "0..*" VehicleMaintenance
+Patient "0..1" o-- "0..*" VehicleMission
+PatientInterEtabTransfer "0..1" o-- "0..1" VehicleMission
+PatientInterEtabTransfer "1" o-- "0..*" EtablissementNotification
+
+@enduml

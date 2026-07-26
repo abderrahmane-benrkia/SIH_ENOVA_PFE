@@ -1,0 +1,119 @@
+@startuml DOSSIER_MEDICAL_USE_CASES
+
+top to bottom direction
+skinparam shadowing false
+skinparam defaultFontSize 10
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam nodesep 40
+skinparam ranksep 30
+
+title FIGURE 2.8 - Cas d utilisation du dossier medical\n(Module Dossier de Consultation - aligne code SIH_ENOVA_PFE)
+
+actor "Medecin" as MED
+
+rectangle "Module Dossier Medical" {
+
+  package "Consultations du jour" #FEF3C7 {
+    usecase "Consulter la liste\ndes patients du jour" as UC_LIST
+    usecase "Voir patients en attente,\nen cours, termines" as UC_FILTER
+    usecase "Prendre en charge\nun patient" as UC_TAKE
+    usecase "Ouvrir la session\nde consultation" as UC_OPEN
+    UC_LIST -[hidden]right- UC_FILTER
+    UC_FILTER -[hidden]right- UC_TAKE
+    UC_TAKE -[hidden]right- UC_OPEN
+  }
+
+  package "Actes medicaux" #D5F5E3 {
+    usecase "Enregistrer\nla consultation" as UC_SAVE
+    usecase "Saisir diagnostic\net decision" as UC_DIAG
+    usecase "Prescrire des examens\ncomplementaires (bilans)" as UC_BILAN
+    usecase "Emettre une ordonnance" as UC_ORDO
+    usecase "Imprimer l ordonnance" as UC_PRINT
+    usecase "Demander un avis\nspecialise" as UC_AVIS
+    UC_SAVE -[hidden]right- UC_DIAG
+    UC_DIAG -[hidden]right- UC_BILAN
+    UC_BILAN -[hidden]right- UC_ORDO
+    UC_ORDO -[hidden]right- UC_AVIS
+    UC_PRINT -[hidden]left- UC_ORDO
+  }
+
+  package "Transfert inter-HP" #DBEAFE {
+    usecase "Initier un transfert\ninter-hospitalier" as UC_INIT
+    usecase "Saisir destination,\nservice, gravite, motif" as UC_DEST
+    usecase "Choisir l accompagnant" as UC_ACCOMP
+    usecase "Joindre des pieces\nmedicales" as UC_PJ
+    usecase "Valider et imprimer\nla prescription de transfert" as UC_PRINT_TRANS
+    UC_INIT -[hidden]down- UC_DEST
+    UC_DEST -[hidden]down- UC_ACCOMP
+    UC_ACCOMP -[hidden]down- UC_PJ
+    UC_PJ -[hidden]down- UC_PRINT_TRANS
+  }
+
+  package "Dossier patient" #F3E8FF {
+    usecase "Consulter le parcours\ndu patient" as UC_PARCOURS
+    usecase "Consulter l historique\ndes consultations" as UC_HIST
+    usecase "Gerer les antecedents\ndu patient" as UC_ANT
+    usecase "Ajouter ou modifier\nun antecedent" as UC_ANT_EDIT
+    UC_PARCOURS -[hidden]right- UC_HIST
+    UC_HIST -[hidden]right- UC_ANT
+    UC_ANT -[hidden]right- UC_ANT_EDIT
+  }
+}
+
+' --- Entrees acteur (navigation reelle) ---
+MED --> UC_LIST
+MED --> UC_TAKE
+
+' --- Consultations du jour ---
+UC_LIST ..> UC_FILTER : <<include>>
+UC_TAKE ..> UC_OPEN : <<include>>
+
+' --- Session : dossier patient + actes + transfert (onglets) ---
+UC_OPEN ..> UC_PARCOURS : <<include>>
+UC_OPEN ..> UC_HIST : <<include>>
+UC_OPEN ..> UC_ANT : <<include>>
+UC_OPEN ..> UC_SAVE : <<include>>
+
+UC_ANT ..> UC_ANT_EDIT : <<include>>
+
+' --- Actes medicaux (pendant la session) ---
+UC_SAVE ..> UC_DIAG : <<include>>
+UC_SAVE ..> UC_BILAN : <<extend>>
+UC_SAVE ..> UC_ORDO : <<extend>>
+UC_SAVE ..> UC_AVIS : <<extend>>
+UC_ORDO <.. UC_PRINT : <<extend>>
+
+' --- Transfert (onglet optionnel de la session) ---
+UC_OPEN <.. UC_INIT : <<extend>>
+UC_INIT ..> UC_DEST : <<include>>
+UC_INIT ..> UC_ACCOMP : <<include>>
+UC_INIT ..> UC_PJ : <<extend>>
+UC_INIT <.. UC_PRINT_TRANS : <<extend>>
+
+note right of MED
+  Acteur principal : Medecin.
+  Acces module aussi pour
+  AdminNational et AdminLocal
+  (demonstration PFE).
+end note
+
+note bottom of UC_OPEN
+  DossierConsultationSession.razor
+  /mod/dossier-consultation/consultation/{AdmissionId}
+  Statut : En attente -> En cours a l ouverture
+end note
+
+note bottom of UC_SAVE
+  SaveConsultationAsync :
+  diagnostic, bilans, ordonnance,
+  avis — patient marque Termine
+end note
+
+note right of UC_INIT
+  Onglet Transfert inter-HP
+  ConsultationInterEtabTransferPanel
+  Validation puis mission Parc Auto
+end note
+
+@enduml

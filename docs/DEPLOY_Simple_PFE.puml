@@ -1,0 +1,78 @@
+@startuml DEPLOY_Simple_PFE
+' Diagramme de Déploiement — SIH eSanté Maroc (vue PFE simplifiée)
+' Source : Program.cs, appsettings.json — Blazor Server · .NET 8 · SQL Server
+
+skinparam shadowing false
+skinparam defaultFontSize 10
+skinparam node {
+  BackgroundColor #F8FAFC
+  BorderColor #2C3E50
+}
+skinparam database {
+  BackgroundColor #E8F4FD
+  BorderColor #2C3E50
+}
+skinparam artifact {
+  BackgroundColor #FFFFFF
+  BorderColor #5D6D7E
+}
+
+title Diagramme de Déploiement — SIH eSanté Maroc\n(3 couches · Blazor Server · SQL Server)
+
+actor "Utilisateur hospitalier\n(8 rôles métier)" as User
+actor "Admin National /\nAdmin Local" as Admin
+
+node "Couche Client" as ClientLayer #FEFEFE {
+  node "Poste de travail" as Workstation {
+    artifact "Navigateur Web\n(Chrome / Edge / Firefox)" as Browser
+    artifact "Interface Blazor\nHTML · CSS · JS" as UI_Client
+  }
+}
+
+cloud "Réseau HTTPS + SignalR" as Network
+
+node "Couche Applicative" as AppLayer #F8FAFC {
+  node "Serveur Web\nWindows Server ou Linux" as WebServer {
+    artifact "SIH_ENOVA_PFE.dll\n.NET 8 Runtime" as AppDll
+
+    frame "Application Blazor Server" as AppFrame {
+      component "Pages/ · Components/\nPrésentation interactive" as BlazorUI
+      component "Security/\nCookie Auth · RBAC" as Security
+      component "Services/\nLogique métier (Scoped)" as Services
+      component "Data/\nApplicationDbContext" as DataAccess
+      component "QuestPDF\nFactures · Quittances" as Pdf
+    }
+  }
+}
+
+node "Couche Données" as DataLayer #E8F4FD {
+  database "SQL Server 2019+\nSIH_ENOVA_PFE_DB" as SQLServer {
+    frame "Schéma relationnel" as Schema {
+      artifact "50 tables EF Core\nmulti-établissements (EtablissementId)"
+    }
+  }
+}
+
+' ── Flux ──────────────────────────────────────────────────────────────────────
+User --> Browser : authentification\nnavigation métier
+Admin --> Browser : sélection établissement\ncontexte national
+Browser --> UI_Client
+UI_Client <--> Network : HTTPS + WebSocket\n(circuit Blazor Server)
+Network <--> AppDll
+
+AppDll --> BlazorUI
+BlazorUI --> Security
+BlazorUI --> Services
+Services --> DataAccess
+Services --> Pdf
+DataAccess --> SQLServer : EF Core\nTCP 1433\n(DefaultConnection)
+
+legend bottom left
+  |= Couche |= Technologie |
+  | Client | Navigateur + poste utilisateur hôpital |
+  | Applicative | ASP.NET Core 8 · Blazor Server · Kestrel/IIS |
+  | Données | SQL Server · base SIH_ENOVA_PFE_DB |
+  | Protocoles | HTTPS, SignalR, TCP 1433 (EF Core) |
+endlegend
+
+@enduml

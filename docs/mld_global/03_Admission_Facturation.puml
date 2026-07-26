@@ -1,0 +1,364 @@
+@startuml
+top to bottom direction
+skinparam shadowing false
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  FontSize 7
+}
+
+title MLD - Domaine 3 : Admission et Facturation (16 tables SQL Server)
+
+class "Patients" as PAT <<Table>> { **Id** : INT <<PK>> }
+class "Etablissements" as ETAB <<Table>> { **Id** : INT <<PK>> }
+class "ServiceHospitals" as SVC <<Table>> { **Id** : INT <<PK>> }
+class "HospitalUnits" as UNI <<Table>> { **Id** : INT <<PK>> }
+class "Doctors" as DOC <<Table>> { **Id** : INT <<PK>> }
+class "Users" as USR <<Table>> { **Id** : INT <<PK>> }
+
+class "PatientAdmissions" as ADM <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  PatientId : INT <<FK>> NOT NULL
+  EtablissementId : INT <<FK>> NOT NULL
+  AdmissionNumber : NVARCHAR(32) NOT NULL
+  ServiceHospitalId : INT <<FK>> NOT NULL
+  HospitalUnitId : INT <<FK>> NOT NULL
+  MotifAdmission : NVARCHAR(200) NOT NULL
+  TypeAdmission : NVARCHAR(120) NOT NULL
+  RealAdmissionDate : DATE NOT NULL
+  TreatingDoctorId : INT <<FK>> NULL
+  PrescriberDoctorId : INT <<FK>> NULL
+  DebtorType : NVARCHAR(80) NOT NULL
+  Convention : NVARCHAR(120) NULL
+  Organisme : NVARCHAR(200) NULL
+  NumeroImmatriculation : NVARCHAR(80) NULL
+  AssureNom : NVARCHAR(200) NULL
+  MontantPecDemande : DECIMAL(18,2) NOT NULL
+  MontantPecAccorde : DECIMAL(18,2) NOT NULL
+  TauxPecComplementaire : DECIMAL(18,2) NOT NULL
+  DatePriseEnCharge : DATE NULL
+  ReferencePecExterne : NVARCHAR(80) NULL
+  Commentaire : NVARCHAR(2000) NULL
+  TotalPatient : DECIMAL(18,2) NOT NULL
+  TotalOrganisme : DECIMAL(18,2) NOT NULL
+  TotalGlobal : DECIMAL(18,2) NOT NULL
+  PaymentStatus : NVARCHAR(40) NOT NULL
+  AdmissionStatus : NVARCHAR(40) NOT NULL
+  ClosedAtUtc : DATETIME2 NULL
+  ForfaitApplied : BIT NOT NULL
+  ForfaitAppliedAt : DATETIME2 NULL
+  ConsultationStatus : NVARCHAR(40) NOT NULL
+  ConsultationStartedAtUtc : DATETIME2 NULL
+  CreatedAt : DATETIME2 NOT NULL
+  CreatedByUserId : INT <<FK>> NULL
+  --
+  UK (EtablissementId, AdmissionNumber)
+  IDX (PatientId, EtablissementId)
+  FK PatientId CASCADE
+  FK EtablissementId RESTRICT
+  FK ServiceHospitalId RESTRICT
+  FK HospitalUnitId RESTRICT
+  FK TreatingDoctorId RESTRICT
+  FK PrescriberDoctorId RESTRICT
+  FK CreatedByUserId RESTRICT
+}
+
+class "PrestationCatalogs" as CAT <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  EtablissementId : INT <<FK>> NOT NULL
+  ServiceHospitalId : INT <<FK>> NOT NULL
+  Code : NVARCHAR(32) NOT NULL
+  Label : NVARCHAR(200) NOT NULL
+  UnitPrice : DECIMAL(18,2) NOT NULL
+  IsActive : BIT NOT NULL
+  --
+  UK (EtablissementId, Code)
+  FK EtablissementId RESTRICT
+  FK ServiceHospitalId RESTRICT
+}
+
+class "AdmissionPrestations" as LPR <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  PatientAdmissionId : INT <<FK>> NOT NULL
+  PrestationCatalogId : INT <<FK>> NOT NULL
+  Quantity : INT NOT NULL
+  UnitPrice : DECIMAL(18,2) NOT NULL
+  --
+  FK PatientAdmissionId CASCADE
+  FK PrestationCatalogId RESTRICT
+}
+
+class "AdmissionMovements" as MOV <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  PatientAdmissionId : INT <<FK>> NOT NULL
+  Label : NVARCHAR(200) NOT NULL
+  EntryDate : DATETIME2 NULL
+  ExitDate : DATETIME2 NULL
+  MovementType : NVARCHAR(80) NULL
+  StayType : NVARCHAR(120) NULL
+  RoomType : NVARCHAR(120) NULL
+  ServiceName : NVARCHAR(120) NULL
+  UnitName : NVARCHAR(120) NULL
+  --
+  FK PatientAdmissionId CASCADE
+}
+
+class "AdmissionStayLines" as LSF <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  PatientAdmissionId : INT <<FK>> NOT NULL
+  AdmissionMovementId : INT <<FK>> NULL
+  Label : NVARCHAR(200) NOT NULL
+  Duration : INT NOT NULL
+  Tariff : DECIMAL(18,2) NOT NULL
+  Total : DECIMAL(18,2) NOT NULL
+  PecPercent : DECIMAL(5,2) NOT NULL
+  PecComplementPercent : DECIMAL(5,2) NOT NULL
+  PartPatient : DECIMAL(18,2) NOT NULL
+  PartOrganisme : DECIMAL(18,2) NOT NULL
+  PartOrganismeComplementaire : DECIMAL(18,2) NOT NULL
+  StayType : NVARCHAR(120) NULL
+  RoomType : NVARCHAR(120) NULL
+  ServiceName : NVARCHAR(120) NULL
+  UnitName : NVARCHAR(120) NULL
+  IsInvoiced : BIT NOT NULL
+  --
+  FK PatientAdmissionId RESTRICT
+  FK AdmissionMovementId SET NULL
+}
+
+class "AdmissionPharmacyLines" as LPH <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  PatientAdmissionId : INT <<FK>> NOT NULL
+  Code : NVARCHAR(40) NULL
+  Label : NVARCHAR(200) NOT NULL
+  Family : NVARCHAR(80) NULL
+  Quantity : INT NOT NULL
+  UnitPrice : DECIMAL(18,2) NOT NULL
+  Total : DECIMAL(18,2) NOT NULL
+  PecPercent : DECIMAL(5,2) NOT NULL
+  PartPatient : DECIMAL(18,2) NOT NULL
+  PartOrganisme : DECIMAL(18,2) NOT NULL
+  DispenseDate : DATETIME2 NULL
+  IsInvoiced : BIT NOT NULL
+  --
+  FK PatientAdmissionId CASCADE
+}
+
+class "AdmissionAdvances" as AVA <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  PatientAdmissionId : INT <<FK>> NOT NULL
+  PatientId : INT <<FK>> NOT NULL
+  EtablissementId : INT NOT NULL
+  AdvanceNumber : NVARCHAR(32) NOT NULL
+  TypeAdvance : NVARCHAR(40) NOT NULL
+  Amount : DECIMAL(18,2) NOT NULL
+  Bank : NVARCHAR(120) NULL
+  BankNumber : NVARCHAR(60) NULL
+  ChequeNumber : NVARCHAR(60) NULL
+  Status : NVARCHAR(40) NOT NULL
+  FactureId : INT <<FK>> NULL
+  EncaissementId : INT <<FK>> NULL
+  CreatedAt : DATETIME2 NOT NULL
+  CreatedByUserId : INT <<FK>> NOT NULL
+  --
+  UK (EtablissementId, AdvanceNumber)
+  FK PatientAdmissionId CASCADE
+  FK PatientId RESTRICT
+  FK FactureId RESTRICT
+  FK EncaissementId RESTRICT
+  FK CreatedByUserId RESTRICT
+}
+
+class "AdmissionCompanions" as ACC <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  PatientAdmissionId : INT <<FK>> NOT NULL
+  Relationship : NVARCHAR(80) NOT NULL
+  FullName : NVARCHAR(200) NOT NULL
+  IdNumber : NVARCHAR(40) NULL
+  Phone1 : NVARCHAR(40) NULL
+  Address : NVARCHAR(500) NULL
+  Comment : NVARCHAR(500) NULL
+  --
+  FK PatientAdmissionId CASCADE
+}
+
+class "AdmissionDiagnostics" as DIA <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  PatientAdmissionId : INT <<FK>> NOT NULL
+  Kind : NVARCHAR(20) NOT NULL
+  Label : NVARCHAR(300) NOT NULL
+  --
+  FK PatientAdmissionId CASCADE
+}
+
+class "AdmissionDocuments" as DAD <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  PatientAdmissionId : INT <<FK>> NOT NULL
+  Title : NVARCHAR(200) NOT NULL
+  FileName : NVARCHAR(260) NULL
+  Comment : NVARCHAR(1000) NULL
+  CreatedAt : DATETIME2 NOT NULL
+  --
+  FK PatientAdmissionId CASCADE
+}
+
+class "AdmissionRefunds" as REM <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  PatientAdmissionId : INT <<FK>> NOT NULL
+  TypeRefund : NVARCHAR(80) NOT NULL
+  Amount : DECIMAL(18,2) NOT NULL
+  Description : NVARCHAR(500) NULL
+  Status : NVARCHAR(40) NOT NULL
+  RefundNumber : NVARCHAR(40) NOT NULL
+  CashRegister : NVARCHAR(120) NULL
+  CreatedAt : DATETIME2 NOT NULL
+  ProcessedAtUtc : DATETIME2 NULL
+  CreatedByUserId : INT <<FK>> NOT NULL
+  --
+  FK PatientAdmissionId CASCADE
+  FK CreatedByUserId RESTRICT
+}
+
+class "Factures" as FAC <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  FactureNumber : NVARCHAR(40) NOT NULL
+  PatientAdmissionId : INT <<FK>> NOT NULL
+  PatientId : INT <<FK>> NOT NULL
+  EtablissementId : INT <<FK>> NOT NULL
+  DateCreation : DATETIME2 NOT NULL
+  TotalGlobal : DECIMAL(18,2) NOT NULL
+  TotalPatient : DECIMAL(18,2) NOT NULL
+  TotalOrganisme : DECIMAL(18,2) NOT NULL
+  Status : NVARCHAR(40) NOT NULL
+  GeneratedByUserId : INT <<FK>> NOT NULL
+  IsPrinted : BIT NOT NULL
+  --
+  UK (EtablissementId, FactureNumber)
+  FK PatientAdmissionId RESTRICT
+  FK PatientId RESTRICT
+  FK EtablissementId RESTRICT
+  FK GeneratedByUserId RESTRICT
+}
+
+class "FactureLines" as LFA <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  FactureId : INT <<FK>> NOT NULL
+  LineOrder : INT NOT NULL
+  Code : NVARCHAR(32) NOT NULL
+  Label : NVARCHAR(200) NOT NULL
+  Quantity : INT NOT NULL
+  UnitPrice : DECIMAL(18,2) NOT NULL
+  LineTotal : DECIMAL(18,2) NOT NULL
+  --
+  UK (FactureId, LineOrder)
+  FK FactureId CASCADE
+}
+
+class "Encaissements" as ENC <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  FactureId : INT <<FK>> NULL
+  PatientAdmissionId : INT <<FK>> NOT NULL
+  PatientId : INT <<FK>> NOT NULL
+  Amount : DECIMAL(18,2) NOT NULL
+  PaymentMethod : NVARCHAR(40) NOT NULL
+  CollectionType : NVARCHAR(40) NOT NULL
+  Date : DATETIME2 NOT NULL
+  Status : NVARCHAR(40) NOT NULL
+  Reference : NVARCHAR(120) NULL
+  ReceiptNumber : NVARCHAR(80) NULL
+  CashRegister : NVARCHAR(120) NULL
+  Rubrique : NVARCHAR(40) NULL
+  BankName : NVARCHAR(80) NULL
+  Observation : NVARCHAR(500) NULL
+  TransferId : INT <<FK>> NULL
+  VersementId : INT <<FK>> NULL
+  CreatedByUserId : INT <<FK>> NOT NULL
+  IsDeleted : BIT NOT NULL
+  DeletedAt : DATETIME2 NULL
+  --
+  FK FactureId RESTRICT
+  FK PatientAdmissionId RESTRICT
+  FK PatientId RESTRICT
+  FK TransferId SET NULL
+  FK VersementId SET NULL
+  FK CreatedByUserId RESTRICT
+}
+
+class "EncaissementTransfers" as TRF <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  EtablissementId : INT <<FK>> NOT NULL
+  TransferDateUtc : DATETIME2 NOT NULL
+  CreatedByUserId : INT <<FK>> NOT NULL
+  ReceivedByUserId : INT <<FK>> NULL
+  ReceivedAtUtc : DATETIME2 NULL
+  CashRegisterFrom : NVARCHAR(120) NOT NULL
+  CashRegisterTo : NVARCHAR(120) NOT NULL
+  Status : NVARCHAR(40) NOT NULL
+  AmountCash : DECIMAL(18,2) NOT NULL
+  AmountCheque : DECIMAL(18,2) NOT NULL
+  AmountTpe : DECIMAL(18,2) NOT NULL
+  AmountVirement : DECIMAL(18,2) NOT NULL
+  Notes : NVARCHAR(500) NULL
+  --
+  FK EtablissementId RESTRICT
+  FK CreatedByUserId RESTRICT
+  FK ReceivedByUserId RESTRICT
+}
+
+class "RegieVersements" as VER <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  EtablissementId : INT <<FK>> NOT NULL
+  PaymentDateUtc : DATETIME2 NOT NULL
+  CreatedAtUtc : DATETIME2 NOT NULL
+  CreatedByUserId : INT <<FK>> NOT NULL
+  AmountCash : DECIMAL(18,2) NOT NULL
+  AmountCheque : DECIMAL(18,2) NOT NULL
+  AmountTpe : DECIMAL(18,2) NOT NULL
+  AmountVirement : DECIMAL(18,2) NOT NULL
+  Status : NVARCHAR(40) NOT NULL
+  ReceiptNumber : NVARCHAR(80) NULL
+  BankName : NVARCHAR(120) NULL
+  BankAccount : NVARCHAR(120) NULL
+  AttachmentFileName : NVARCHAR(260) NULL
+  --
+  FK EtablissementId RESTRICT
+  FK CreatedByUserId RESTRICT
+}
+
+PAT "1" -- "0..*" ADM : PatientId
+ETAB "1" -- "0..*" ADM : EtablissementId
+SVC "1" -- "0..*" ADM : ServiceHospitalId
+UNI "1" -- "0..*" ADM : HospitalUnitId
+DOC "0..1" -- "0..*" ADM : TreatingDoctorId
+USR "0..1" -- "0..*" ADM : CreatedByUserId
+ETAB "1" -- "0..*" CAT : EtablissementId
+SVC "1" -- "0..*" CAT : ServiceHospitalId
+ADM "1" -- "0..*" LPR : PatientAdmissionId
+CAT "1" -- "0..*" LPR : PrestationCatalogId
+ADM "1" -- "0..*" MOV : PatientAdmissionId
+ADM "1" -- "0..*" LSF : PatientAdmissionId
+MOV "0..1" -- "0..*" LSF : AdmissionMovementId
+ADM "1" -- "0..*" LPH : PatientAdmissionId
+ADM "1" -- "0..*" AVA : PatientAdmissionId
+PAT "1" -- "0..*" AVA : PatientId
+ADM "1" -- "0..*" ACC : PatientAdmissionId
+ADM "1" -- "0..*" DIA : PatientAdmissionId
+ADM "1" -- "0..*" DAD : PatientAdmissionId
+ADM "1" -- "0..*" REM : PatientAdmissionId
+ADM "1" -- "0..*" FAC : PatientAdmissionId
+PAT "1" -- "0..*" FAC : PatientId
+ETAB "1" -- "0..*" FAC : EtablissementId
+FAC "1" -- "0..*" LFA : FactureId
+FAC "0..1" -- "0..*" ENC : FactureId
+ADM "1" -- "0..*" ENC : PatientAdmissionId
+PAT "1" -- "0..*" ENC : PatientId
+TRF "0..1" -- "0..*" ENC : TransferId
+VER "0..1" -- "0..*" ENC : VersementId
+FAC "0..1" -- "0..*" AVA : FactureId
+ENC "0..1" -- "0..*" AVA : EncaissementId
+ETAB "1" -- "0..*" TRF : EtablissementId
+ETAB "1" -- "0..*" VER : EtablissementId
+
+@enduml

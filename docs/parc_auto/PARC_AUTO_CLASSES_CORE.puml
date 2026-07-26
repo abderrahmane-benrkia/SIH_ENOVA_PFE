@@ -1,0 +1,77 @@
+@startuml PARC_AUTO_CLASSES_CORE
+
+top to bottom direction
+hide empty members
+skinparam shadowing false
+skinparam defaultFontSize 11
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+
+title Parc Automobile — Detail flotte
+
+class Etablissement <<extern>> {
+  nom, ville
+}
+
+package "Entites" {
+  class Vehicle as "Vehicule" {
+    + matricule, type
+    + marque, modele
+    + kilometrage, statut
+    + assurance, visite technique
+  }
+
+  class VehicleMission as "Mission ambulance" {
+    + chauffeur, destination
+    + date depart / retour
+    + km depart / retour
+    + priorite, statut
+  }
+
+  class VehicleMaintenance as "Entretien" {
+    + type, description
+    + cout, date, prestataire
+  }
+
+  class FuelLog as "Plein carburant" {
+    + quantite, prix
+    + station, chauffeur
+    + date, kilometrage
+  }
+}
+
+Etablissement "1" -- "0..*" Vehicle : possede
+Vehicle "1" *-- "0..*" VehicleMission
+Vehicle "1" *-- "0..*" VehicleMaintenance
+Vehicle "1" *-- "0..*" FuelLog
+
+package "Services" #EEF4FF {
+  class VehicleService as "Service vehicules" {
+    + lister()
+    + enregistrer()
+    + tableau de bord()
+  }
+  class VehicleMissionService as "Service missions" {
+    + lister()
+    + enregistrer()
+    + terminer()
+  }
+  class MaintenanceService as "Service entretien" {
+    + lister()
+    + enregistrer()
+  }
+  class FuelService as "Service carburant" {
+    + lister()
+    + statistiques mensuelles()
+  }
+}
+
+VehicleService ..> Vehicle
+VehicleMissionService ..> VehicleMission
+MaintenanceService ..> VehicleMaintenance
+FuelService ..> FuelLog
+
+Etablissement -[hidden]down- Vehicle
+Vehicle -[hidden]down- VehicleService
+
+@enduml

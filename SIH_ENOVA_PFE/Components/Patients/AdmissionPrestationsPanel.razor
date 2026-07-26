@@ -1,0 +1,529 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Services.Prestations
+
+@inject PrestationService Prestations
+@inject AuthenticationStateProvider AuthState
+
+<div class="padm-presta @(EnovaChrome ? "padm-presta--enova" : "")">
+    @if (!EnovaChrome)
+    {
+        <div class="padm-presta__head">
+            <h3 class="padm-presta__title">Prestations</h3>
+            <p class="padm-presta__hint mb-0">Actes facturables pour le service de cette admission. Total dynamique selon quantités et prix unitaires.</p>
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger border-0 py-2 small mb-3" role="alert">@_error</div>
+    }
+
+    @if (_loading)
+    {
+        <p class="text-muted small mb-0">Chargement des prestations…</p>
+    }
+    else
+    {
+        @if (EnovaChrome && CanEditLines)
+        {
+            <div class="padm-presta__search row g-2 mb-3">
+                <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1">Famille NGAP</label>
+                    <select class="form-select form-select-sm" @bind="_ngapFamily" @bind:after="OnNgapFamilyChanged">
+                        <option value="">Toutes (B / T / C)</option>
+                        <option value="B">@NgapActCatalog.FamilyLabel(NgapActCatalog.FamilyBiologie)</option>
+                        <option value="T">@NgapActCatalog.FamilyLabel(NgapActCatalog.FamilyRadiologie)</option>
+                        <option value="C">@NgapActCatalog.FamilyLabel(NgapActCatalog.FamilyConsultation)</option>
+                    </select>
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label small text-muted mb-1">Code NGAP</label>
+                    <select class="form-select form-select-sm" @bind="_selectedNgapCode" @bind:after="OnNgapCodeChanged">
+                        <option value="">— Sélectionner un acte —</option>
+                        @foreach (var c in FilteredNgapCatalog)
+                        {
+                            <option value="@c.Code">@c.Code — @c.Label (@c.UnitPrice.ToString("N2") DH)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small text-muted mb-1">Recherche libellé</label>
+                    <input class="form-control form-control-sm" placeholder="Libellé…" @bind="_searchName" @bind:event="oninput" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small text-muted mb-1">Service</label>
+                    <input class="form-control form-control-sm" placeholder="Panel…" @bind="_searchPanel" @bind:event="oninput" />
+                </div>
+            </div>
+            @if (_isConsultationAdmission)
+            {
+                <p class="text-muted small mb-2">
+                    Admission consultation — actes NGAP (biologie B, radiologie T, consultation C). Prix catalogue prérempli, modifiable avant enregistrement.
+                </p>
+            }
+        }
+
+        @if (CanEditLines)
+        {
+            <div class="padm-presta__add row g-2 align-items-end mb-3 @(_emphasizeAdd ? "padm-presta__add--focus" : "")">
+                @if (!EnovaChrome)
+                {
+                    <div class="col-md-6 col-lg-5">
+                        <label class="form-label small text-muted mb-1">Prestation catalogue</label>
+                        <select class="form-select form-select-sm" @bind="_selectedCatalogId" @bind:after="OnCatalogSelectionChanged">
+                            <option value="0">— Sélectionner —</option>
+                            @foreach (var c in FilteredCatalog)
+                            {
+                                <option value="@c.Id">@c.Code — @c.Label (@c.UnitPrice.ToString("N2") DH)</option>
+                            }
+                        </select>
+                    </div>
+                }
+                <div class="col-6 col-md-2 col-lg-2">
+                    <label class="form-label small text-muted mb-1">Qté</label>
+                    <InputNumber class="form-control form-control-sm" @bind-Value="_newQty" />
+                </div>
+                <div class="col-6 col-md-2 col-lg-2">
+                    <label class="form-label small text-muted mb-1">PU (DH)</label>
+                    <InputNumber class="form-control form-control-sm" @bind-Value="_newUnitPrice" placeholder="Catalogue" />
+                </div>
+                <div class="col-md-2 col-lg-3">
+                    <button type="button" class="btn btn-sm btn-primary w-100" disabled="@_busy" @onclick="AddAsync">@(EnovaChrome ? "Enregistrer un acte" : "Ajouter")</button>
+                </div>
+            </div>
+            @if (_catalog.Count == 0)
+            {
+                <p class="text-warning small">
+                    Aucune prestation catalogue pour ce service et cet établissement.
+                    Vérifiez que le seed national a été exécuté (redémarrage application) ou contactez l’administration.
+                </p>
+            }
+            else if (_catalogFallbackUsed)
+            {
+                <p class="text-muted small mb-2">
+                    Aucun acte pour le service exact de l’admission — affichage du catalogue complet de l’établissement.
+                </p>
+            }
+        }
+
+        <div class="table-responsive padm-presta__table-wrap">
+            <table class="table table-sm table-hover align-middle mb-0 padm-presta__table">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Libellé</th>
+                        <th class="text-center" style="width:6rem">Qté</th>
+                        <th class="text-end" style="width:7rem">PU</th>
+                        <th class="text-end" style="width:8rem">Total</th>
+                        @if (CanEditLines)
+                        {
+                            <th class="text-end" style="width:7rem">Actions</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (_lines.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="@(CanEditLines ? 6 : 5)" class="text-center text-muted py-3">Aucune prestation saisie.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var line in _lines)
+                        {
+                            var isEdit = _editingLineId == line.Id;
+                            <tr>
+                                <td><code class="small">@line.Code</code></td>
+                                <td>@line.Label</td>
+                                <td class="text-center">
+                                    @if (isEdit && CanEditLines)
+                                    {
+                                        <InputNumber class="form-control form-control-sm text-center" @bind-Value="_draftQty" />
+                                    }
+                                    else
+                                    {
+                                        @line.Quantity
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    @if (isEdit && CanEditLines)
+                                    {
+                                        <InputNumber class="form-control form-control-sm text-end" @bind-Value="_draftUnitPrice" />
+                                    }
+                                    else
+                                    {
+                                        @line.UnitPrice.ToString("N2")
+                                    }
+                                </td>
+                                <td class="text-end fw-semibold">
+                                    @((isEdit && CanEditLines ? _draftQty * _draftUnitPrice : line.LineTotal).ToString("N2"))
+                                </td>
+                                @if (CanEditLines)
+                                {
+                                    <td class="text-end text-nowrap">
+                                        @if (isEdit)
+                                        {
+                                            <button type="button" class="btn btn-link btn-sm py-0 px-1" disabled="@_busy" @onclick="SaveEditAsync">OK</button>
+                                            <button type="button" class="btn btn-link btn-sm py-0 px-1 text-secondary" disabled="@_busy" @onclick="CancelEdit">Annuler</button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" disabled="@_busy" @onclick="() => StartEdit(line)">Modifier</button>
+                                            <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" disabled="@_busy" @onclick="() => RemoveAsync(line)">Suppr.</button>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    }
+                </tbody>
+                <tfoot>
+                    <tr class="table-light">
+                        <th colspan="4" class="text-end">Total prestations</th>
+                        <th class="text-end">@_lines.Sum(LineEffectiveTotal).ToString("N2") DH</th>
+                        @if (CanEditLines)
+                        {
+                            <th></th>
+                        }
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public int PatientId { get; set; }
+    [Parameter] public int AdmissionId { get; set; }
+    [Parameter] public bool CanEditLines { get; set; } = true;
+    [Parameter] public bool EnovaChrome { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private string _searchName = "";
+    private string _searchPanel = "";
+    private string _ngapFamily = "";
+    private string _selectedNgapCode = "";
+    private bool _isConsultationAdmission;
+    private bool _emphasizeAdd;
+
+    private IEnumerable<PrestationCatalogOptionDto> FilteredCatalog => ApplyTextFilters(_catalog);
+
+    private IEnumerable<PrestationCatalogOptionDto> FilteredNgapCatalog
+    {
+        get
+        {
+            IEnumerable<PrestationCatalogOptionDto> q = _catalog.Where(c => c.NgapFamily is not null);
+            var family = NgapActCatalog.ParseFamily(_ngapFamily);
+            if (family is char f)
+            {
+                q = q.Where(c => c.NgapFamily == f);
+            }
+
+            return ApplyTextFilters(q);
+        }
+    }
+
+    private IEnumerable<PrestationCatalogOptionDto> ApplyTextFilters(IEnumerable<PrestationCatalogOptionDto> source)
+    {
+        var q = source;
+        var name = _searchName.Trim();
+        if (name.Length > 0)
+        {
+            q = q.Where(c => c.Label.Contains(name, StringComparison.OrdinalIgnoreCase)
+                             || c.Code.Contains(name, StringComparison.OrdinalIgnoreCase));
+        }
+
+        var panel = _searchPanel.Trim();
+        if (panel.Length > 0)
+        {
+            q = q.Where(c => c.ServiceName.Contains(panel, StringComparison.OrdinalIgnoreCase)
+                             || c.Label.Contains(panel, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return q;
+    }
+
+    private List<PrestationCatalogOptionDto> _catalog = new();
+    private bool _catalogFallbackUsed;
+    private List<AdmissionPrestationLineDto> _lines = new();
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+
+    private int _selectedCatalogId;
+    private int _newQty = 1;
+    private decimal? _newUnitPrice;
+
+    private int? _editingLineId;
+    private int _draftQty = 1;
+    private decimal _draftUnitPrice;
+
+    private int _lastAdmissionId;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (AdmissionId <= 0)
+        {
+            _loading = false;
+            return;
+        }
+
+        if (_lastAdmissionId != AdmissionId)
+        {
+            _lastAdmissionId = AdmissionId;
+            _editingLineId = null;
+            await LoadAsync();
+        }
+    }
+
+    public Task RefreshAsync() => LoadAsync();
+
+    public async Task RegisterActAsync()
+    {
+        _emphasizeAdd = true;
+        await AddAsync();
+        _emphasizeAdd = false;
+    }
+
+    /// <summary>Enregistre l'acte sélectionné dans le formulaire s'il n'est pas encore dans la liste.</summary>
+    public async Task<bool> TryRegisterPendingActAsync()
+    {
+        if (_selectedCatalogId <= 0)
+        {
+            return false;
+        }
+
+        var before = _lines.Count;
+        await RegisterActAsync();
+        return _error is null && _lines.Count > before;
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var user = state.User;
+        var billingCtx = await Prestations.GetAdmissionBillingContextAsync(AdmissionId, PatientId, user);
+        _isConsultationAdmission = billingCtx?.IsConsultationAdmission == true;
+
+        var (catalog, fallback) = await Prestations.GetCatalogForAdmissionWithMetaAsync(AdmissionId, PatientId, user);
+        _catalog = catalog.ToList();
+        _catalogFallbackUsed = fallback;
+        _lines = (await Prestations.ListLinesAsync(AdmissionId, PatientId, user)).ToList();
+        _selectedCatalogId = 0;
+        _selectedNgapCode = "";
+        _ngapFamily = _isConsultationAdmission ? "C" : "";
+        _newQty = 1;
+        _newUnitPrice = null;
+
+        if (EnovaChrome && _isConsultationAdmission)
+        {
+            ApplyDefaultConsultationAct();
+        }
+
+        _loading = false;
+    }
+
+    private void ApplyDefaultConsultationAct()
+    {
+        var c10 = _catalog.FirstOrDefault(c =>
+            string.Equals(c.Code, "C10", StringComparison.OrdinalIgnoreCase));
+        if (c10 is null)
+        {
+            return;
+        }
+
+        _ngapFamily = "C";
+        _selectedNgapCode = c10.Code;
+        _selectedCatalogId = c10.Id;
+        _newUnitPrice = c10.UnitPrice;
+    }
+
+    private void OnNgapFamilyChanged()
+    {
+        if (string.IsNullOrEmpty(_selectedNgapCode))
+        {
+            return;
+        }
+
+        var current = _catalog.FirstOrDefault(c =>
+            string.Equals(c.Code, _selectedNgapCode, StringComparison.OrdinalIgnoreCase));
+        var family = NgapActCatalog.ParseFamily(_ngapFamily);
+        if (current?.NgapFamily != family && family is not null)
+        {
+            _selectedNgapCode = "";
+            _selectedCatalogId = 0;
+            _newUnitPrice = null;
+        }
+    }
+
+    private void OnNgapCodeChanged()
+    {
+        if (string.IsNullOrWhiteSpace(_selectedNgapCode))
+        {
+            _selectedCatalogId = 0;
+            _newUnitPrice = null;
+            return;
+        }
+
+        var item = _catalog.FirstOrDefault(c =>
+            string.Equals(c.Code, _selectedNgapCode.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (item is null)
+        {
+            _selectedCatalogId = 0;
+            _newUnitPrice = null;
+            return;
+        }
+
+        _selectedCatalogId = item.Id;
+        _newUnitPrice = item.UnitPrice;
+        if (item.NgapFamily is char f)
+        {
+            _ngapFamily = f.ToString();
+        }
+    }
+
+    private void OnCatalogSelectionChanged()
+    {
+        if (_selectedCatalogId <= 0)
+        {
+            _newUnitPrice = null;
+            return;
+        }
+
+        var item = _catalog.FirstOrDefault(c => c.Id == _selectedCatalogId);
+        if (item is not null)
+        {
+            _newUnitPrice = item.UnitPrice;
+            if (item.NgapFamily is char f)
+            {
+                _selectedNgapCode = item.Code;
+                _ngapFamily = f.ToString();
+            }
+        }
+    }
+
+    private async Task AddAsync()
+    {
+        _error = null;
+        if (EnovaChrome && _selectedCatalogId <= 0 && !string.IsNullOrWhiteSpace(_selectedNgapCode))
+        {
+            OnNgapCodeChanged();
+        }
+
+        if (_selectedCatalogId <= 0)
+        {
+            _error = EnovaChrome ? "Sélectionnez un code NGAP." : "Sélectionnez une prestation.";
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            var (ok, err) = await Prestations.AddLineAsync(
+                AdmissionId,
+                PatientId,
+                _selectedCatalogId,
+                _newQty <= 0 ? 1 : _newQty,
+                _newUnitPrice,
+                state.User);
+            if (!ok)
+            {
+                _error = err ?? "Ajout impossible.";
+                return;
+            }
+
+            await LoadAsync();
+            await NotifyChangedAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task NotifyChangedAsync()
+    {
+        if (OnChanged.HasDelegate)
+        {
+            await OnChanged.InvokeAsync();
+        }
+    }
+
+    private void StartEdit(AdmissionPrestationLineDto line)
+    {
+        _editingLineId = line.Id;
+        _draftQty = line.Quantity;
+        _draftUnitPrice = line.UnitPrice;
+    }
+
+    private void CancelEdit()
+    {
+        _editingLineId = null;
+    }
+
+    private async Task SaveEditAsync()
+    {
+        if (_editingLineId is not int lid)
+        {
+            return;
+        }
+
+        _error = null;
+        _busy = true;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            var (ok, err) = await Prestations.UpdateLineAsync(
+                lid,
+                AdmissionId,
+                PatientId,
+                _draftQty,
+                _draftUnitPrice,
+                state.User);
+            if (!ok)
+            {
+                _error = err ?? "Mise à jour impossible.";
+                return;
+            }
+
+            _editingLineId = null;
+            await LoadAsync();
+            await NotifyChangedAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private decimal LineEffectiveTotal(AdmissionPrestationLineDto line) =>
+        _editingLineId == line.Id && CanEditLines ? _draftQty * _draftUnitPrice : line.LineTotal;
+
+    private async Task RemoveAsync(AdmissionPrestationLineDto line)
+    {
+        _error = null;
+        _busy = true;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            var (ok, err) = await Prestations.RemoveLineAsync(line.Id, AdmissionId, PatientId, state.User);
+            if (!ok)
+            {
+                _error = err ?? "Suppression impossible.";
+                return;
+            }
+
+            _editingLineId = null;
+            await LoadAsync();
+            await NotifyChangedAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

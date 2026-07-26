@@ -12,7 +12,7 @@
         var state = await AuthState.GetAuthenticationStateAsync();
         if (state.User.Identity?.IsAuthenticated == true)
         {
-            Nav.NavigateTo("/menu", forceLoad: true);
+            Nav.NavigateTo("/access-denied", forceLoad: true);
         }
         else
         {

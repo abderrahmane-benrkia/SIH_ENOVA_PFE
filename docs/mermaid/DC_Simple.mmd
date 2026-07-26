@@ -1,0 +1,159 @@
+classDiagram
+direction TB
+
+namespace NoyauMedical {
+    class Patient {
+        +Id : int
+        +Ipp : string?
+        +Cin : string
+        +FirstName : string
+        +LastName : string
+        +BirthDate : DateOnly
+        +Gender : string
+        +Insurance : string?
+        +BloodGroup : string?
+        +EtablissementId : int
+    }
+
+    class PatientAdmission {
+        +Id : int
+        +PatientId : int
+        +AdmissionNumber : string
+        +TypeAdmission : string
+        +RealAdmissionDate : DateOnly
+        +AdmissionStatus : string
+        +ConsultationStatus : string
+        +DebtorType : string
+        +TotalGlobal : decimal
+        +TotalPatient : decimal
+        +TotalOrganisme : decimal
+        +PaymentStatus : string
+    }
+
+    class Consultation {
+        +Id : int
+        +PatientAdmissionId : int
+        +DoctorId : int
+        +ConsultedAtUtc : DateTime
+        +Motif : string
+        +Diagnostic : string
+        +DecisionCode : string
+    }
+
+    class HospitalStay {
+        +Id : int
+        +PatientId : int
+        +PatientAdmissionId : int
+        +RoomCode : string
+        +BedCode : string
+        +HospitalizationType : string
+        +EntryDateUtc : DateTime
+        +Status : string
+    }
+}
+
+namespace ModuleRegie {
+    class Facture {
+        +Id : int
+        +FactureNumber : string
+        +PatientAdmissionId : int
+        +TotalGlobal : decimal
+        +TotalPatient : decimal
+        +TotalOrganisme : decimal
+        +Status : string
+        +DateCreation : DateTime
+    }
+
+    class FactureLine {
+        +Id : int
+        +FactureId : int
+        +Code : string
+        +Label : string
+        +Quantity : int
+        +UnitPrice : decimal
+        +LineTotal : decimal
+    }
+
+    class Encaissement {
+        +Id : int
+        +FactureId : int?
+        +PatientAdmissionId : int
+        +Amount : decimal
+        +PaymentMethod : string
+        +CollectionType : string
+        +Status : string
+        +ReceiptNumber : string?
+        +CashRegister : string?
+        +Date : DateTime
+    }
+
+    class RegieVersement {
+        +Id : int
+        +EtablissementId : int
+        +PaymentDateUtc : DateTime
+        +AmountCash : decimal
+        +AmountCheque : decimal
+        +AmountTpe : decimal
+        +AmountVirement : decimal
+        +Status : string
+        +ReceiptNumber : string?
+    }
+}
+
+namespace ModuleParcAuto {
+    class Vehicle {
+        +Id : int
+        +EtablissementId : int
+        +Matricule : string
+        +Type : string
+        +Brand : string
+        +Model : string
+        +Status : string
+        +Kilometrage : int
+        +FuelType : string
+    }
+
+    class VehicleMission {
+        +Id : int
+        +VehicleId : int
+        +HospitalStayId : int?
+        +PatientId : int?
+        +DriverName : string
+        +Destination : string
+        +DepartureDate : DateTime
+        +ReturnDate : DateTime?
+        +Priority : string
+        +Status : string
+        +TransferReason : string?
+    }
+}
+
+namespace TransfertInterEtab {
+    class PatientInterEtabTransfer {
+        +Id : int
+        +PatientId : int
+        +OriginEtablissementId : int
+        +DestinationEtablissementId : int
+        +OriginAdmissionId : int?
+        +VehicleMissionId : int?
+        +Reason : string
+        +UrgencyLevel : string
+        +Status : string
+        +ClinicalSummary : string?
+    }
+}
+
+Patient "1" --> "0..*" PatientAdmission
+PatientAdmission "1" --> "0..*" Consultation
+PatientAdmission "1" --> "0..*" HospitalStay
+PatientAdmission "1" --> "0..*" Facture
+Facture "1" --> "1..*" FactureLine
+Facture "0..1" --> "0..*" Encaissement
+PatientAdmission "1" --> "0..*" Encaissement
+RegieVersement "1" --> "0..*" Encaissement
+Vehicle "1" --> "0..*" VehicleMission
+HospitalStay "0..1" --> "0..*" VehicleMission
+Patient "0..1" --> "0..*" VehicleMission
+Patient "1" --> "0..*" PatientInterEtabTransfer
+PatientInterEtabTransfer "0..1" --> "0..1" VehicleMission
+PatientInterEtabTransfer "0..1" --> "0..1" PatientAdmission

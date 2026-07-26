@@ -1,0 +1,70 @@
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Services.ParkAuto
+
+<div class="hos-panel hos-amb-history">
+    <div class="hos-panel__head">
+        <h2 class="hos-panel__title">État du transport ambulance</h2>
+        <span class="hos-badge hos-badge--info">@Missions.Count mission(s)</span>
+    </div>
+
+    @if (Missions.Count == 0)
+    {
+        <p class="text-muted small mb-0">Aucune mission ambulance liée à ce séjour. La création des missions relève du module Parc Automobile.</p>
+    }
+    else
+    {
+        <div class="hos-amb-timeline">
+            @foreach (var m in Missions)
+            {
+                <article class="hos-amb-timeline__item">
+                    <div class="hos-amb-timeline__dot @StatusDotClass(m.Status)" aria-hidden="true"></div>
+                    <div class="hos-amb-timeline__body">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <strong>@m.VehicleMatricule</strong>
+                            <span class="hos-badge @PriorityBadge(m.Priority)">@m.Priority</span>
+                            <span class="hos-badge @StatusBadge(m.Status)">@m.Status</span>
+                        </div>
+                        <p class="small mb-1"><span class="text-muted">Destination :</span> @m.Destination</p>
+                        <p class="small mb-1">
+                            <span class="text-muted">Départ :</span> @m.DepartureDate.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                            @if (m.ReturnDate is DateTime ret)
+                            {
+                                <span class="text-muted"> · Retour :</span>
+                                @ret.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                            }
+                        </p>
+                        <p class="small mb-0">
+                            <span class="text-muted">Chauffeur :</span> @m.DriverName
+                            @if (m.DistanceKm is int km)
+                            {
+                                <span class="text-muted"> · Distance :</span>
+                                @($"{km} km")
+                            }
+                        </p>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<HospitalAmbulanceMissionDto> Missions { get; set; } = Array.Empty<HospitalAmbulanceMissionDto>();
+
+    private static string StatusBadge(string s) => s switch
+    {
+        VehicleMissionStatuses.EnCours => "hos-badge--warn",
+        VehicleMissionStatuses.Terminee => "hos-badge--ok",
+        _ => "hos-badge--muted",
+    };
+
+    private static string StatusDotClass(string s) => s switch
+    {
+        VehicleMissionStatuses.EnCours => "hos-amb-timeline__dot--active",
+        VehicleMissionStatuses.Terminee => "hos-amb-timeline__dot--done",
+        _ => "hos-amb-timeline__dot--muted",
+    };
+
+    private static string PriorityBadge(string p) =>
+        p == VehicleMissionPriorities.Urgente ? "hos-badge--danger" : "hos-badge--info";
+}

@@ -1,0 +1,126 @@
+@rendermode InteractiveServer
+@implements IDisposable
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Services.Admin
+@using SIH_ENOVA_PFE.Services.Menu
+@using SIH_ENOVA_PFE.Services.Ui
+
+@inject CurrentEstablishmentService CurrentEtab
+@inject EtablissementService EtabService
+@inject NationalShellUi NationalShellUi
+@inject AuthenticationStateProvider AuthState
+
+<div class="ds-pick @(_pickOpen ? "ds-pick--open" : null)">
+    <button type="button" class="ds-pick__trigger" @onclick="TogglePick" aria-haspopup="listbox" aria-expanded="@_pickOpen">
+        <span aria-hidden="true">🏥</span>
+        <span>@_pickLabel</span>
+        <span aria-hidden="true">▼</span>
+    </button>
+    @if (_pickOpen)
+    {
+        <div class="ds-pick__backdrop" @onclick="ClosePick"></div>
+        <ul class="ds-pick__list" role="listbox">
+            @foreach (var e in _etablissements)
+            {
+                var selected = CurrentEtab.SelectedId == e.Id;
+                <li>
+                    <button type="button" class="ds-pick__item @(selected ? "ds-pick__item--active" : null)" @onclick="() => SelectEtabAsync(e.Id)">
+                        <span aria-hidden="true">@(selected ? "✔" : "")</span>
+                        <span>
+                            <strong>@e.Name</strong><br />
+                            <small class="text-muted">@e.City · @e.Type</small>
+                        </span>
+                    </button>
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    private bool _pickOpen;
+    private string _pickLabel = "Établissement…";
+    private IReadOnlyList<Etablissement> _etablissements = Array.Empty<Etablissement>();
+
+    protected override void OnInitialized()
+    {
+        NationalShellUi.SetNationalUiReady(false);
+        NationalShellUi.OpenEtabPickerRequested += OnNationalOpenPickerRequested;
+        CurrentEtab.SelectionChanged += OnEtabSelectionChanged;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _etablissements = await EtabService.GetAllAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await CurrentEtab.HydrateAsync();
+        await CurrentEtab.ValidateOrClearAsync();
+        await RefreshPickLabelAsync();
+        NationalShellUi.SetNationalUiReady(true);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void OnNationalOpenPickerRequested()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            if (!await IsNationalAdminAsync())
+            {
+                return;
+            }
+
+            _pickOpen = true;
+            StateHasChanged();
+        });
+    }
+
+    private void OnEtabSelectionChanged()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await RefreshPickLabelAsync();
+            StateHasChanged();
+        });
+    }
+
+    private async Task<bool> IsNationalAdminAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var role = state.User.FindFirstValue(ClaimTypes.Role);
+        return string.Equals(role, "AdminNational", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task RefreshPickLabelAsync()
+    {
+        var e = await CurrentEtab.GetSelectedEtablissementAsync();
+        _pickLabel = e?.Name ?? "Choisir un établissement…";
+    }
+
+    private void TogglePick() => _pickOpen = !_pickOpen;
+
+    private void ClosePick() => _pickOpen = false;
+
+    private async Task SelectEtabAsync(int id)
+    {
+        await CurrentEtab.SetSelectedIdAsync(id);
+        ClosePick();
+        await RefreshPickLabelAsync();
+    }
+
+    public void Dispose()
+    {
+        NationalShellUi.OpenEtabPickerRequested -= OnNationalOpenPickerRequested;
+        CurrentEtab.SelectionChanged -= OnEtabSelectionChanged;
+        NationalShellUi.SetNationalUiReady(true);
+    }
+}

@@ -1,0 +1,445 @@
+' =============================================================================
+' SIH eSanté Maroc — Diagrammes UC pour rapport PFE
+' =============================================================================
+' ⚠️ IMPORTANT : copier UN SEUL bloc @startuml … @enduml à la fois.
+'    Ne jamais coller tout le fichier dans PlantText (erreur garantie).
+' Générer UN bloc @startuml à la fois (PlantText / plantuml.com).
+' Export : PNG ou SVG en **paysage** pour Fig. 3–6, portrait pour Fig. 2.
+' Insérer dans Word avec les légendes du fichier UC_RAPPORT_GUIDE.md
+' Hors périmètre : pharmacie / pharmacien
+' =============================================================================
+
+
+@startuml UC_Rapport_Fig01_Vue_Ensemble
+title Figure 1 — Vue d'ensemble des modules du SIH eSanté Maroc
+
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+skinparam linetype ortho
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontSize 12
+skinparam TitleFontSize 14
+skinparam nodesep 28
+skinparam ranksep 22
+
+rectangle "SIH eSanté Maroc" as SYS #FAFAFA {
+
+  package "Connexion" #E0F2FE {
+    usecase "Authentification\net menu modules" as M0
+  }
+
+  package "Accueil & dossier patient" #DCFCE7 {
+    usecase "Patients, admissions,\nprestations, facturation" as M1
+  }
+
+  package "Dossier médical de consultation" #FEF9C3 {
+    usecase "Consultation, ordonnances,\ntransfert, compte-rendu de sortie" as M2
+  }
+
+  package "Hospitalisation — soins" #FCE7F3 {
+    usecase "Dossier hospitalisé,\npancarte, soins" as M3
+  }
+
+  package "Hospitalisation — organisation" #EDE9FE {
+    usecase "Entrées/sorties, lits,\nmouvements, sortie admin." as M4
+  }
+
+  package "Régie (caisse)" #FFEDD5 {
+    usecase "Encaissement, caisses,\nremboursements" as M5
+  }
+
+  package "Parc Automobile" #E2E8F0 {
+    usecase "Flotte, missions,\ntransferts, notifications" as M6
+  }
+
+  package "Transfert inter-établissement" #FEE2E2 {
+    usecase "Prescription → transport\n→ notification → admin sortie" as M7
+  }
+
+  package "Administration" #D1FAE5 {
+    usecase "Utilisateurs, rôles,\ngouvernance nationale" as M8
+  }
+
+  M0 -[hidden]down- M1
+  M1 -[hidden]down- M3
+  M3 -[hidden]right- M4
+  M4 -[hidden]right- M5
+  M5 -[hidden]down- M6
+  M6 -[hidden]down- M7
+  M7 -[hidden]down- M8
+  M1 -[hidden]right- M2
+}
+
+actor "Agent de saisie" as A_SAA
+actor "Médecin" as A_MED
+actor "Régisseur" as A_REG
+actor "Infirmier" as A_INF
+actor "Infirmier chef" as A_IC
+actor "Gestionnaire\ndu parc auto" as A_GPA
+actor "Admin local" as A_AL
+actor "Admin national" as A_AN
+
+A_SAA -up-> M1
+A_MED -up-> M2
+A_REG -up-> M5
+A_INF -up-> M3
+A_IC -up-> M4
+A_GPA -up-> M6
+A_AL -up-> M8
+A_AN -up-> M8
+
+A_IC -up-|> A_INF
+A_AN -up-|> A_AL
+
+note bottom of SYS
+  Chaque utilisateur accède aux modules selon son rôle.
+  **Admin local** : supervise tous les modules de son hôpital.
+  **Admin national** : gère en plus tous les établissements du pays.
+end note
+
+@enduml
+
+
+@startuml UC_Rapport_Fig02_Hierarchie_Roles
+title Figure 2 — Hiérarchie des rôles du SIH
+
+top to bottom direction
+skinparam actorStyle awesome
+skinparam shadowing false
+skinparam defaultFontSize 13
+skinparam linetype ortho
+
+package "Rôles métier" #F8FAFC {
+  actor "Infirmier" as INF
+  actor "Infirmier chef" as IC
+  IC -up-|> INF : hérite
+
+  actor "Médecin" as MED
+  actor "Agent de saisie" as SAA
+  actor "Régisseur" as REG
+  actor "Gestionnaire Parc Auto" as GPA
+}
+
+package "Rôles administration" #ECFDF5 {
+  actor "Admin local\n(supervision de l'hôpital)" as AL
+  actor "Admin national\n(gouvernance nationale)" as AN
+  AN -up-|> AL : hérite
+}
+
+note right of IC
+  **Infirmier chef** ajoute :
+  entrées/sorties, lits,
+  mouvements, sortie admin.
+end note
+
+note right of AN
+  **Admin national** ajoute :
+  référentiel HP,
+  admins locaux,
+  sélection établissement.
+end note
+
+note bottom
+  **Admin local** peut exercer tous les parcours métier
+  en mode supervision (non représenté sur chaque séquence).
+end note
+
+@enduml
+
+
+@startuml UC_Rapport_Fig03_Accueil_Facturation
+title Figure 3 — Cas d'utilisation : Accueil et facturation (Agent de saisie)
+
+left to right direction
+skinparam shadowing false
+skinparam actorStyle awesome
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam defaultFontSize 12
+skinparam nodesep 30
+skinparam ranksep 14
+
+actor "Agent de saisie" as SAA
+
+package "Module Accueil et facturation" #DCFCE7 {
+
+  usecase "Enregistrer un patient" as U10
+  usecase "Rechercher une fiche patient" as U11
+  usecase "Retrouver un patient\nd'un autre hôpital" as U12
+  usecase "Ouvrir ou créer\nune admission" as U13
+  usecase "Saisir les prestations\nfacturables" as U14
+  usecase "Suivre le dossier\nde facturation" as U15
+  usecase "Préparer ou générer\nune facture" as U16
+  usecase "Compléter l'administration\ndu transfert (sortie)" as U17
+  usecase "Administration optionnelle\n(accompagnant)" as U18
+
+  U10 -[hidden]down- U11
+  U11 -[hidden]down- U12
+  U12 -[hidden]down- U13
+  U13 -[hidden]down- U14
+  U14 -[hidden]down- U15
+  U15 -[hidden]down- U16
+  U16 -[hidden]down- U17
+  U17 -[hidden]down- U18
+}
+
+SAA --> U10
+
+note right of U17
+  Obligatoire à la sortie du patient.
+  L'encaissement est réalisé par le régisseur, pas par l'agent de saisie.
+end note
+
+@enduml
+
+
+@startuml UC_Rapport_Fig04_DMC_Transfert
+title Figure 4 — Cas d'utilisation : DMC et prescription de transfert
+
+left to right direction
+skinparam shadowing false
+skinparam actorStyle awesome
+skinparam linetype ortho
+skinparam defaultFontSize 12
+skinparam nodesep 45
+skinparam ranksep 12
+
+actor "Médecin" as MED
+
+rectangle "Module Dossier médical de consultation" as DMC #FEF9C3 {
+
+  package "Consultation" {
+    usecase "Consulter les patients\ndu jour" as D20
+    usecase "Ouvrir une session\nde consultation" as D21
+    usecase "Saisir motif, diagnostic\net décision" as D22
+    usecase "Consulter antécédents\net bilans" as D23
+  }
+
+  package "Actes médicaux" {
+    usecase "Rédiger une ordonnance" as D24
+    usecase "Prescrire examens\nou avis spécialisé" as D25
+    usecase "Enregistrer la consultation" as D28
+  }
+
+  package "Documents" {
+    usecase "Imprimer ordonnance\nou fiche de transfert" as D27
+    usecase "Rédiger le compte-rendu\nde sortie" as D29
+  }
+
+  D20 -[hidden]down- D21
+  D21 -[hidden]down- D22
+  D22 -[hidden]down- D23
+  D23 -[hidden]down- D24
+  D24 -[hidden]down- D25
+  D25 -[hidden]down- D28
+  D28 -[hidden]down- D27
+  D27 -[hidden]down- D29
+}
+
+rectangle "Enchaînement transfert inter-établissement" as TR #FEE2E2 {
+  usecase "Prescrire le transfert" as D26
+  usecase "Organiser le transport\n(parc auto)" as T2
+  usecase "Traiter la notification\n(marquer comme lue)" as T3
+  usecase "Compléter l'administration\nà la sortie (agent de saisie)" as T4
+  D26 -[hidden]down- T2
+  T2 -[hidden]down- T3
+  T3 -[hidden]down- T4
+}
+
+MED -right-> D20
+MED -right-> D26
+D26 ..> T2 : <<suite>>
+DMC -[hidden]right- TR
+
+@enduml
+
+
+@startuml UC_Rapport_Fig05_Hospitalisation
+title Figure 5 — Cas d'utilisation : Hospitalisation (soins et organisation)
+
+left to right direction
+skinparam shadowing false
+skinparam actorStyle awesome
+skinparam linetype ortho
+skinparam defaultFontSize 12
+skinparam nodesep 50
+skinparam ranksep 14
+
+together {
+  actor "Infirmier" as INF
+  rectangle "Soins au lit" as LS #FCE7F3 {
+    usecase "Consulter le dossier\nd'un patient hospitalisé" as H30
+    usecase "Tenir la pancarte\net les observations" as H31
+    usecase "Réaliser les soins\ninfirmiers" as H32
+    H30 -[hidden]down- H31
+    H31 -[hidden]down- H32
+  }
+  INF -right-> H30
+}
+
+together {
+  actor "Infirmier\nchef" as IC
+  rectangle "Organisation du séjour" as LO #EDE9FE {
+    usecase "Gérer les entrées\net sorties" as H40
+    usecase "Affecter chambres\net lits" as H41
+    usecase "Enregistrer les mouvements\nde séjour" as H42
+    usecase "Réaliser la sortie\nadministrative" as H43
+    H40 -[hidden]down- H41
+    H41 -[hidden]down- H42
+    H42 -[hidden]down- H43
+  }
+  IC -right-> H40
+  IC -up-|> INF
+}
+
+LS -[hidden]right- LO
+
+note bottom
+  L'**infirmier chef** hérite des UC infirmier (soins au lit)
+  et ajoute la gestion des lits et des mouvements.
+end note
+
+@enduml
+
+
+@startuml UC_Rapport_Fig06_Regie_ParcAuto
+title Figure 6 — Cas d'utilisation : Régie et Parc Automobile
+
+left to right direction
+skinparam shadowing false
+skinparam actorStyle awesome
+skinparam linetype ortho
+skinparam defaultFontSize 12
+skinparam nodesep 50
+skinparam ranksep 12
+
+together {
+  actor "Régisseur" as REG
+  rectangle "Module Régie" as REGM #FFEDD5 {
+    usecase "Encaisser une facture\nou une avance" as R50
+    usecase "Transférer entre caisses" as R51
+    usecase "Gérer les remboursements" as R52
+    usecase "Enregistrer un versement\nbancaire" as R53
+    usecase "Consulter la facturation" as R54
+    R50 -[hidden]down- R51
+    R51 -[hidden]down- R52
+    R52 -[hidden]down- R53
+    R53 -[hidden]down- R54
+  }
+  REG -right-> R50
+}
+
+together {
+  actor "Gestionnaire\nParc Auto" as GPA
+  rectangle "Module Parc Automobile" as PAM #E2E8F0 {
+    usecase "Consulter le tableau\nde bord de la flotte" as P60
+    usecase "Gérer les véhicules\net ambulances" as P61
+    usecase "Organiser les missions\nde transport" as P62
+    usecase "Consulter les transferts\nprescrits" as P64
+    usecase "Affecter un véhicule\nà une mission" as P65
+    usecase "Clôturer une mission" as P66
+    usecase "Traiter une notification\n(marquer comme lue)" as P67
+    P60 -[hidden]down- P61
+    P61 -[hidden]down- P62
+    P62 -[hidden]down- P64
+    P64 -[hidden]down- P65
+    P65 -[hidden]down- P66
+    P66 -[hidden]down- P67
+  }
+  GPA -right-> P60
+}
+
+REGM -[hidden]right- PAM
+
+note bottom of PAM
+  Le gestionnaire du parc auto **ne réceptionne pas** le patient :
+  il traite la notification et alerte le service concerné.
+end note
+
+@enduml
+
+
+@startuml UC_Rapport_Fig07_Administration
+title Figure 7 — Cas d'utilisation : Administration du SIH
+
+top to bottom direction
+skinparam shadowing false
+skinparam actorStyle awesome
+skinparam linetype ortho
+skinparam defaultFontSize 12
+skinparam nodesep 35
+
+actor "Admin local" as AL
+actor "Admin national" as AN
+AN -up-|> AL
+
+rectangle "Module Administration" as ADM #D1FAE5 {
+
+  package "Périmètre de l'hôpital" #FFFFFF {
+    usecase "Gérer les utilisateurs,\nrôles et accès" as A80
+    usecase "Superviser les parcours\nmétier de l'hôpital" as A81
+  }
+
+  package "Périmètre national" #FFFFFF {
+    usecase "Gérer le référentiel\ndes établissements" as A82
+    usecase "Gérer les administrateurs\nlocaux" as A83
+    usecase "Sélectionner l'établissement\net les utilisateurs" as A84
+  }
+
+  A80 -[hidden]down- A81
+  A81 -[hidden]down- A82
+  A82 -[hidden]down- A83
+  A83 -[hidden]down- A84
+}
+
+AL -down-> A80
+AL -down-> A81
+AN -down-> A82
+AN -down-> A83
+AN -down-> A84
+
+note right of ADM
+  **Admin local** : gère son établissement de santé.
+  **Admin national** : supervise tous les hôpitaux du réseau.
+end note
+
+@enduml
+
+
+@startuml UC_Rapport_Fig08_Circuit_Transfert
+title Figure 8 — Circuit métier du transfert inter-établissement
+
+left to right direction
+skinparam shadowing false
+skinparam actorStyle awesome
+skinparam linetype ortho
+skinparam defaultFontSize 13
+skinparam ArrowThickness 2
+
+actor "Médecin" as M
+actor "Gestionnaire\ndu parc auto" as P
+actor "Agent de\nsaisie" as S
+
+rectangle "Transfert inter-établissement" #FEE2E2 {
+  usecase "① Prescrire\nle transfert" as E1
+  usecase "② Affecter ambulance\net suivre mission" as E2
+  usecase "③ Traiter notification\n(marquer lu)" as E3
+  usecase "④ Compléter admin transfert\n(sortie patient)" as E4
+  E1 -right-> E2
+  E2 -right-> E3
+  E3 -right-> E4
+}
+
+M -down-> E1
+P -down-> E2
+P -down-> E3
+S -down-> E4
+
+note bottom
+  Étape ④ est **obligatoire à la sortie** du patient.
+  L'accueil clinique à l'arrivée est assuré par l'infirmier (urgences).
+end note
+
+@enduml

@@ -1,0 +1,153 @@
+@startuml ARCH_Logique_PFE
+' Architecture Logique optimisée — SIH_ENOVA_PFE
+' .NET 8 Blazor Server — format A4 paysage (rapport PFE)
+
+left to right direction
+skinparam shadowing false
+skinparam linetype polyline
+skinparam packageStyle rectangle
+skinparam nodesep 35
+skinparam ranksep 30
+skinparam defaultFontSize 10
+skinparam noteFontSize 9
+skinparam componentStyle rectangle
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 1.2
+
+title Architecture Logique — Organisation du code SIH_ENOVA_PFE\n(couches · dossiers réels · flux de dépendances)
+
+' ══════════════════════════════════════════════════════════════════════════════
+' COUCHE 0 — Orchestration
+' ══════════════════════════════════════════════════════════════════════════════
+
+component "Program.cs\n─────────────\nDI · Middleware\nEndpoints API\nBootstrap seed" as Prog #D6EAF8
+
+' ══════════════════════════════════════════════════════════════════════════════
+' COUCHE 1 — Présentation
+' ══════════════════════════════════════════════════════════════════════════════
+
+together {
+  package "Pages/\n68 fichiers .razor" as PAGES #FFFFFF {
+    note as NP
+      **Admin/** établissements, utilisateurs, admins locaux
+      **Auth/** login, accès refusé, mot de passe
+      **Patients/** fiche patient, création admission
+      **Menu/** portail modules
+      **Mod/** facturation, hospitalisations,
+      parc auto, consultation, régie, transferts
+    end note
+  }
+
+  package "Components/\n81 composants .razor" as COMP #FFFFFF {
+    note as NC
+      **Layout/** PortalLayout, NavMenu, sidebars
+      **Admin · Patients · Menu · Branding**
+      **Facturation · Hospitalisation · Régie**
+      **ParkAuto · Consultation · Billing**
+      App.razor · Routes.razor
+    end note
+  }
+
+  package "wwwroot/\nassets statiques" as WWW #FAFAFA {
+    note as NW
+      **css/** thèmes modules (erp-shell…)
+      **js/** auth, erp, modal-drag, print
+      **images/** logos eSanté Maroc
+      app.css · bootstrap/
+    end note
+  }
+}
+
+' ══════════════════════════════════════════════════════════════════════════════
+' COUCHE 2 — Logique métier
+' ══════════════════════════════════════════════════════════════════════════════
+
+package "Services/\n76 fichiers · 15 dossiers" as SVC #D5F5E3 {
+  note as NS
+    **Admin/** Etablissement, UserManagement, LocalAdmin
+    **Auth/** AuthService, SessionRefresh, PasswordExpiration
+    **Menu/** MenuService · MenuCatalog
+    **Patients/** PatientService
+    **Admissions/** AdmissionService, Rules, Totals
+    **Prestations/** PrestationService
+    **Billing/** Facturation, AdmissionBilling, Regie, PDF
+    **Consultations/** DoctorConsultationService
+    **Hospitalisation/** HospitalisationService
+    **Transfers/** InterEtab, ConsultationTransfer, Notifications
+    **ParkAuto/** Vehicle, Mission, Maintenance, Fuel
+    **Profile · Seed · Security · Ui/**
+  end note
+}
+
+package "Security/\n7 fichiers" as SEC #FADBD8 {
+  note as NSec
+    Rbac · AppClaims · AuthPolicies
+    ModuleAccessAuthorization
+    AgentHttpAccess
+    MustChangePasswordAccess
+    RoleClaimsTransformation
+  end note
+}
+
+' ══════════════════════════════════════════════════════════════════════════════
+' COUCHE 3 — Données & persistance
+' ══════════════════════════════════════════════════════════════════════════════
+
+together {
+  package "Models/\n71 entités EF" as MOD #FCF3CF {
+    note as NM
+      Auth : User, Role, Module, Etablissement
+      Patient : Patient, PatientAdmission
+      Clinique : Consultation, HospitalStay
+      Facturation : Facture, Encaissement
+      Logistique : Vehicle, PatientInterEtabTransfer
+    end note
+  }
+
+  package "Data/" as DAT #E8DAEF {
+    component "ApplicationDbContext\n50 DbSets" as Ctx
+  }
+
+  package "Migrations/\n47 versions" as MIG #EBEDEF {
+    note as NMig
+      Schéma SQL Server versionné
+      ApplicationDbContextModelSnapshot
+    end note
+  }
+}
+
+' ══════════════════════════════════════════════════════════════════════════════
+' Flux de dépendances (couches)
+' ══════════════════════════════════════════════════════════════════════════════
+
+Prog --> PAGES : MapRazorComponents
+Prog --> SVC : AddScoped (DI)
+Prog --> SEC : Authorization
+Prog --> DAT : DbContextFactory
+
+PAGES --> COMP : composition UI
+PAGES --> SVC : @inject
+COMP --> SVC : panels · modals
+
+PAGES ..> WWW : CSS · JS
+COMP ..> WWW : interop JS
+
+SVC --> SEC : RBAC · modules
+SVC --> DAT : CreateDbContextAsync()
+SVC --> MOD : entités LINQ
+
+DAT --> MOD : DbSet<T>
+DAT --> MIG : schéma versionné
+
+legend bottom left
+  **Lecture du diagramme (gauche → droite)**
+  |= Couche |= Rôle |
+  | Présentation | Pages routables + composants réutilisables + wwwroot |
+  | Métier | Services injectés (Scoped) + règles Security/ |
+  | Données | Entités Models/ · DbContext · Migrations/ |
+  |---|
+  | Flèche pleine | dépendance directe (code) |
+  | Flèche pointillée | ressources statiques |
+endlegend
+
+@enduml

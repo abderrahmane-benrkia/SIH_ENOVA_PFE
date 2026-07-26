@@ -1,0 +1,305 @@
+@startuml UC_Global_eSante_Maroc
+' Source : Rbac.cs, Pages/*.razor [Authorize], Services/* (juin 2026)
+' Uniquement fonctionnalités IMPLÉMENTÉES — placeholders exclus
+' Acteurs = 8 rôles seed — pas de Patient, pas de GestionnaireParcAuto
+
+title SIH eSanté Maroc — Cas d'utilisation global (code réel)
+
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontSize 11
+skinparam linetype ortho
+
+actor "Administrateur\nnational" as AN
+actor "Administrateur\nlocal" as AL
+actor "Agent de saisie\n(Administratif)" as ADM
+actor "Régisseur" as REG
+actor "Médecin" as MED
+actor "Infirmier chef" as IC
+actor "Infirmier" as INF
+actor "Pharmacien" as PHA
+
+rectangle "SIH eSanté Maroc" as SYS {
+
+  package "Connexion" #E0F2FE {
+    usecase "Se connecter" as UC01
+    usecase "Changer le mot de passe" as UC02
+    usecase "Accéder au menu\nmodules" as UC03
+  }
+
+  package "Administration" #D1FAE5 {
+    usecase "Gérer les établissements" as UC10
+    usecase "Gérer les admins locaux" as UC11
+    usecase "Gérer utilisateurs\net modules" as UC12
+    usecase "Choisir établissement actif" as UC13
+  }
+
+  package "Patients" #DCFCE7 {
+    usecase "Rechercher un patient" as UC20
+    usecase "Créer un patient" as UC21
+    usecase "Modifier un patient" as UC22
+    usecase "Consulter le dossier patient" as UC23
+    usecase "Importer dossier\ninter-hôpital" as UC24
+  }
+
+  package "Admissions & facturation" #BBF7D0 {
+    usecase "Créer une admission" as UC30
+    usecase "Modifier / annuler\nune admission" as UC31
+    usecase "Clôturer / rouvrir\nune admission" as UC32
+    usecase "Saisir les prestations" as UC33
+    usecase "Gérer le dossier\nde facturation" as UC34
+    usecase "Générer une facture PDF" as UC35
+  }
+
+  package "Régie" #FFEDD5 {
+    usecase "Encaisser facture\nou avance" as UC40
+    usecase "Transférer entre caisses" as UC41
+    usecase "Réceptionner transfert\nde caisse" as UC42
+    usecase "Gérer remboursements" as UC43
+    usecase "Enregistrer versement\nbancaire" as UC44
+  }
+
+  package "Consultation (DMC)" #FEF9C3 {
+    usecase "Consulter patients\ndu jour" as UC50
+    usecase "Ouvrir session\nde consultation" as UC51
+    usecase "Enregistrer consultation\n(ordonnance, bilans, avis)" as UC52
+    usecase "Consulter ordonnances\nbilans et avis" as UC53
+  }
+
+  package "Transfert inter-hôpital" #FEE2E2 {
+    usecase "Prescrire un transfert" as UC60
+    usecase "Imprimer fiche\nde transfert" as UC61
+    usecase "Affecter ambulance\net dispatcher" as UC62
+    usecase "Traiter notification\nentrante" as UC63
+    usecase "Réceptionner patient\nà l'arrivée" as UC64
+  }
+
+  package "Hospitalisation" #FCE7F3 {
+    usecase "Créer un séjour\n(affecter lit)" as UC70
+    usecase "Consulter dossier\nhospitalisé" as UC71
+    usecase "Saisir observations\net soins" as UC72
+    usecase "Rédiger CRH" as UC73
+    usecase "Transférer ou sortir\nun patient" as UC74
+    usecase "Pancarte globale\ndu service" as UC75
+  }
+
+  package "Parc automobile" #E2E8F0 {
+    usecase "Tableau de bord flotte" as UC80
+    usecase "Gérer véhicules" as UC81
+    usecase "Gérer missions" as UC82
+    usecase "Suivre maintenance" as UC83
+    usecase "Suivre carburant" as UC84
+  }
+}
+
+' --- Connexion : AllStaff ---
+AN --> UC01
+AL --> UC01
+ADM --> UC01
+REG --> UC01
+MED --> UC01
+IC --> UC01
+INF --> UC01
+PHA --> UC01
+AN --> UC02
+AL --> UC02
+ADM --> UC02
+REG --> UC02
+MED --> UC02
+IC --> UC02
+INF --> UC02
+PHA --> UC02
+AN --> UC03
+AL --> UC03
+ADM --> UC03
+REG --> UC03
+MED --> UC03
+IC --> UC03
+INF --> UC03
+PHA --> UC03
+
+' --- Administration ---
+AN --> UC10
+AN --> UC11
+AN --> UC12
+AN --> UC13
+AL --> UC12
+
+' --- Patients (PatientCareStaff) ---
+AN --> UC20
+AL --> UC20
+ADM --> UC20
+MED --> UC20
+AN --> UC21
+AL --> UC21
+ADM --> UC21
+AN --> UC22
+AL --> UC22
+ADM --> UC22
+AN --> UC23
+AL --> UC23
+ADM --> UC23
+MED --> UC23
+AN --> UC24
+AL --> UC24
+ADM --> UC24
+
+' --- Admissions & facturation ---
+AN --> UC30
+AL --> UC30
+ADM --> UC30
+AN --> UC31
+AL --> UC31
+ADM --> UC31
+AN --> UC32
+AL --> UC32
+REG --> UC32
+PHA --> UC32
+AN --> UC33
+AL --> UC33
+ADM --> UC33
+REG --> UC33
+PHA --> UC33
+AN --> UC34
+AL --> UC34
+ADM --> UC34
+REG --> UC34
+PHA --> UC34
+AN --> UC35
+AL --> UC35
+PHA --> UC35
+
+' --- Régie ---
+AN --> UC40
+AL --> UC40
+REG --> UC40
+AN --> UC41
+AL --> UC41
+REG --> UC41
+AN --> UC42
+AL --> UC42
+REG --> UC42
+AN --> UC43
+AL --> UC43
+REG --> UC43
+AN --> UC44
+AL --> UC44
+REG --> UC44
+
+' --- DMC ---
+AN --> UC50
+AL --> UC50
+MED --> UC50
+AN --> UC51
+AL --> UC51
+MED --> UC51
+AN --> UC52
+AL --> UC52
+MED --> UC52
+AN --> UC53
+AL --> UC53
+MED --> UC53
+
+' --- Transfert ---
+AN --> UC60
+AL --> UC60
+MED --> UC60
+AN --> UC61
+AL --> UC61
+MED --> UC61
+AN --> UC62
+AL --> UC62
+ADM --> UC62
+AN --> UC63
+AL --> UC63
+ADM --> UC63
+MED --> UC63
+IC --> UC63
+INF --> UC63
+AN --> UC64
+AL --> UC64
+INF --> UC64
+
+' --- Hospitalisation ---
+AN --> UC70
+AL --> UC70
+IC --> UC70
+INF --> UC70
+AN --> UC71
+AL --> UC71
+MED --> UC71
+IC --> UC71
+INF --> UC71
+AN --> UC72
+AL --> UC72
+MED --> UC72
+IC --> UC72
+INF --> UC72
+AN --> UC73
+AL --> UC73
+MED --> UC73
+AN --> UC74
+AL --> UC74
+IC --> UC74
+AN --> UC75
+AL --> UC75
+MED --> UC75
+IC --> UC75
+INF --> UC75
+
+' --- Parc auto ---
+AN --> UC80
+AL --> UC80
+ADM --> UC80
+MED --> UC80
+IC --> UC80
+INF --> UC80
+AN --> UC81
+AL --> UC81
+ADM --> UC81
+MED --> UC81
+IC --> UC81
+INF --> UC81
+AN --> UC82
+AL --> UC82
+ADM --> UC82
+MED --> UC82
+IC --> UC82
+INF --> UC82
+AN --> UC83
+AL --> UC83
+ADM --> UC83
+MED --> UC83
+IC --> UC83
+INF --> UC83
+AN --> UC84
+AL --> UC84
+ADM --> UC84
+MED --> UC84
+IC --> UC84
+INF --> UC84
+
+' --- Relations métier ---
+UC30 ..> UC23 : <<include>>
+UC51 ..> UC30 : <<include>>
+UC52 ..> UC51 : <<include>>
+UC60 ..> UC52 : <<extend>>
+UC61 ..> UC60 : <<include>>
+UC62 ..> UC60 : <<extend>>
+UC70 ..> UC30 : <<include>>
+UC35 ..> UC34 : <<extend>>
+UC40 ..> UC34 : <<include>>
+
+note bottom of SYS
+  **Exclus (non implémentés)** : recouvrement, RDV, pharmacie,
+  urgence, bloc opératoire, planification.
+  **Pas d'acteur Patient** ni **Gestionnaire Parc Auto** (rôle inexistant).
+  **Agent de saisie** : HTTP limité si profil AgentSaisie
+  (patients, facturation, admissions uniquement).
+  **Encaissement régie** : effectif par Régisseur seul.
+end note
+
+@enduml

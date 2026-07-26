@@ -1,0 +1,222 @@
+@startuml
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 8
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+
+title MCD - Domaine 5 : Hospitalisation
+
+entity ADMISSION {
+  * Id : ENTIER <<PK>>
+  --
+  PatientId : ENTIER <<FK>>
+  EtablissementId : ENTIER <<FK>>
+  NumeroAdmission : TEXTE(32)
+  DateAdmissionReelle : DATE
+  StatutAdmission : TEXTE(40)
+}
+
+entity PATIENT {
+  * Id : ENTIER <<PK>>
+  --
+  o IPP : TEXTE(40)
+  Prenom : TEXTE(80)
+  Nom : TEXTE(80)
+  Cin : TEXTE(20)
+  EtablissementId : ENTIER <<FK>>
+}
+
+entity ETABLISSEMENT {
+  * Id : ENTIER <<PK>>
+  --
+  Nom : TEXTE(200)
+  Code : TEXTE(50)
+  Ville : TEXTE(120)
+  EstActif : BOOLEEN
+}
+
+entity SERVICE_HOSPITALIER {
+  * Id : ENTIER <<PK>>
+  --
+  Nom : TEXTE(120)
+}
+
+entity UNITE_HOSPITALIERE {
+  * Id : ENTIER <<PK>>
+  --
+  o ServiceHospitalId : ENTIER <<FK>>
+  Nom : TEXTE(120)
+}
+
+entity MEDECIN {
+  * Id : ENTIER <<PK>>
+  --
+  UtilisateurId : ENTIER <<FK>>
+  Specialite : TEXTE(120)
+  o ServiceHospitalId : ENTIER <<FK>>
+}
+
+entity UTILISATEUR {
+  * Id : ENTIER <<PK>>
+  --
+  NomUtilisateur : TEXTE(50)
+  Prenom : TEXTE(80)
+  Nom : TEXTE(80)
+  EstActif : BOOLEEN
+}
+
+entity SEJOUR_HOSPITALISATION {
+  * Id : ENTIER <<PK>>
+  --
+  EtablissementId : ENTIER <<FK>>
+  PatientId : ENTIER <<FK>>
+  AdmissionId : ENTIER <<FK>>
+  ServiceHospitalId : ENTIER <<FK>>
+  UniteHospitaliereId : ENTIER <<FK>>
+  CodeChambre : TEXTE(40)
+  CodeLit : TEXTE(40)
+  TypeHospitalisation : TEXTE(60)
+  Motif : TEXTE(500)
+  DateEntreeUtc : DATE_HEURE
+  DateSortiePrevueUtc : DATE_HEURE
+  DateSortieReelleUtc : DATE_HEURE
+  Statut : TEXTE(40)
+  o MedecinTraitantId : ENTIER <<FK>>
+  CreeParUtilisateurId : ENTIER <<FK>>
+  DateCreationUtc : DATE_HEURE
+  DateMiseAJourUtc : DATE_HEURE
+}
+
+entity MOUVEMENT_SEJOUR {
+  * Id : ENTIER <<PK>>
+  --
+  SejourId : ENTIER <<FK>>
+  TypeMouvement : TEXTE(60)
+  ChambreOrigine : TEXTE(40)
+  LitOrigine : TEXTE(40)
+  ChambreDestination : TEXTE(40)
+  LitDestination : TEXTE(40)
+  o ServiceOrigineId : ENTIER <<FK>>
+  o ServiceDestinationId : ENTIER <<FK>>
+  DateMouvementUtc : DATE_HEURE
+  EffectueParUtilisateurId : ENTIER <<FK>>
+  Notes : TEXTE(2000)
+}
+
+entity OBSERVATION {
+  * Id : ENTIER <<PK>>
+  --
+  SejourId : ENTIER <<FK>>
+  AuteurUtilisateurId : ENTIER <<FK>>
+  Categorie : TEXTE(40)
+  Texte : TEXTE(4000)
+  DateCreationUtc : DATE_HEURE
+}
+
+entity PRESCRIPTION_HOSP {
+  * Id : ENTIER <<PK>>
+  --
+  SejourId : ENTIER <<FK>>
+  MedecinAuteurId : ENTIER <<FK>>
+  Section : TEXTE(40)
+  Statut : TEXTE(40)
+  DateCreationUtc : DATE_HEURE
+  DateValidationUtc : DATE_HEURE
+}
+
+entity LIGNE_PRESCRIPTION_HOSP {
+  * Id : ENTIER <<PK>>
+  --
+  PrescriptionHospId : ENTIER <<FK>>
+  NomMedicament : TEXTE(200)
+  Posologie : TEXTE(120)
+  VoieAdministration : TEXTE(80)
+  Frequence : TEXTE(120)
+  Duree : TEXTE(120)
+  Notes : TEXTE(1000)
+}
+
+entity COMMANDE_BIOLOGIE {
+  * Id : ENTIER <<PK>>
+  --
+  SejourId : ENTIER <<FK>>
+  MedecinAuteurId : ENTIER <<FK>>
+  TypeAnalyse : TEXTE(80)
+  Priorite : TEXTE(40)
+  Statut : TEXTE(40)
+  Notes : TEXTE(2000)
+  TexteResultat : TEXTE(4000)
+  DateCommandeUtc : DATE_HEURE
+  DateResultatUtc : DATE_HEURE
+}
+
+entity TRANSFUSION {
+  * Id : ENTIER <<PK>>
+  --
+  SejourId : ENTIER <<FK>>
+  MedecinAuteurId : ENTIER <<FK>>
+  TypeProduit : TEXTE(80)
+  GroupeSanguinPatient : TEXTE(20)
+  DateRealisationUtc : DATE_HEURE
+  Incidents : TEXTE(2000)
+  Notes : TEXTE(2000)
+}
+
+entity COMPTE_RENDU_HOSP {
+  * Id : ENTIER <<PK>>
+  --
+  SejourId : ENTIER <<FK>>
+  MedecinAuteurId : ENTIER <<FK>>
+  ResumeClinique : TEXTE(4000)
+  Diagnostic : TEXTE(2000)
+  Interventions : TEXTE(4000)
+  PrescriptionSortie : TEXTE(4000)
+  Recommandations : TEXTE(2000)
+  Orientation : TEXTE(500)
+  RendezVousSuivi : TEXTE(500)
+  Statut : TEXTE(40)
+  DateValidationUtc : DATE_HEURE
+  o MedecinValidateurId : ENTIER <<FK>>
+  DateMiseAJourUtc : DATE_HEURE
+}
+
+entity MISSION_VEHICULE {
+  * Id : ENTIER <<PK>>
+  --
+  VehiculeId : ENTIER <<FK>>
+  o SejourHospitalisationId : ENTIER <<FK>>
+  o PatientId : ENTIER <<FK>>
+  MotifTransfert : TEXTE(500)
+  DateDepart : DATE_HEURE
+  Statut : TEXTE(20)
+}
+
+ADMISSION ||--o{ SEJOUR_HOSPITALISATION : hospitalise
+PATIENT ||--o{ SEJOUR_HOSPITALISATION : sejourne
+ETABLISSEMENT ||--o{ SEJOUR_HOSPITALISATION : heberge
+SERVICE_HOSPITALIER ||--o{ SEJOUR_HOSPITALISATION : occupe
+UNITE_HOSPITALIERE ||--o{ SEJOUR_HOSPITALISATION : occupe
+MEDECIN |o--o{ SEJOUR_HOSPITALISATION : suit
+UTILISATEUR ||--o{ SEJOUR_HOSPITALISATION : cree
+SEJOUR_HOSPITALISATION ||--o{ MOUVEMENT_SEJOUR : historise
+SEJOUR_HOSPITALISATION ||--o{ OBSERVATION : note
+SEJOUR_HOSPITALISATION ||--o{ PRESCRIPTION_HOSP : prescrit
+PRESCRIPTION_HOSP ||--o{ LIGNE_PRESCRIPTION_HOSP : contient
+SEJOUR_HOSPITALISATION ||--o{ COMMANDE_BIOLOGIE : commande
+SEJOUR_HOSPITALISATION ||--o{ TRANSFUSION : transfuse
+MEDECIN ||--o{ PRESCRIPTION_HOSP : redige
+MEDECIN ||--o{ COMMANDE_BIOLOGIE : prescrit
+MEDECIN ||--o{ TRANSFUSION : supervise
+MEDECIN ||--o{ COMPTE_RENDU_HOSP : redige
+UTILISATEUR ||--o{ MOUVEMENT_SEJOUR : effectue
+UTILISATEUR ||--o{ OBSERVATION : redige
+SERVICE_HOSPITALIER |o--o{ MOUVEMENT_SEJOUR : origine
+SERVICE_HOSPITALIER |o--o{ MOUVEMENT_SEJOUR : destination
+SEJOUR_HOSPITALISATION ||--|| COMPTE_RENDU_HOSP : cloture
+SEJOUR_HOSPITALISATION |o--o{ MISSION_VEHICULE : mobilise
+
+@enduml

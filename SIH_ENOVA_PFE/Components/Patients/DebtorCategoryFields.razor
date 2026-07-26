@@ -1,0 +1,166 @@
+﻿@using Microsoft.AspNetCore.Components.Forms
+@using SIH_ENOVA_PFE.Services.Admissions
+@using SIH_ENOVA_PFE.Services.Patients
+
+<fieldset class="pat-debtor">
+    <legend class="form-label fw-bold mb-2">@LegendLabel <FormRequiredMark /></legend>
+
+    @if (AdmissionForm is not null)
+    {
+        <InputRadioGroup TValue="string" @bind-Value="AdmissionForm.DebtorCategory" @bind-Value:after="OnCategoryChangedAsync">
+            <div class="row g-2">
+                @foreach (var cat in AdmissionDebtorCategories.All)
+                {
+                    <div class="col-12 col-sm-6">
+                        <label class="pat-debtor__radio">
+                            <InputRadio class="form-check-input flex-shrink-0" Value="@cat" />
+                            <span>@AdmissionDebtorCategories.DisplayLabel(cat)</span>
+                        </label>
+                    </div>
+                }
+            </div>
+        </InputRadioGroup>
+        @if (ShowValidationMessage)
+        {
+            <ValidationMessage For="() => AdmissionForm.DebtorCategory" />
+        }
+
+        <div class="pat-debtor__panel mt-3">
+            @if (!string.IsNullOrWhiteSpace(AdmissionForm.Convention))
+            {
+                <div class="mb-3">
+                    <span class="pat-debtor__mini">Convention</span>
+                    <div class="pat-debtor__convention">@AdmissionForm.Convention</div>
+                </div>
+            }
+
+            @if (AdmissionDebtorRules.UsesOrganismeDropdown(AdmissionForm.DebtorCategory))
+            {
+                <div class="mb-3">
+                    <label class="form-label">
+                        Organisme
+                        @if (AdmissionForm.DebtorCategory == AdmissionDebtorCategories.Mutuelles)
+                        {
+                            <FormRequiredMark />
+                        }
+                    </label>
+                    <InputSelect class="form-select" @bind-Value="AdmissionForm.Organisme">
+                        @foreach (var o in AdmissionDebtorRules.OrganismeOptions(AdmissionForm.DebtorCategory))
+                        {
+                            <option value="@o">@o</option>
+                        }
+                    </InputSelect>
+                </div>
+            }
+            else if (AdmissionDebtorRules.FixedOrganisme(AdmissionForm.DebtorCategory) is not null)
+            {
+                <div class="mb-3">
+                    <label class="form-label">Organisme</label>
+                    <InputText class="form-control pat-debtor__readonly" @bind-Value="AdmissionForm.Organisme" readonly />
+                </div>
+            }
+
+            @if (AdmissionDebtorRules.RequiresMutuelleFields(AdmissionForm.DebtorCategory))
+            {
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Numéro d’immatriculation <FormRequiredMark /></label>
+                        <InputText class="form-control" @bind-Value="AdmissionForm.NumeroImmatriculation" autocomplete="off" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Assuré(e) <FormRequiredMark /></label>
+                        <InputText class="form-control" @bind-Value="AdmissionForm.AssureNom" autocomplete="name" />
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    else if (PatientForm is not null)
+    {
+        <InputRadioGroup TValue="string" @bind-Value="PatientForm.DefaultDebtorType" @bind-Value:after="OnCategoryChangedAsync">
+            <div class="row g-2">
+                @foreach (var cat in AdmissionDebtorCategories.All)
+                {
+                    <div class="col-12 col-sm-6">
+                        <label class="pat-debtor__radio">
+                            <InputRadio class="form-check-input flex-shrink-0" Value="@cat" />
+                            <span>@AdmissionDebtorCategories.DisplayLabel(cat)</span>
+                        </label>
+                    </div>
+                }
+            </div>
+        </InputRadioGroup>
+
+        <div class="pat-debtor__panel mt-3">
+            @if (!string.IsNullOrWhiteSpace(PatientForm.DefaultConvention))
+            {
+                <div class="mb-3">
+                    <span class="pat-debtor__mini">Convention</span>
+                    <div class="pat-debtor__convention">@PatientForm.DefaultConvention</div>
+                </div>
+            }
+
+            @if (AdmissionDebtorRules.UsesOrganismeDropdown(PatientForm.DefaultDebtorType))
+            {
+                <div class="mb-3">
+                    <label class="form-label">
+                        Organisme
+                        @if (PatientForm.DefaultDebtorType == AdmissionDebtorCategories.Mutuelles)
+                        {
+                            <FormRequiredMark />
+                        }
+                    </label>
+                    <InputSelect class="form-select" @bind-Value="PatientForm.DefaultOrganisme">
+                        @foreach (var o in AdmissionDebtorRules.OrganismeOptions(PatientForm.DefaultDebtorType))
+                        {
+                            <option value="@o">@o</option>
+                        }
+                    </InputSelect>
+                </div>
+            }
+            else if (AdmissionDebtorRules.FixedOrganisme(PatientForm.DefaultDebtorType) is not null)
+            {
+                <div class="mb-3">
+                    <label class="form-label">Organisme</label>
+                    <InputText class="form-control pat-debtor__readonly" @bind-Value="PatientForm.DefaultOrganisme" readonly />
+                </div>
+            }
+
+            @if (AdmissionDebtorRules.RequiresMutuelleFields(PatientForm.DefaultDebtorType))
+            {
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Numéro d’immatriculation <FormRequiredMark /></label>
+                        <InputText class="form-control" @bind-Value="PatientForm.DefaultNumeroImmatriculation" autocomplete="off" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Assuré(e) <FormRequiredMark /></label>
+                        <InputText class="form-control" @bind-Value="PatientForm.DefaultAssureNom" autocomplete="name" />
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</fieldset>
+
+@code {
+    [Parameter] public AdmissionFormModel? AdmissionForm { get; set; }
+    [Parameter] public PatientFormModel? PatientForm { get; set; }
+    [Parameter] public string LegendLabel { get; set; } = "Catégorie";
+    [Parameter] public bool ShowValidationMessage { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private async Task OnCategoryChangedAsync()
+    {
+        if (AdmissionForm is not null)
+        {
+            AdmissionDebtorRules.ApplyCategoryDefaults(AdmissionForm);
+        }
+        else if (PatientForm is not null)
+        {
+            AdmissionDebtorRules.ApplyCategoryDefaults(PatientForm);
+        }
+
+        await OnChanged.InvokeAsync();
+    }
+}

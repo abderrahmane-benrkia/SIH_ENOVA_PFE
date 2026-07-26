@@ -1,10 +1,10 @@
 @page "/about"
-@attribute [Authorize]
+@attribute [Authorize(Roles = Rbac.AllStaff)]
 @layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
 
 <PageTitle>À propos</PageTitle>
 
 <div class="px-2 py-3">
     <h1 class="h4 mb-3">À propos</h1>
-    <p class="text-secondary mb-0">Plateforme hospitalière VitaCore — information à compléter.</p>
+    <p class="text-secondary mb-0">@AppBranding.AppName — @AppBranding.TaglineFr</p>
 </div>

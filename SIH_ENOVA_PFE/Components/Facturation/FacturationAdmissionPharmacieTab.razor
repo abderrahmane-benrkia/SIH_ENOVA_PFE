@@ -1,0 +1,134 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Services.Billing
+
+@inject AdmissionBillingService Billing
+@inject AuthenticationStateProvider AuthState
+
+<div class="fact-panel">
+    <div class="fact-panel__head">
+        <h2 class="fact-panel__title">Pharmacie hospitalière</h2>
+    </div>
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger py-2 small">@_error</div>
+    }
+    @if (_loading)
+    {
+        <p class="text-muted small">Chargement…</p>
+    }
+    else if (_items.Count == 0)
+    {
+        <p class="text-muted small mb-3">Aucune ligne pharmacie.</p>
+    }
+    else
+    {
+        <div class="table-responsive mb-3">
+            <table class="table table-sm table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Code</th>
+                        <th>Libellé</th>
+                        <th class="text-end">Qté</th>
+                        <th class="text-end">P.U.</th>
+                        <th class="text-end">Total</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var l in _items)
+                    {
+                        <tr>
+                            <td>@(l.Code ?? "—")</td>
+                            <td>@l.Label</td>
+                            <td class="text-end">@l.Quantity</td>
+                            <td class="text-end">@l.UnitPrice.ToString("N2")</td>
+                            <td class="text-end">@l.Total.ToString("N2")</td>
+                            <td class="text-end">
+                                @if (CanEdit)
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAsync(l.Id)">Suppr.</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    @if (CanEdit)
+    {
+        <div class="border rounded p-3 bg-light small">
+            <h3 class="h6">Ajouter un produit</h3>
+            <div class="row g-2 align-items-end">
+                <div class="col-md-2"><input class="form-control form-control-sm" placeholder="Code" @bind="_code" /></div>
+                <div class="col-md-4"><input class="form-control form-control-sm" placeholder="Libellé" @bind="_label" /></div>
+                <div class="col-md-2"><input type="number" class="form-control form-control-sm" placeholder="Qté" @bind="_qty" /></div>
+                <div class="col-md-2"><input type="number" step="0.01" class="form-control form-control-sm" placeholder="P.U." @bind="_price" /></div>
+                <div class="col-md-2"><button type="button" class="btn btn-sm btn-success w-100" disabled="@_busy" @onclick="AddAsync">Ajouter</button></div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public int AdmissionId { get; set; }
+    [Parameter] public int PatientId { get; set; }
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private List<AdmissionPharmacyLineDto> _items = new();
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+    private string? _code;
+    private string _label = "";
+    private int _qty = 1;
+    private decimal _price;
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        _items = (await Billing.ListPharmacyLinesAsync(AdmissionId, PatientId, user, CancellationToken.None)).ToList();
+        _loading = false;
+    }
+
+    private async Task AddAsync()
+    {
+        _busy = true;
+        _error = null;
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        var (ok, err) = await Billing.AddPharmacyLineAsync(AdmissionId, PatientId, _label, _code, _qty, _price, user, CancellationToken.None);
+        _busy = false;
+        if (!ok)
+        {
+            _error = err;
+            return;
+        }
+
+        _label = "";
+        _code = null;
+        _qty = 1;
+        _price = 0;
+        await LoadAsync();
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task DeleteAsync(int id)
+    {
+        _busy = true;
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        var (ok, err) = await Billing.DeletePharmacyLineAsync(id, AdmissionId, PatientId, user, CancellationToken.None);
+        _busy = false;
+        if (!ok)
+        {
+            _error = err;
+            return;
+        }
+
+        await LoadAsync();
+        await OnChanged.InvokeAsync();
+    }
+}

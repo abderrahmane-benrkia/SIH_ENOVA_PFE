@@ -1,0 +1,390 @@
+/* eSanté Maroc — module Patients */
+
+.pat-page {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 0 0.25rem 2.5rem;
+}
+
+.pat-hero {
+  border-radius: var(--ds-radius-xl);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: linear-gradient(
+    125deg,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(239, 246, 255, 0.9) 45%,
+    rgba(224, 242, 254, 0.55) 100%
+  );
+  box-shadow: var(--ds-shadow-md);
+  padding: 1.75rem 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.pat-hero__kicker {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ds-primary);
+  margin: 0 0 0.35rem;
+}
+
+.pat-hero__title {
+  font-size: clamp(1.35rem, 2.5vw, 1.85rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin: 0 0 0.35rem;
+  color: var(--ds-text);
+}
+
+.pat-hero__lead {
+  margin: 0;
+  color: var(--ds-muted);
+  font-size: 0.95rem;
+  max-width: 52ch;
+}
+
+.pat-filters {
+  border-radius: var(--ds-radius-xl);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: var(--ds-shadow-sm);
+  padding: 1.35rem 1.25rem 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.pat-filters__title {
+  font-weight: 800;
+  font-size: 1rem;
+  margin: 0 0 1rem;
+  color: var(--ds-text);
+}
+
+.pat-filters .form-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.pat-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.pat-table-card {
+  border-radius: var(--ds-radius-xl);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: var(--ds-shadow-sm);
+  overflow: hidden;
+}
+
+.pat-table-wrap {
+  overflow-x: auto;
+}
+
+.pat-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.pat-table thead th {
+  text-align: left;
+  padding: 0.85rem 1rem;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 800;
+  color: var(--ds-muted);
+  background: rgba(248, 251, 255, 0.96);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.28);
+  white-space: nowrap;
+}
+
+.pat-table tbody td {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  vertical-align: middle;
+  color: #1e293b;
+}
+
+.pat-table tbody tr:nth-child(even) {
+  background: rgba(248, 250, 252, 0.55);
+}
+
+.pat-table tbody tr:hover {
+  background: rgba(37, 99, 235, 0.04);
+}
+
+.pat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.pat-actions .btn {
+  font-size: 0.78rem;
+  padding: 0.28rem 0.55rem;
+}
+
+.pat-badge-foreign {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.12);
+  color: #b45309;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  margin-top: 0.25rem;
+}
+
+.pat-badge-imported {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.1);
+  color: #1d4ed8;
+  border: 1px solid rgba(37, 99, 235, 0.28);
+  margin-top: 0.25rem;
+}
+
+.pat-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(248, 251, 255, 0.5);
+  font-size: 0.85rem;
+  color: var(--ds-muted);
+}
+
+.pat-section {
+  border-radius: var(--ds-radius-xl);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: var(--ds-shadow-sm);
+  padding: 1.35rem 1.25rem 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.pat-section__title {
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 0 0 1rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  color: var(--ds-text);
+}
+
+.pat-profile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+@media (min-width: 992px) {
+  .pat-profile {
+    grid-template-columns: 320px minmax(0, 1fr);
+  }
+}
+
+.pat-profile-card {
+  border-radius: var(--ds-radius-xl);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.98), rgba(239, 246, 255, 0.85));
+  box-shadow: var(--ds-shadow-md);
+  padding: 1.5rem;
+  text-align: center;
+}
+
+.pat-avatar {
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  margin: 0 auto 1rem;
+  object-fit: cover;
+  border: 3px solid rgba(37, 99, 235, 0.2);
+  background: rgba(248, 250, 252, 0.9);
+}
+
+.pat-profile-name {
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 0 0 0.25rem;
+}
+
+.pat-profile-meta {
+  font-size: 0.85rem;
+  color: var(--ds-muted);
+  margin: 0 0 1rem;
+}
+
+.pat-kv {
+  display: grid;
+  gap: 0.65rem;
+  text-align: left;
+}
+
+.pat-kv__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.pat-kv__k {
+  color: var(--ds-muted);
+  font-weight: 600;
+}
+
+.pat-kv__v {
+  font-weight: 700;
+  color: var(--ds-text);
+  text-align: right;
+}
+
+.pat-placeholder {
+  border-radius: var(--ds-radius-lg);
+  border: 1px dashed rgba(148, 163, 184, 0.45);
+  padding: 1.25rem;
+  text-align: center;
+  color: var(--ds-muted);
+  font-size: 0.88rem;
+  background: rgba(248, 250, 252, 0.65);
+}
+
+.pat-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.pat-muted {
+  color: var(--ds-muted);
+  font-size: 0.88rem;
+}
+
+.pat-alert-inline {
+  font-size: 0.85rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 12px;
+}
+
+/* Débiteur (patient + admission + modales) */
+.pat-debtor {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+
+.pat-debtor legend {
+  float: none;
+  width: 100%;
+  padding: 0;
+  margin-bottom: 0.35rem;
+}
+
+.pat-debtor__radio {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.55rem 0.65rem;
+  border-radius: var(--ds-radius-lg, 0.5rem);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(248, 250, 252, 0.85);
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ds-text, #0f172a);
+  transition: border-color 0.15s ease, background 0.15s ease;
+  min-height: 2.65rem;
+}
+
+.pat-debtor__radio:hover {
+  border-color: rgba(59, 130, 246, 0.35);
+  background: #fff;
+}
+
+.pat-debtor__radio span {
+  line-height: 1.35;
+  padding-top: 0.05rem;
+}
+
+.pat-debtor__panel {
+  padding: 0.85rem 1rem;
+  border-radius: var(--ds-radius-lg, 0.55rem);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 251, 255, 0.65) 100%);
+  box-shadow: var(--ds-shadow-sm, 0 1px 2px rgba(15, 23, 42, 0.06));
+}
+
+.pat-debtor__mini {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ds-muted, #64748b);
+  margin-bottom: 0.15rem;
+}
+
+.pat-debtor__convention {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #0f172a;
+  word-break: break-word;
+}
+
+.pat-debtor__readonly {
+  background: rgba(241, 245, 249, 0.9) !important;
+  color: #334155;
+  cursor: default;
+}
+
+/* Formulaires modaux alignés sur « Créer une identité patient » */
+.pat-form-shell .pat-section {
+  margin-bottom: 1rem;
+}
+
+.pat-form-shell .pat-section:last-child {
+  margin-bottom: 0;
+}
+
+.pat-form-shell .form-label {
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: var(--ds-text, #0f172a);
+}
+
+.pat-form-shell .form-control,
+.pat-form-shell .form-select {
+  border-radius: 10px;
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
+.pat-form-shell .form-control:focus,
+.pat-form-shell .form-select:focus {
+  border-color: rgba(59, 130, 246, 0.55);
+  box-shadow: 0 0 0 0.2rem rgba(59, 130, 246, 0.12);
+}

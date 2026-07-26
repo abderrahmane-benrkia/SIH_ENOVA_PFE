@@ -1,0 +1,30 @@
+@rendermode InteractiveServer
+@inject IJSRuntime Js
+
+<button type="button" class="ds-sidebar-toggle" @onclick="ToggleAsync" title="Menu latéral" aria-label="Basculer le menu latéral">
+    <span aria-hidden="true">☰</span>
+</button>
+
+@code {
+    private async Task ToggleAsync()
+    {
+        await Js.InvokeVoidAsync("enovaShell.toggleSidebar");
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            await Js.InvokeVoidAsync("enovaShell.applySidebarFromStorage");
+        }
+        catch
+        {
+            // JS indisponible (premier rendu serveur)
+        }
+    }
+}

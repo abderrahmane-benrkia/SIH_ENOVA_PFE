@@ -1,0 +1,123 @@
+' =============================================================================
+' Transfert inter-HP — Slides jury (2 diagrammes de sequence)
+' Fichier : copier chaque bloc @startuml separement sur PlantText si besoin
+' =============================================================================
+
+@startuml SEQ_TRANSFERT_HP_PARTIE_1
+
+skinparam shadowing false
+skinparam defaultFontSize 10
+skinparam sequenceMessageAlign center
+
+title Transfert inter-HP - Reception et Validation (Partie 1/2)
+
+actor "Gestionnaire Parc Auto\norigine" as GO
+actor "Gestionnaire Parc Auto\ndestination" as GD
+
+participant "Parc Auto\norigine" as PO
+participant "Parc Auto\ndestination" as PD
+participant "Interface\nParc Auto" as IF
+participant "Service\ntransfert" as ST
+database "Base de\ndonnees" as BDD
+
+== Reception prescription ==
+
+GO -> IF : 1 Consulter boite de reception
+IF -> ST : 2 Lister transferts en attente
+ST -> BDD : 3 Lire prescriptions\n(statut En attente validation)
+IF --> GO : 4 Afficher dossiers
+
+== Demande de validation ==
+
+GO -> PO : 5 Envoyer validation\nau HP destination
+PO -> IF : 6 Demander validation
+IF -> BDD : 7 Statut Validation demandee
+IF -> BDD : 8 Partager dossier patient\nvers destination
+IF -> BDD : 9 Notifier HP destination
+IF --> PO : 10 OK
+
+== Decision HP destination ==
+
+GD -> IF : 11 Consulter demandes recues
+IF -> ST : 12 Lister validations en attente
+IF --> GD : 13 Afficher dossiers
+PD -> IF : 14 Liste transferts
+
+alt Acceptation
+  GD -> PD : 15 Accepter le transfert
+  PD -> IF : 16 Valider transfert
+  IF -> BDD : 17 Statut Accepte
+  IF -> BDD : 18 Notifier origine\n(ambulance a affecter)
+  IF --> PD : 19 OK
+  PD --> GD : 20 Transfert accepte
+else Refus
+  GD -> PD : 21 Refuser avec motif
+  PD -> IF : 22 Refuser transfert
+  IF -> BDD : 23 Statut Refuse
+  IF -> BDD : 24 Notifier origine
+  IF --> PD : 25 OK
+  PD --> GD : 26 Transfert refuse
+end
+
+note left #FEF9C3
+  Fin Partie 1/2 :
+  Transfert accepte ou refuse
+end note
+
+@enduml
+
+@startuml SEQ_TRANSFERT_HP_PARTIE_2
+
+skinparam shadowing false
+skinparam defaultFontSize 10
+skinparam sequenceMessageAlign center
+
+title Transfert inter-HP - Gestion logistique et Mission ambulance (Partie 2/2)
+
+actor "Gestionnaire Parc Auto\norigine" as GO
+actor "Gestionnaire Parc Auto\ndestination" as GD
+
+participant "Parc Auto\norigine" as PO
+participant "Parc Auto\ndestination" as PD
+participant "Interface\nParc Auto" as IF
+participant "Service\ntransfert" as ST
+participant "Service\nmissions" as SM
+database "Base de\ndonnees" as BDD
+
+== Affectation ambulance ==
+
+GO -> PO : 1 Ouvrir transfert accepte
+PO -> IF : 2 Charger detail transfert
+IF -> SM : 3 Fiche ambulancier +\nvehicules disponibles
+PO --> GO : 4 Formulaire affectation
+GO -> PO : 5 Choisir ambulance,\nchauffeur, ambulancier
+PO -> IF : 6 Affecter et depart
+IF -> SM : 7 Completer fiche ambulancier
+IF -> BDD : 8 Creer mission ambulance
+SM -> BDD : 9 Enregistrer mission +\nvehicule en mission
+IF -> BDD : 10 Statut En transit
+IF -> BDD : 11 Notifier HP destination
+IF --> PO : 12 OK
+PO --> GO : 13 Ambulance partie
+
+GD -> PD : 14 Confirmer arrivee patient
+PD -> IF : 15 Cloturer transfert logistique
+
+== Mission ambulance ==
+
+GO -> SM : 16 Terminer mission ambulance
+SM -> BDD : 17 Kilometrage retour +\nvehicule disponible
+SM --> GO : 18 OK
+
+== Cloture et notifications ==
+
+PD --> GD : 19 Service destination alerte\n(sans admission automatique)
+IF -> BDD : 20 Statut Recu
+ST -> BDD : 21 Historiser cloture transfert
+
+note left #FEF9C3
+  Fin Partie 2/2 :
+  Processus termine
+end note
+
+@enduml

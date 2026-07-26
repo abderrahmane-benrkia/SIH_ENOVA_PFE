@@ -1,0 +1,194 @@
+@startuml DC_DOSSIER_MEDICAL_PFE
+
+left to right direction
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontSize 10
+skinparam packageStyle rectangle
+skinparam linetype ortho
+
+title Diagramme de Classes - Module Dossier medical de consultation
+
+package "Identite et admission" #E8F4FD {
+
+  class Patient {
+    +Id : int
+    +Ipp : string
+    +Cin : string
+    +FirstName : string
+    +LastName : string
+    +BloodGroup : string
+    +Allergies : string
+    +EtablissementId : int
+  }
+
+  class PatientAdmission {
+    +Id : int
+    +AdmissionNumber : string
+    +PatientId : int
+    +EtablissementId : int
+    +ServiceHospitalId : int
+    +TreatingDoctorId : int
+    +ConsultationStatus : string
+    +AdmissionStatus : string
+  }
+
+  class Doctor {
+    +Id : int
+    +UserId : int
+    +Specialty : string
+    +ServiceHospitalId : int
+  }
+}
+
+package "Consultation du jour" #FDE8F0 {
+
+  class Consultation {
+    +Id : int
+    +PatientAdmissionId : int
+    +DoctorId : int
+    +ConsultedAtUtc : DateTime
+    +Motif : string
+    +Diagnostic : string
+    +DecisionCode : string
+    +Observation : string
+  }
+
+  class Prescription {
+    +Id : int
+    +ConsultationId : int
+  }
+
+  class PrescriptionItem {
+    +Id : int
+    +PrescriptionId : int
+    +MedicineName : string
+    +Dosage : string
+    +Duration : string
+  }
+
+  class RequestedExam {
+    +Id : int
+    +ConsultationId : int
+    +Category : string
+    +Description : string
+    +Status : string
+    +Result : string
+  }
+
+  class SpecialistOpinionRequest {
+    +Id : int
+    +ConsultationId : int
+    +RequestedServiceHospitalId : int
+    +RequestedDoctorId : int
+    +Reason : string
+    +Status : string
+  }
+}
+
+package "Antecedents et dossier clinique" #DCFCE7 {
+
+  class PatientMedicalHistoryEntry {
+    +Id : int
+    +PatientId : int
+    +Category : string
+    +Title : string
+    +Details : string
+    +Status : string
+    +RecordedByUserId : int
+    +SourceAdmissionId : int
+  }
+
+  class PatientClinicalRecord {
+    +Id : int
+    +PatientId : int
+    +RecordType : string
+    +Title : string
+    +Content : string
+    +SourceConsultationId : int
+    +SourceAdmissionId : int
+    +CreatedByUserId : int
+  }
+}
+
+package "Transfert depuis consultation" #FEF9C3 {
+
+  class PatientInterEtabTransfer {
+    +Id : int
+    +PatientId : int
+    +OriginAdmissionId : int
+    +OriginEtablissementId : int
+    +DestinationEtablissementId : int
+    +DestinationServiceHospitalId : int
+    +Reason : string
+    +UrgencyLevel : string
+    +Status : string
+  }
+
+  class InterEtabTransferNurseSheet {
+    +Id : int
+    +TransferId : int
+    +AccompanyingRole : string
+    +AccompanyingUserId : int
+    +NurseName : string
+  }
+
+  class InterEtabTransferAmbulanceSheet {
+    +Id : int
+    +TransferId : int
+    +ParamedicName : string
+    +Priority : string
+    +PickupLocation : string
+  }
+
+  class InterEtabTransferAttachment {
+    +Id : int
+    +TransferId : int
+    +Category : string
+    +Title : string
+    +FileName : string
+  }
+}
+
+Patient "1" *-- "0..*" PatientAdmission
+Patient "1" *-- "0..*" PatientMedicalHistoryEntry
+Patient "1" *-- "0..*" PatientClinicalRecord
+Patient "1" *-- "0..*" PatientInterEtabTransfer
+
+PatientAdmission "1" *-- "0..*" Consultation
+Doctor "1" o-- "0..*" Consultation
+Doctor "0..1" o-- "0..*" PatientAdmission
+
+Consultation "1" *-- "0..1" Prescription
+Prescription "1" *-- "1..*" PrescriptionItem
+Consultation "1" *-- "0..*" RequestedExam
+Consultation "1" *-- "0..*" SpecialistOpinionRequest
+Consultation "0..1" o-- "0..*" PatientClinicalRecord
+
+PatientAdmission "0..1" o-- "0..*" PatientMedicalHistoryEntry
+PatientAdmission "0..1" o-- "0..*" PatientClinicalRecord
+PatientAdmission "0..1" o-- "0..*" PatientInterEtabTransfer
+
+PatientInterEtabTransfer "1" *-- "0..1" InterEtabTransferNurseSheet
+PatientInterEtabTransfer "1" *-- "0..1" InterEtabTransferAmbulanceSheet
+PatientInterEtabTransfer "1" *-- "0..*" InterEtabTransferAttachment
+
+note bottom of PatientAdmission
+  Point d entree du module :
+  liste du jour filtree
+  par medecin traitant
+end note
+
+note bottom of Consultation
+  DecisionCode :
+  Domicile, Suivi,
+  Hospitalisation, Orientation
+end note
+
+note right of PatientInterEtabTransfer
+  Prescrit depuis l onglet
+  Transfert inter-HP
+  dans la session consultation
+end note
+
+@enduml

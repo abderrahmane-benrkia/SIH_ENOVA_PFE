@@ -144,6 +144,22 @@
     width: 100%;
 }
 
+.menu-page--compact {
+    min-height: calc(100dvh - 7.5rem);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.menu-page--park-auto .menu-page__head {
+    margin-bottom: 2rem;
+}
+
+.menu-page--park-auto .menu-grid--balanced.menu-grid--count-1 {
+    max-width: 300px;
+    margin-inline: auto;
+}
+
 .menu-page__head {
     margin-bottom: 1.5rem;
     text-align: center;
@@ -203,15 +219,134 @@
     gap: 1.15rem;
 }
 
+.menu-grid--balanced {
+    grid-template-columns: repeat(auto-fit, minmax(240px, 280px));
+    justify-content: center;
+    justify-items: center;
+    max-width: 980px;
+    margin-left: auto;
+    margin-right: auto;
+    align-content: center;
+}
+
+.menu-grid--balanced.menu-grid--count-2 {
+    grid-template-columns: repeat(2, minmax(240px, 280px));
+    max-width: 620px;
+    gap: 1.5rem;
+}
+
+.menu-grid--balanced.menu-grid--count-1 {
+    grid-template-columns: minmax(240px, 280px);
+    max-width: 320px;
+}
+
+/* ========= Carte AdminLocal ========= */
+.menu-admin {
+    margin: 0 auto 1.35rem;
+    max-width: 1040px;
+}
+
+.menu-admin__card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 1rem;
+    align-items: center;
+    padding: 1rem 1rem;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.82);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    box-shadow: 0 18px 55px rgba(15, 23, 42, 0.08);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.menu-admin__card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 22px 65px rgba(15, 23, 42, 0.11);
+}
+
+.menu-admin__icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 16px;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(135deg, rgba(37, 99, 235, 0.2), rgba(14, 165, 233, 0.16));
+    border: 1px solid rgba(37, 99, 235, 0.18);
+    color: #2563eb;
+}
+
+.menu-admin__icon svg {
+    width: 22px;
+    height: 22px;
+}
+
+.menu-admin__title {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #0f172a;
+}
+
+.menu-admin__desc {
+    margin: 0.25rem 0 0;
+    color: #64748b;
+    font-size: 0.9rem;
+    line-height: 1.35;
+}
+
+.menu-admin__btn {
+    text-decoration: none;
+    font-weight: 800;
+    color: #fff;
+    background: #2563eb;
+    border: 1px solid rgba(37, 99, 235, 0.35);
+    padding: 0.55rem 0.9rem;
+    border-radius: 14px;
+    box-shadow: 0 14px 32px rgba(37, 99, 235, 0.22);
+    transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
+}
+
+.menu-admin__btn:hover {
+    filter: brightness(1.03);
+    transform: translateY(-1px);
+    box-shadow: 0 18px 40px rgba(37, 99, 235, 0.28);
+}
+
+@media (max-width: 720px) {
+    .menu-admin__card {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+    .menu-admin__btn {
+        grid-column: 1 / -1;
+        justify-self: stretch;
+        text-align: center;
+    }
+}
+
 @media (max-width: 1200px) {
-    .menu-grid {
+    .menu-grid:not(.menu-grid--balanced) {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 
 @media (max-width: 720px) {
-    .menu-grid {
+    .menu-grid:not(.menu-grid--balanced) {
         grid-template-columns: 1fr;
+    }
+
+    .menu-grid--balanced,
+    .menu-grid--balanced.menu-grid--count-2,
+    .menu-grid--balanced.menu-grid--count-1 {
+        grid-template-columns: 1fr;
+        max-width: 440px;
+    }
+
+    .menu-page--compact {
+        min-height: auto;
+        justify-content: flex-start;
     }
 }
 

@@ -1,0 +1,80 @@
+﻿@if (Visible)
+{
+    <div class="app-modal-overlay" tabindex="-1" role="dialog" aria-modal="true">
+        <button type="button" class="app-modal-backdrop" @onclick="Close"></button>
+        <div class="app-modal-root hos-exit-modal" @onclick:stopPropagation="true">
+            <header class="app-modal-header">
+                <h2 class="h5 mb-0">Sortir patient</h2>
+                <button type="button" class="btn-close" @onclick="Close"></button>
+            </header>
+            <div class="app-modal-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small">Date sortie <FormRequiredMark /></label>
+                        <input type="date" class="form-control form-control-sm" value="@_dateLocal" @onchange="OnDateChange" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Type sortie <FormRequiredMark /></label>
+                        <select class="form-select form-select-sm" @bind="_dischargeType">
+                            <option value="Sortie Simple">Sortie Simple</option>
+                            <option value="Décès">Décès</option>
+                            <option value="Transfert">Transfert</option>
+                            <option value="Transfert extra hospitalier">Transfert extra hospitalier</option>
+                            <option value="Sortie contre avis médical">Sortie contre avis médical</option>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small">Observations</label>
+                        <textarea class="form-control form-control-sm" rows="4" @bind="_observations"></textarea>
+                    </div>
+                </div>
+                <p class="small text-muted mt-2 mb-0">Sélectionnez le type de sortie puis confirmez. L'admission sera clôturée.</p>
+            </div>
+            <footer class="app-modal-footer d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="Close">Annuler</button>
+                <button type="button" class="btn btn-outline-primary btn-sm" @onclick="Reset">Réinitialiser</button>
+                <button type="button" class="btn btn-success btn-sm" @onclick="Confirm">Confirmer sortie</button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<ConfirmPatientExitCommand> OnConfirm { get; set; }
+
+    private string _dateLocal = DateTime.Today.ToString("yyyy-MM-dd");
+    private DateTime _dateUtc = DateTime.UtcNow;
+    private string _dischargeType = "Sortie Simple";
+    private string _observations = string.Empty;
+
+    private void OnDateChange(ChangeEventArgs e)
+    {
+        _dateLocal = e.Value?.ToString() ?? _dateLocal;
+        if (DateTime.TryParse(_dateLocal, out var local))
+        {
+            _dateUtc = local.ToUniversalTime();
+        }
+    }
+
+    private void Reset()
+    {
+        _dateLocal = DateTime.Today.ToString("yyyy-MM-dd");
+        _dateUtc = DateTime.UtcNow;
+        _dischargeType = "Sortie Simple";
+        _observations = string.Empty;
+    }
+
+    private async Task Close() => await OnClose.InvokeAsync();
+
+    private async Task Confirm()
+    {
+        await OnConfirm.InvokeAsync(new ConfirmPatientExitCommand
+        {
+            DischargeDateUtc = _dateUtc,
+            DischargeType = _dischargeType,
+            Observations = _observations,
+        });
+    }
+}

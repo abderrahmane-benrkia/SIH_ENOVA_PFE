@@ -1,0 +1,287 @@
+@startuml MLD_eSante_Maroc_PFE
+' MLD relationnel - derive du MCD mcd_global (domains 1-4, 6-7)
+' Sans Hospitalisation ni Regie - aligne EF Core SIH_ENOVA_PFE
+
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 9
+
+title MLD - SIH eSante Maroc (PFE)\n41 tables - 3FN - hors Hospitalisation / Regie
+
+entity "Etablissements" as Etab {
+  * **Id** : INT <<PK>>
+  --
+  Name : NVARCHAR(200)
+  Code : NVARCHAR(50) <<UK>>
+  City : NVARCHAR(120)
+  Type : NVARCHAR(80)
+  Address : NVARCHAR(300)
+  Phone : NVARCHAR(40)
+  IsActive : BIT
+  IsDeleted : BIT
+  DeletedAt : DATETIME2
+}
+
+entity "ServiceHospitals" as Svc {
+  * **Id** : INT <<PK>>
+  --
+  Name : NVARCHAR(120) <<UK>>
+}
+
+entity "HospitalUnits" as Unit {
+  * **Id** : INT <<PK>>
+  --
+  * ServiceHospitalId : INT <<FK>>
+  Name : NVARCHAR(120)
+  ..
+  UK (ServiceHospitalId, Name)
+}
+
+entity "Roles" as Role {
+  * **Id** : INT <<PK>>
+  --
+  Name : NVARCHAR(50) <<UK>>
+}
+
+entity "Modules" as Mod {
+  * **Id** : INT <<PK>>
+  --
+  Name : NVARCHAR(200) <<UK>>
+  Route : NVARCHAR(300)
+}
+
+entity "RoleModules" as RM {
+  * **Id** : INT <<PK>>
+  --
+  * RoleId : INT <<FK>>
+  * ModuleId : INT <<FK>>
+  ..
+  UK (RoleId, ModuleId)
+}
+
+entity "Users" as Usr {
+  * **Id** : INT <<PK>>
+  --
+  Username : NVARCHAR(50) <<UK>>
+  PasswordHash : NVARCHAR(400)
+  FirstName : NVARCHAR(80)
+  LastName : NVARCHAR(80)
+  * RoleId : INT <<FK>>
+  EtablissementId : INT <<FK>>
+  ServiceHospitalId : INT <<FK>>
+  HospitalUnitId : INT <<FK>>
+  IsActive : BIT
+  CreatedAt : DATETIME2
+}
+
+entity "UserModules" as UM {
+  * **Id** : INT <<PK>>
+  --
+  * UserId : INT <<FK>>
+  * ModuleId : INT <<FK>>
+  IsActive : BIT
+  AssignedAt : DATETIME2
+  ..
+  UK (UserId, ModuleId)
+}
+
+entity "Doctors" as Doc {
+  * **Id** : INT <<PK>>
+  --
+  * UserId : INT <<FK>> <<UK>>
+  * ServiceHospitalId : INT <<FK>>
+  Specialty : NVARCHAR(120)
+}
+
+entity "LoginHistories" as LH {
+  * **Id** : INT <<PK>>
+  --
+  * UserId : INT <<FK>>
+  LoginDate : DATETIME2
+  IPAddress : NVARCHAR(64)
+}
+
+entity "AuditLogs" as AL {
+  * **Id** : INT <<PK>>
+  --
+  * UserId : INT <<FK>>
+  Action : NVARCHAR(500)
+  ActionDate : DATETIME2
+}
+
+entity "Patients" as Pat {
+  * **Id** : INT <<PK>>
+  --
+  * EtablissementId : INT <<FK>>
+  Ipp : NVARCHAR(40)
+  FirstName : NVARCHAR(80)
+  LastName : NVARCHAR(80)
+  Cin : NVARCHAR(20)
+  BirthDate : DATE
+  Gender : NVARCHAR(20)
+  DebtorType : NVARCHAR(80)
+  DefaultDebtorType : NVARCHAR(80)
+  Allergies : NVARCHAR(500)
+  BloodGroup : NVARCHAR(20)
+  CreatedAt : DATETIME2
+  ..
+  UK (EtablissementId, Cin)
+}
+
+entity "PatientEstablishmentShares" as PES {
+  * **Id** : INT <<PK>>
+  --
+  * PatientId : INT <<FK>>
+  * EtablissementId : INT <<FK>>
+  LinkedAt : DATETIME2
+  ..
+  UK (PatientId, EtablissementId)
+}
+
+entity "PatientAdmissions" as Adm {
+  * **Id** : INT <<PK>>
+  --
+  * PatientId : INT <<FK>>
+  * EtablissementId : INT <<FK>>
+  * ServiceHospitalId : INT <<FK>>
+  * HospitalUnitId : INT <<FK>>
+  AdmissionNumber : NVARCHAR(32)
+  DebtorType : NVARCHAR(80)
+  TotalGlobal : DECIMAL(18,2)
+  AdmissionStatus : NVARCHAR(40)
+  PaymentStatus : NVARCHAR(40)
+  TreatingDoctorId : INT <<FK>>
+  PrescriberDoctorId : INT <<FK>>
+  CreatedByUserId : INT <<FK>>
+  ..
+  UK (EtablissementId, AdmissionNumber)
+}
+
+entity "Consultations" as Con {
+  * **Id** : INT <<PK>>
+  --
+  * PatientAdmissionId : INT <<FK>>
+  * DoctorId : INT <<FK>>
+  ConsultedAtUtc : DATETIME2
+  Motif : NVARCHAR(500)
+  Diagnostic : NVARCHAR(2000)
+  DecisionCode : NVARCHAR(40)
+}
+
+entity "Prescriptions" as Prx {
+  * **Id** : INT <<PK>>
+  --
+  * ConsultationId : INT <<FK>> <<UK>>
+}
+
+entity "PrescriptionItems" as PrxL {
+  * **Id** : INT <<PK>>
+  --
+  * PrescriptionId : INT <<FK>>
+  MedicineName : NVARCHAR(200)
+  Dosage : NVARCHAR(120)
+  Duration : NVARCHAR(120)
+}
+
+entity "RequestedExams" as Exm {
+  * **Id** : INT <<PK>>
+  --
+  * ConsultationId : INT <<FK>>
+  Category : NVARCHAR(40)
+  Description : NVARCHAR(500)
+  Status : NVARCHAR(40)
+}
+
+entity "Factures" as Fac {
+  * **Id** : INT <<PK>>
+  --
+  * PatientAdmissionId : INT <<FK>>
+  * PatientId : INT <<FK>>
+  * EtablissementId : INT <<FK>>
+  FactureNumber : NVARCHAR(40)
+  TotalGlobal : DECIMAL(18,2)
+  Status : NVARCHAR(40)
+  * GeneratedByUserId : INT <<FK>>
+  ..
+  UK (EtablissementId, FactureNumber)
+}
+
+entity "FactureLines" as FacL {
+  * **Id** : INT <<PK>>
+  --
+  * FactureId : INT <<FK>>
+  LineOrder : INT
+  Label : NVARCHAR(200)
+  LineTotal : DECIMAL(18,2)
+  ..
+  UK (FactureId, LineOrder)
+}
+
+entity "Vehicles" as Veh {
+  * **Id** : INT <<PK>>
+  --
+  * EtablissementId : INT <<FK>>
+  Matricule : NVARCHAR(20)
+  Type : NVARCHAR(40)
+  Status : NVARCHAR(40)
+  ..
+  UK (EtablissementId, Matricule)
+}
+
+entity "VehicleMissions" as VM {
+  * **Id** : INT <<PK>>
+  --
+  * VehicleId : INT <<FK>>
+  PatientId : INT <<FK>>
+  OriginEtablissementId : INT <<FK>>
+  DestinationEtablissementId : INT <<FK>>
+  DriverName : NVARCHAR(120)
+  Destination : NVARCHAR(200)
+  Status : NVARCHAR(20)
+}
+
+entity "PatientInterEtabTransfers" as Trf {
+  * **Id** : INT <<PK>>
+  --
+  * PatientId : INT <<FK>>
+  * OriginEtablissementId : INT <<FK>>
+  * DestinationEtablissementId : INT <<FK>>
+  OriginAdmissionId : INT <<FK>>
+  DestinationAdmissionId : INT <<FK>>
+  VehicleMissionId : INT <<FK>>
+  Reason : NVARCHAR(500)
+  Status : NVARCHAR(40)
+}
+
+Svc ||--o{ Unit
+Etab ||--o{ Usr
+Role ||--o{ Usr
+Role ||--o{ RM
+Mod ||--o{ RM
+Usr ||--o{ UM
+Mod ||--o{ UM
+Svc ||--o{ Doc
+Usr ||--|| Doc
+Usr ||--o{ LH
+Usr ||--o{ AL
+Etab ||--o{ Pat
+Pat ||--o{ PES
+Etab ||--o{ PES
+Pat ||--o{ Adm
+Etab ||--o{ Adm
+Svc ||--o{ Adm
+Adm ||--o{ Con
+Doc ||--o{ Con
+Con ||--o| Prx
+Prx ||--o{ PrxL
+Con ||--o{ Exm
+Adm ||--o{ Fac
+Pat ||--o{ Fac
+Fac ||--o{ FacL
+Etab ||--o{ Veh
+Veh ||--o{ VM
+Pat ||--o{ Trf
+VM ||--o| Trf
+
+@enduml

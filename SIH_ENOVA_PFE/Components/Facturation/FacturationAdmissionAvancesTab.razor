@@ -1,0 +1,164 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Services.Billing
+
+@inject AdmissionBillingService Billing
+@inject AuthenticationStateProvider AuthState
+
+<div class="fact-panel">
+    <div class="fact-panel__head">
+        <h2 class="fact-panel__title">Avances et restitutions</h2>
+    </div>
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger py-2 small">@_error</div>
+    }
+    @if (_loading)
+    {
+        <p class="text-muted small">Chargement…</p>
+    }
+    else if (_items.Count == 0)
+    {
+        <p class="text-muted small mb-3">Aucune avance.</p>
+    }
+    else
+    {
+        <div class="table-responsive mb-3">
+            <table class="table table-sm table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>N°</th>
+                        <th>Type</th>
+                        <th class="text-end">Montant</th>
+                        <th>Statut</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var a in _items)
+                    {
+                        <tr>
+                            <td>@a.AdvanceNumber</td>
+                            <td>@a.TypeAdvance</td>
+                            <td class="text-end">@a.Amount.ToString("N2")</td>
+                            <td><span class="badge text-bg-light border">@a.Status</span></td>
+                            <td class="text-end">
+                                @if (CanEncaisser && a.Status == AdmissionAdvanceStatuses.Nouveau)
+                                {
+                                    <a class="btn btn-sm btn-outline-primary" href="/mod/regie" title="Encaissement au guichet régie">Régie</a>
+                                }
+                                @if (CanGenerate && a.Status == AdmissionAdvanceStatuses.Encaisse && _targetFactureId is int fid)
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => SettleAsync(a.Id, fid)">Imputer</button>
+                                }
+                                @if (a.Status == AdmissionAdvanceStatuses.Facture)
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => DissociateAsync(a.Id)">Dissocier</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    @if (CanGenerate)
+    {
+        <div class="border rounded p-3 bg-light small">
+            <h3 class="h6">Nouvelle avance</h3>
+            <p class="text-muted small mb-2">L'encaissement de l'avance est réalisé par le régisseur (module Régie).</p>
+            <div class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <select class="form-select form-select-sm" @bind="_type">
+                        <option>Espèces</option>
+                        <option>Chèque</option>
+                        <option>Carte bancaire</option>
+                    </select>
+                </div>
+                <div class="col-md-3"><input type="number" step="0.01" class="form-control form-control-sm" @bind="_amount" /></div>
+                <div class="col-md-3"><button type="button" class="btn btn-sm btn-primary" disabled="@_busy" @onclick="CreateAsync">Créer avance</button></div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public int AdmissionId { get; set; }
+    [Parameter] public int PatientId { get; set; }
+    [Parameter] public bool CanEncaisser { get; set; }
+    [Parameter] public bool CanGenerate { get; set; }
+    [Parameter] public IReadOnlyList<FactureListItemDto> Factures { get; set; } = Array.Empty<FactureListItemDto>();
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private List<AdmissionAdvanceDto> _items = new();
+    private int? _targetFactureId;
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+    private string _type = "Espèces";
+    private decimal _amount = 500m;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _targetFactureId = Factures.FirstOrDefault(f => f.RemainingPatient > 0.01m)?.Id;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        _items = (await Billing.ListAdvancesAsync(AdmissionId, PatientId, user, CancellationToken.None)).ToList();
+        _loading = false;
+    }
+
+    private async Task CreateAsync()
+    {
+        _busy = true;
+        _error = null;
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        var (ok, err, _) = await Billing.CreateAdvanceAsync(AdmissionId, PatientId, _type, _amount, user, CancellationToken.None);
+        _busy = false;
+        if (!ok)
+        {
+            _error = err;
+            return;
+        }
+
+        await LoadAsync();
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task SettleAsync(int advanceId, int factureId)
+    {
+        _busy = true;
+        _error = null;
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        var (ok, err) = await Billing.SettleFactureWithAdvanceAsync(factureId, advanceId, AdmissionId, PatientId, user, CancellationToken.None);
+        _busy = false;
+        if (!ok)
+        {
+            _error = err;
+            return;
+        }
+
+        await LoadAsync();
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task DissociateAsync(int id)
+    {
+        _busy = true;
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        var (ok, err) = await Billing.DissociateAdvanceFromFactureAsync(id, AdmissionId, PatientId, user, CancellationToken.None);
+        _busy = false;
+        if (!ok)
+        {
+            _error = err;
+            return;
+        }
+
+        await LoadAsync();
+        await OnChanged.InvokeAsync();
+    }
+}

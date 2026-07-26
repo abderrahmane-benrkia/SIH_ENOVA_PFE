@@ -1,0 +1,102 @@
+@startuml
+top to bottom direction
+skinparam shadowing false
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  FontSize 9
+}
+
+title MLD - Domaine 4 : Consultation ambulatoire DMC (5 tables SQL Server)
+
+class "PatientAdmissions" as ADM <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  AdmissionNumber : NVARCHAR(32) NOT NULL
+}
+
+class "Doctors" as DOC <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  Specialty : NVARCHAR(120) NOT NULL
+}
+
+class "ServiceHospitals" as SVC <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  Name : NVARCHAR(120) NOT NULL
+}
+
+class "Consultations" as CON <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  PatientAdmissionId : INT <<FK>> NOT NULL
+  DoctorId : INT <<FK>> NOT NULL
+  ConsultedAtUtc : DATETIME2 NOT NULL
+  Motif : NVARCHAR(500) NOT NULL
+  Symptoms : NVARCHAR(1000) NULL
+  Diagnostic : NVARCHAR(2000) NOT NULL
+  DiagnosticSeverity : NVARCHAR(40) NULL
+  Observation : NVARCHAR(4000) NULL
+  DecisionCode : NVARCHAR(40) NOT NULL
+  DecisionNotes : NVARCHAR(500) NULL
+  --
+  FK PatientAdmissionId RESTRICT
+  FK DoctorId RESTRICT
+}
+
+class "Prescriptions" as ORD <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  ConsultationId : INT <<FK>> NOT NULL
+  --
+  UK (ConsultationId)
+  FK ConsultationId CASCADE
+}
+
+class "PrescriptionItems" as LOR <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  PrescriptionId : INT <<FK>> NOT NULL
+  MedicineName : NVARCHAR(200) NOT NULL
+  Dosage : NVARCHAR(120) NOT NULL
+  Frequency : NVARCHAR(120) NULL
+  Duration : NVARCHAR(120) NOT NULL
+  --
+  FK PrescriptionId CASCADE
+}
+
+class "RequestedExams" as EXA <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  ConsultationId : INT <<FK>> NOT NULL
+  Category : NVARCHAR(40) NOT NULL
+  Description : NVARCHAR(500) NOT NULL
+  Status : NVARCHAR(40) NOT NULL
+  Result : NVARCHAR(2000) NULL
+  ResultUpdatedAtUtc : DATETIME2 NULL
+  --
+  FK ConsultationId CASCADE
+}
+
+class "SpecialistOpinionRequests" as DAV <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  ConsultationId : INT <<FK>> NOT NULL
+  RequestedServiceHospitalId : INT <<FK>> NULL
+  RequestedDoctorId : INT <<FK>> NULL
+  Reason : NVARCHAR(500) NOT NULL
+  Status : NVARCHAR(40) NOT NULL
+  Response : NVARCHAR(2000) NULL
+  RequestedAtUtc : DATETIME2 NOT NULL
+  RespondedAtUtc : DATETIME2 NULL
+  --
+  FK ConsultationId CASCADE
+  FK RequestedServiceHospitalId RESTRICT
+  FK RequestedDoctorId RESTRICT
+}
+
+ADM "1" -- "0..*" CON : PatientAdmissionId
+DOC "1" -- "0..*" CON : DoctorId
+CON "1" -- "0..1" ORD : ConsultationId
+ORD "1" -- "0..*" LOR : PrescriptionId
+CON "1" -- "0..*" EXA : ConsultationId
+CON "1" -- "0..*" DAV : ConsultationId
+SVC "0..1" -- "0..*" DAV : RequestedServiceHospitalId
+DOC "0..1" -- "0..*" DAV : RequestedDoctorId
+
+@enduml

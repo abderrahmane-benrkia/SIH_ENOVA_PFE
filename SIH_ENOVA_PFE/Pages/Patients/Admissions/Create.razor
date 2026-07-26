@@ -1,0 +1,77 @@
+@page "/patients/{PatientId:int}/admissions/create"
+@attribute [Authorize(Roles = Rbac.PatientCareStaff)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Components.Patients
+@using SIH_ENOVA_PFE.Security
+@using SIH_ENOVA_PFE.Services.Patients
+
+@inject PatientService PatientService
+@inject AuthenticationStateProvider AuthState
+@inject NavigationManager Nav
+
+<PageTitle>Nouvelle admission — Esanté Maroc</PageTitle>
+
+<PatientFacturationChrome LeafLabel="Nouvelle admission">
+<div class="pat-page pat-page--in-fact-module">
+    @if (_loading)
+    {
+        <p class="text-muted py-5">Chargement…</p>
+    }
+    else if (_detail is null)
+    {
+        <div class="alert alert-danger border-0 shadow-sm">Patient introuvable ou accès refusé.</div>
+        <a class="btn btn-outline-primary" href="/patients">Retour liste</a>
+    }
+    else
+    {
+        <header class="pat-hero pat-hero--compact ds-fade-in">
+            <p class="pat-hero__kicker">Gestion des patients — @_detail.FullName</p>
+            <h1 class="pat-hero__title">Nouvelle admission</h1>
+            <p class="pat-hero__lead">
+                Patient n° @PatientId — saisie liée au dossier courant.
+                Le débiteur est prérempli depuis la fiche patient et peut être modifié pour cette admission.
+            </p>
+        </header>
+
+        <PatientAdmissionFormPanel PatientId="PatientId"
+                                   DefaultOrganisme="@(_detail.DefaultOrganisme ?? _detail.Organisme)"
+                                   DefaultDebtorType="@(_detail.DefaultDebtorType ?? _detail.DebtorType)"
+                                   DefaultNumeroImmatriculation="@_detail.DefaultNumeroImmatriculation"
+                                   DefaultAssureNom="@_detail.DefaultAssureNom"
+                                   FormDomId="padm-admission-page-form"
+                                   ShowPageToolbar="true"
+                                   RedirectToFacturationDossierOnCreate="_redirectToFacturation"
+                                   OnClose="Cancel" />
+    }
+</div>
+</PatientFacturationChrome>
+
+@code {
+    [Parameter] public int PatientId { get; set; }
+
+    [CascadingParameter(Name = "FacturationModuleShell")]
+    public bool InFacturationModule { get; set; }
+
+    private PatientDetailDto? _detail;
+    private bool _loading = true;
+    private bool _redirectToFacturation;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var role = state.User.FindFirstValue(ClaimTypes.Role);
+        _redirectToFacturation = Rbac.CanShowFacturationHub(role);
+
+        _detail = await PatientService.GetDetailForUserAsync(PatientId, state.User);
+        _loading = false;
+    }
+
+    private void Cancel()
+    {
+        Nav.NavigateTo($"/patients/details/{PatientId}?tab=admissions");
+    }
+}

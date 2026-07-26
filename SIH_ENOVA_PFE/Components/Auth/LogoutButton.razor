@@ -1,0 +1,32 @@
+@inject NavigationManager Nav
+@inject SIH_ENOVA_PFE.Services.Auth.ClientLogoutService AuthService
+
+<a href="/auth/logout" class="@CssClass @(_loggingOut ? "disabled" : null)" role="button" data-enhance-nav="false" @onclick="LogoutAsync" @onclick:preventDefault="true">
+    @ChildContent
+</a>
+
+@code {
+    [Parameter] public string CssClass { get; set; } = string.Empty;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool _loggingOut;
+
+    private async Task LogoutAsync()
+    {
+        if (_loggingOut)
+        {
+            return;
+        }
+
+        _loggingOut = true;
+        try
+        {
+            await AuthService.LogoutAsync();
+        }
+        finally
+        {
+            Console.WriteLine("[AUTH_LOGOUT] redirect executed /login");
+            Nav.NavigateTo("/login", forceLoad: true);
+        }
+    }
+}

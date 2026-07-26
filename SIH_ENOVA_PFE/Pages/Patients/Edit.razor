@@ -1,0 +1,115 @@
+@page "/patients/edit/{Id:int}"
+@attribute [Authorize(Roles = Rbac.PatientCareStaff)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using SIH_ENOVA_PFE.Components.Patients
+@using SIH_ENOVA_PFE.Services.Patients
+
+@inject PatientService PatientService
+@inject AuthenticationStateProvider AuthState
+@inject NavigationManager Nav
+
+<PageTitle>Modifier patient — Esanté Maroc</PageTitle>
+
+<PatientFacturationChrome LeafLabel="Modifier la fiche">
+<div class="pat-page pat-page--in-fact-module">
+    <header class="pat-hero pat-hero--compact ds-fade-in">
+        <p class="pat-hero__kicker">Gestion des patients</p>
+        <h1 class="pat-hero__title">Modifier l’identité patient</h1>
+        <p class="pat-hero__lead">Les modifications restent dans le dossier unique (même CIN par établissement).</p>
+    </header>
+
+    @if (_loading)
+    {
+        <p class="text-muted">Chargement…</p>
+    }
+    else if (_model is null)
+    {
+        <div class="alert alert-danger border-0 shadow-sm">Impossible de charger ce dossier.</div>
+        <a class="btn btn-outline-primary" href="/patients">Retour</a>
+    }
+    else
+    {
+        @if (!string.IsNullOrEmpty(_error))
+        {
+            <div class="alert alert-danger border-0 shadow-sm">@_error</div>
+        }
+
+        <PatientEditForm Model="_model"
+                         ShowSaveAndOpen="false"
+                         OnSave="SaveAsync"
+                         OnSaveAndOpenFolder="SaveAsync"
+                         OnCancel="Cancel"
+                         PhotoChanged="OnPhoto" />
+    }
+</div>
+</PatientFacturationChrome>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private PatientFormModel? _model;
+    private IBrowserFile? _photo;
+    private ClaimsPrincipal? _user;
+    private bool _loading = true;
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _user = state.User;
+        _model = await PatientService.GetFormForEditAsync(Id, _user);
+        _loading = false;
+    }
+
+    private void OnPhoto(InputFileChangeEventArgs e)
+    {
+        _photo = e.FileCount > 0 ? e.File : null;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_model is null || _user is null)
+        {
+            return;
+        }
+
+        _error = null;
+        try
+        {
+            var err = await PatientService.UpdateAsync(_model, _user);
+            if (err is not null)
+            {
+                _error = err;
+                return;
+            }
+
+            if (_photo is not null)
+            {
+                var name = _photo.Name;
+                var ext = Path.GetExtension(name).ToLowerInvariant();
+                if (ext is ".jpg" or ".jpeg" or ".png" or ".webp")
+                {
+                    await using var stream = _photo.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
+                    var path = await PatientService.SavePhotoAsync(Id, stream, ext, _user);
+                    if (path is not null)
+                    {
+                        _model.PhotoPath = path;
+                    }
+                }
+            }
+
+            Nav.NavigateTo($"/patients/details/{Id}");
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private void Cancel() => Nav.NavigateTo($"/patients/details/{Id}");
+}

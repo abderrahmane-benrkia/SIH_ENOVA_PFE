@@ -1,0 +1,52 @@
+%% Diagramme de Gantt — SIH eSanté Maroc (PFE)
+%% Sources : migrations EF Core (Migrations/), historique Git, modules réels
+%% Coller dans https://mermaid.live
+
+gantt
+    title Planification du projet SIH eSanté Maroc — PFE
+    dateFormat YYYY-MM-DD
+    axisFormat %d/%m
+    todayMarker on
+
+    section Analyse et cadrage
+    Étude du contexte hospitalier marocain     :a1, 2026-03-01, 14d
+    Recueil des besoins et acteurs             :a2, after a1, 10d
+    Rédaction du cahier des charges            :a3, after a2, 7d
+
+    section Conception
+    Modélisation MERISE (MCD / MLD / MPD)      :c1, 2026-03-22, 10d
+    Diagrammes UML (classes, cas d'utilisation)  :c2, after c1, 12d
+    Architecture technique et déploiement        :c3, after c1, 8d
+    Maquettage des interfaces (modules SIH)      :c4, after c2, 7d
+
+    section Socle technique
+    Initialisation projet .NET 8 / Blazor      :d1, 2026-04-15, 2d
+    Authentification et gestion des rôles        :d2, 2026-04-15, 5d
+    Modèle multi-établissements                  :d3, 2026-04-19, 3d
+    Administration nationale et locale           :d4, 2026-04-19, 5d
+
+    section Modules métier — Noyau patient
+    Gestion des patients                         :m1, 2026-04-21, 6d
+    Admissions et prestations NGAP               :m2, 2026-05-06, 8d
+    Consultation médicale (DMC)                  :m3, 2026-04-27, 10d
+    Catalogue des modules hospitaliers            :m4, 2026-05-10, 5d
+
+    section Modules métier — Financier
+    Facturation hospitalière                     :f1, 2026-05-18, 5d
+    Génération PDF (factures, quittances)        :f3, after f1, 4d
+
+    section Modules métier — Soins et logistique
+    Parc automobile hospitalier                  :p1, 2026-05-19, 5d
+    Transferts inter-établissements              :t1, 2026-05-23, 7d
+    Notifications inter-établissements           :t2, 2026-05-26, 3d
+
+    section Sécurité et finalisation
+    RBAC avancé (Administratif / Régisseur)      :s1, 2026-05-26, 4d
+    Politique de mot de passe                    :s2, 2026-05-29, 2d
+    Tests fonctionnels et corrections            :s3, 2026-05-25, 10d
+    Jeu de données de démonstration              :s4, 2026-05-23, 5d
+
+    section Documentation et soutenance
+    Rédaction du rapport PFE                     :r1, 2026-05-28, 14d
+    Diagrammes et annexes techniques             :r2, 2026-06-01, 7d
+    Relecture et préparation soutenance          :r3, 2026-06-08, 7d

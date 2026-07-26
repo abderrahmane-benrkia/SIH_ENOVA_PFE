@@ -1,0 +1,205 @@
+@startuml DC_Admin_Logistique_PFE
+' Diagramme de Classes 2/2 — Administration et Logistique
+' Source : ApplicationDbContext.OnModelCreating — 14 entités
+' Format : A4 paysage — rapport PFE
+
+left to right direction
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 40
+skinparam classAttributeIconSize 0
+skinparam defaultFontSize 10
+skinparam class {
+  BackgroundColor #FEFEFE
+  BorderColor #2C3E50
+  FontSize 10
+}
+skinparam package {
+  BackgroundColor #F8FAFC
+  BorderColor #5D6D7E
+  FontStyle bold
+}
+
+title Diagramme de Classes — Administration et Logistique\n(SIH eSanté Maroc — 14 entités EF Core)
+
+' ── Administration & RBAC ───────────────────────────────────────────────────
+package "Administration" #E8F4FD {
+  class Etablissement {
+    +Id : int <<PK>>
+    --
+    +Name : string
+    +Code : string
+    +City : string?
+    +Type : string?
+    +IsActive : bool
+  }
+
+  class Role {
+    +Id : int <<PK>>
+    --
+    +Name : string
+  }
+
+  class Module {
+    +Id : int <<PK>>
+    --
+    +Name : string
+    +Route : string
+  }
+
+  class RoleModule {
+    +Id : int <<PK>>
+    --
+    +RoleId : int <<FK>>
+    +ModuleId : int <<FK>>
+  }
+
+  class UserModule {
+    +Id : int <<PK>>
+    --
+    +UserId : int <<FK>>
+    +ModuleId : int <<FK>>
+    +IsActive : bool
+  }
+
+  class User {
+    +Id : int <<PK>>
+    --
+    +Username : string
+    +RoleId : int <<FK>>
+    +EtablissementId : int? <<FK>>
+    +IsActive : bool
+  }
+}
+
+' ── Transferts inter-établissements ───────────────────────────────────────────
+package "Transferts Inter-Établissements" #E8FDF5 {
+  class PatientInterEtabTransfer {
+    +Id : int <<PK>>
+    --
+    +PatientId : int <<FK>>
+    +OriginEtablissementId : int <<FK>>
+    +DestinationEtablissementId : int <<FK>>
+    +VehicleMissionId : int? <<FK>>
+    +Reason : string
+    +UrgencyLevel : string
+    +Status : string
+  }
+
+  class InterEtabTransferAmbulanceSheet {
+    +Id : int <<PK>>
+    --
+    +TransferId : int <<FK>>
+    +VehicleId : int? <<FK>>
+    +DriverName : string
+    +Priority : string
+    +PickupLocation : string
+  }
+
+  class InterEtabTransferNurseSheet {
+    +Id : int <<PK>>
+    --
+    +TransferId : int <<FK>>
+    +NurseName : string
+    +AccompanyingRole : string
+    +DiagnosisSummary : string?
+  }
+
+  class EtablissementNotification {
+    +Id : int <<PK>>
+    --
+    +OriginEtablissementId : int <<FK>>
+    +DestinationEtablissementId : int <<FK>>
+    +TransferId : int? <<FK>>
+    +VehicleMissionId : int? <<FK>>
+    +Type : string
+    +TargetModule : string
+    +Title : string
+  }
+}
+
+' ── Parc automobile ───────────────────────────────────────────────────────────
+package "Parc Automobile" #F5F0E8 {
+  class Vehicle {
+    +Id : int <<PK>>
+    --
+    +EtablissementId : int <<FK>>
+    +Matricule : string
+    +Type : string
+    +Brand : string
+    +Status : string
+    +Kilometrage : int
+  }
+
+  class VehicleMission {
+    +Id : int <<PK>>
+    --
+    +VehicleId : int <<FK>>
+    +OriginEtablissementId : int? <<FK>>
+    +DestinationEtablissementId : int? <<FK>>
+    +DriverName : string
+    +Destination : string
+    +Priority : string
+    +Status : string
+  }
+
+  class VehicleMaintenance {
+    +Id : int <<PK>>
+    --
+    +VehicleId : int <<FK>>
+    +MaintenanceType : string
+    +Cost : decimal
+    +MaintenanceDate : DateOnly
+    +Status : string
+  }
+
+  class FuelLog {
+    +Id : int <<PK>>
+    --
+    +VehicleId : int <<FK>>
+    +Quantity : decimal
+    +Price : decimal
+    +Date : DateTime
+    +Kilometrage : int
+  }
+}
+
+' ── Relations EF (uniquement entre classes du diagramme) ─────────────────────
+
+Role "1" *-- "0..*" RoleModule
+Module "1" *-- "0..*" RoleModule
+User "1" *-- "0..*" UserModule
+Module "1" o-- "0..*" UserModule
+Role "1" o-- "1..*" User
+Etablissement "0..1" o-- "0..*" User
+
+Etablissement "1" o-- "0..*" PatientInterEtabTransfer : origine
+Etablissement "1" o-- "0..*" PatientInterEtabTransfer : destination
+PatientInterEtabTransfer "1" *-- "0..1" InterEtabTransferAmbulanceSheet
+PatientInterEtabTransfer "1" *-- "0..1" InterEtabTransferNurseSheet
+PatientInterEtabTransfer "0..*" o-- "0..1" VehicleMission
+Vehicle "0..1" o-- "0..*" InterEtabTransferAmbulanceSheet
+
+Etablissement "1" o-- "0..*" EtablissementNotification : origine
+Etablissement "1" o-- "0..*" EtablissementNotification : destination
+PatientInterEtabTransfer "0..1" o-- "0..*" EtablissementNotification
+VehicleMission "0..1" o-- "0..*" EtablissementNotification
+
+Etablissement "1" o-- "1..*" Vehicle
+Vehicle "1" *-- "0..*" VehicleMission
+Etablissement "0..1" o-- "0..*" VehicleMission : origine
+Etablissement "0..1" o-- "0..*" VehicleMission : destination
+Vehicle "1" *-- "0..*" VehicleMaintenance
+Vehicle "1" *-- "0..*" FuelLog
+
+legend bottom left
+  |= Symbole |= EF OnDelete |
+  | *-- | Cascade |
+  | o-- | Restrict / NoAction / SetNull |
+  |---|
+  | FK hors diagramme : PatientId, InitiatedByUserId, ReadByUserId… |
+  | Source : ApplicationDbContext.cs |
+endlegend
+
+@enduml

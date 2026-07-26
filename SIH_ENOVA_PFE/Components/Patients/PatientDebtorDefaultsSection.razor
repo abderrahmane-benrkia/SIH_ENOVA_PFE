@@ -1,0 +1,22 @@
+@using SIH_ENOVA_PFE.Services.Admissions
+@using SIH_ENOVA_PFE.Services.Patients
+
+<section class="pat-section">
+    <h2 class="pat-section__title">C. Débiteur par défaut</h2>
+    <p class="text-muted small mb-3 mb-md-4">Ces valeurs préremplissent les prochaines admissions pour ce patient.</p>
+
+    <DebtorCategoryFields PatientForm="Model" LegendLabel="Catégorie" OnChanged="OnDebtorTouched" />
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public PatientFormModel Model { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback OnDebtorTouched { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        AdmissionDebtorRules.ApplyCategoryDefaults(Model);
+    }
+}

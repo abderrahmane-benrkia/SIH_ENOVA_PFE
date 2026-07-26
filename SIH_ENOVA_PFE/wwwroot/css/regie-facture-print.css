@@ -1,0 +1,76 @@
+/* Impression facture / quittance — module Régie */
+
+.reg-fact-consult__label {
+    font-size: 0.7rem;
+    letter-spacing: 0.04em;
+}
+
+.reg-facture-link {
+    display: inline-block;
+    background: transparent;
+    border: none;
+    padding: 0.15rem 0.45rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #9a3412;
+    background: #fed7aa;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.reg-facture-link:hover,
+.reg-facture-link:focus-visible {
+    color: #7c2d12;
+    background: #fdba74;
+    box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.25);
+    outline: none;
+}
+
+.reg-quittance-print--hidden {
+    position: fixed;
+    left: -10000px;
+    top: 0;
+    width: 210mm;
+    max-width: 210mm;
+    background: #fff;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0;
+}
+
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 12mm 14mm;
+    }
+
+    body.vc-print-regie-facture .reg-facture-consult-print,
+    body.vc-print-regie-quittance .reg-quittance-print {
+        max-width: none !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        position: static !important;
+        left: auto !important;
+        opacity: 1 !important;
+    }
+
+    body.vc-print-regie-facture .no-print,
+    body.vc-print-regie-quittance .no-print,
+    body.vc-print-regie-facture .app-modal-footer,
+    body.vc-print-regie-quittance .app-modal-footer,
+    body.vc-print-regie-facture .app-modal-header,
+    body.vc-print-regie-quittance .app-modal-header {
+        display: none !important;
+    }
+
+    body.vc-print-regie-facture .reg-facture-consult-print table thead th,
+    body.vc-print-regie-quittance .reg-quittance-print {
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+}

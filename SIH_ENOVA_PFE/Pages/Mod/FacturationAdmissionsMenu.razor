@@ -1,0 +1,40 @@
+@page "/mod/facturation/admissions"
+@attribute [Authorize(Roles = Rbac.FacturationPortalRoles)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using SIH_ENOVA_PFE.Components.Menu
+@using SIH_ENOVA_PFE.Security
+@using SIH_ENOVA_PFE.Services.Menu
+
+<PageTitle>Facturation — Admissions</PageTitle>
+
+<section class="menu-page" aria-labelledby="fact-adm-heading">
+    <p class="menu-page__back">
+        <a href="/mod/facturation">← Gestion de facturation</a>
+    </p>
+
+    <header class="menu-page__head">
+        <h1 id="fact-adm-heading" class="menu-page__title">Admissions — facturation</h1>
+        <p class="menu-page__lead">
+            Accès aux admissions à facturer. Les pré-admissions ne sont pas gérées dans ce module.
+        </p>
+    </header>
+
+    <div class="menu-grid menu-grid--balanced">
+        <MenuCard Module="_listeAdmissions" />
+        <MenuCard Module="_admission" />
+    </div>
+
+    <p class="menu-page__hint mt-3">
+        « Liste des admissions » ouvre la recherche patients ; « Admission » ouvre le menu admissions facturation.
+    </p>
+</section>
+
+@code {
+    private static readonly MenuModuleDefinition _listeAdmissions =
+        new("fact-adm-liste", "Liste des admissions", "/mod/facturation/admissions/list", "clipboard");
+
+    private static readonly MenuModuleDefinition _admission =
+        new("fact-adm-admission", "Générer facture", "/mod/facturation/gestion", "invoice");
+}

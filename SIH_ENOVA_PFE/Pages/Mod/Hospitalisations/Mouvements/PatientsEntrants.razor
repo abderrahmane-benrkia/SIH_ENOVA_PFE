@@ -1,0 +1,21 @@
+@page "/mod/hospitalisations/patients-entrants"
+@attribute [Authorize(Roles = Rbac.HospitalizationModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+@using SIH_ENOVA_PFE.Components.Hospitalisation
+
+<PageTitle>Patients entrants — Esanté Maroc</PageTitle>
+
+<HospitalisationPageChrome Title="Comment effectuer une entrée patient ?"
+                           Breadcrumbs="_breadcrumbs">
+    <HospitalEntryRequestPanel />
+</HospitalisationPageChrome>
+
+@code {
+    private static readonly IReadOnlyList<HospitalisationPageChrome.Breadcrumb> _breadcrumbs =
+    [
+        new("Accueil", "/menu"),
+        new("Liste des entrées", HospitalisationNav.EntreesSorties),
+        new("Choisir une demande d'entrée", null),
+    ];
+}

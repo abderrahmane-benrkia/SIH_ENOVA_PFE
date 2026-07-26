@@ -1,0 +1,135 @@
+@inject HospitalisationService Hospitalisation
+
+<div class="hos-actes-enova">
+    <div class="hos-actes-enova__head">
+        <h2 class="hos-panel__title mb-0">Acte médical</h2>
+        <div class="d-flex gap-2">
+            <a class="btn btn-sm btn-outline-primary" href="@($"/mod/hospitalisations/{StayId}/prestations")">Relevé prestations</a>
+            @if (CanAdd)
+            {
+                <button type="button" class="btn btn-sm btn-primary" @onclick="() => _modalOpen = true">+ Acte médical</button>
+            }
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="hos-table">
+            <thead>
+                <tr>
+                    <th>Date réalisation</th>
+                    <th>Acte</th>
+                    <th>Réalisé par</th>
+                    <th>Observation</th>
+                    <th>CR</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Rows)
+                {
+                    <tr>
+                        <td>@row.PerformedLocal</td>
+                        <td>@row.ActDisplay</td>
+                        <td>@row.Performer</td>
+                        <td>@(string.IsNullOrWhiteSpace(row.Observation) ? "—" : row.Observation)</td>
+                        <td>@(string.IsNullOrWhiteSpace(row.Report) ? "—" : row.Report)</td>
+                        <td class="text-muted small">@(row.IsReadOnly ? "Bio" : "")</td>
+                    </tr>
+                }
+                @if (Rows.Count == 0)
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-3">Aucun acte médical enregistré</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <p class="hos-actes-enova__hint">
+        Visualisation des actes réalisés et ajout d'actes médicaux pour alimenter le relevé de prestations.
+    </p>
+</div>
+
+<HospitalMedicalActModal Visible="_modalOpen"
+                         DefaultDoctorName="@Dossier.TreatingDoctorName"
+                         OnClose="CloseModal"
+                         OnSave="SaveActAsync" />
+
+@code {
+    [Parameter, EditorRequired] public int StayId { get; set; }
+    [Parameter, EditorRequired] public HospitalStayDossierDto Dossier { get; set; } = null!;
+    [Parameter] public EventCallback OnReload { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private bool _modalOpen;
+
+    private bool CanAdd => Dossier.UiPermissions.CanWriteClinical;
+
+    private IReadOnlyList<ActRow> Rows => BuildRows();
+
+    private void CloseModal() => _modalOpen = false;
+
+    private async Task SaveActAsync(HospitalMedicalActModal.HospitalMedicalActFormModel model)
+    {
+        if (AuthState is null)
+        {
+            return;
+        }
+
+        var auth = await AuthState;
+        var text = $"ACTE|{model.BilanType}|{model.ActLabel}|{model.PerformedAtUtc:O}|{model.Performer}|{model.Observation}|";
+        var (ok, _) = await Hospitalisation.AddObservationAsync(StayId, "Acte", text, auth.User);
+        if (ok)
+        {
+            _modalOpen = false;
+            await OnReload.InvokeAsync();
+        }
+    }
+
+    private IReadOnlyList<ActRow> BuildRows()
+    {
+        var list = new List<ActRow>();
+
+        foreach (var o in Dossier.Observations.Where(x => x.Category == "Acte"))
+        {
+            var parts = o.Text.Split('|');
+            if (parts.Length < 5 || !parts[0].Equals("ACTE", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var performed = DateTime.TryParse(parts[3], out var dt)
+                ? dt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                : o.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
+
+            list.Add(new ActRow(
+                performed,
+                $"{parts[2]} ({parts[1]})",
+                parts[4],
+                parts.Length > 5 ? parts[5] : null,
+                null,
+                false));
+        }
+
+        foreach (var b in Dossier.BiologyOrders)
+        {
+            list.Add(new ActRow(
+                b.OrderedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),
+                $"{b.AnalysisType} (Bilan)",
+                b.AuthorName,
+                b.Notes,
+                b.ResultText,
+                true));
+        }
+
+        return list.OrderByDescending(r => r.PerformedLocal).ToList();
+    }
+
+    private sealed record ActRow(
+        string PerformedLocal,
+        string ActDisplay,
+        string Performer,
+        string? Observation,
+        string? Report,
+        bool IsReadOnly);
+}

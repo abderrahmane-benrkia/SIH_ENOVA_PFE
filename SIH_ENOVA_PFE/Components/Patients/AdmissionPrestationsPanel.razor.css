@@ -1,0 +1,47 @@
+.padm-presta {
+    margin-top: 0.5rem;
+    padding: 1rem 1.1rem;
+    border-radius: var(--padm-radius-lg, 0.75rem);
+    background: linear-gradient(145deg, rgba(37, 99, 235, 0.06), rgba(20, 184, 166, 0.05));
+    border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.padm-presta__title {
+    font-size: 1rem;
+    font-weight: 650;
+    margin: 0 0 0.25rem;
+    color: #0f172a;
+}
+
+.padm-presta__hint {
+    font-size: 0.8rem;
+    color: #64748b;
+}
+
+.padm-presta__table-wrap {
+    max-height: min(40vh, 22rem);
+    overflow: auto;
+    border-radius: 0.5rem;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.padm-presta__table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #f8fafc;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #64748b;
+    border-bottom-width: 1px;
+}
+
+.padm-presta__table tfoot th {
+    font-size: 0.9rem;
+    border-top: 2px solid rgba(37, 99, 235, 0.25);
+}
+
+.padm-modal__span-full--presta {
+    margin-top: 0.25rem;
+}

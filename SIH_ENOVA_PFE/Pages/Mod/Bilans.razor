@@ -1,0 +1,129 @@
+@page "/mod/bilans"
+@attribute [Authorize(Roles = Rbac.DossierConsultationModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Services.Consultations
+
+@inject DoctorConsultationService ConsultationService
+@inject AuthenticationStateProvider AuthState
+
+<PageTitle>Bilans — Esanté Maroc</PageTitle>
+
+<section class="consult-list" aria-labelledby="bilans-title">
+    <header class="pat-hero ds-fade-in">
+        <p class="pat-hero__kicker">Dossier de consultation</p>
+        <h1 id="bilans-title" class="pat-hero__title">Bilans prescrits</h1>
+        <p class="pat-hero__lead">Demandes d’examens issues des consultations médicales.</p>
+    </header>
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger border-0 shadow-sm">@_error</div>
+    }
+    @if (!string.IsNullOrEmpty(_message))
+    {
+        <div class="alert alert-success border-0 shadow-sm">@_message</div>
+    }
+
+    <div class="card border-0 shadow-sm consult-list__card">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 consult-table">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Date</th>
+                            <th>Patient</th>
+                            <th>Admission</th>
+                            <th>Type</th>
+                            <th>Examen demandé</th>
+                            <th>Statut / résultat</th>
+                            <th class="text-end">Dossier</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (_loading)
+                        {
+                            <tr><td colspan="7" class="text-center py-4 text-secondary">Chargement…</td></tr>
+                        }
+                        else if (_rows.Count == 0)
+                        {
+                            <tr><td colspan="7" class="text-center py-4 text-secondary">Aucun bilan prescrit pour le moment.</td></tr>
+                        }
+                        else
+                        {
+                            @foreach (var r in _rows)
+                            {
+                                <tr>
+                                    <td class="text-nowrap small">@r.ConsultedAtUtc.ToLocalTime().ToString("g")</td>
+                                    <td class="fw-semibold">@r.PatientName</td>
+                                    <td><code>@r.AdmissionNumber</code></td>
+                                    <td><span class="badge text-bg-light border">@r.Category</span></td>
+                                    <td>@r.Description</td>
+                                    <td style="min-width: 280px;">
+                                        <span class="badge text-bg-info">@r.Status</span>
+                                        <textarea class="form-control form-control-sm mt-2" rows="2" @bind="_resultDrafts[r.Id]" placeholder="Résultat du bilan"></textarea>
+                                        <button type="button" class="btn btn-sm btn-outline-success mt-2" @onclick="() => SaveResultAsync(r.Id)">Enregistrer résultat</button>
+                                    </td>
+                                    <td class="text-end">
+                                        <a class="btn btn-sm btn-outline-primary" href="@($"/mod/dossier-consultation/consultation/{r.AdmissionId}")">Ouvrir</a>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
+<style>
+    .consult-list__card { border-radius: 14px; overflow: hidden; }
+    .consult-table thead th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; border-bottom-width: 1px; }
+    .consult-table td { vertical-align: middle; padding-top: 0.85rem; padding-bottom: 0.85rem; }
+</style>
+
+@code {
+    private bool _loading = true;
+    private string? _error;
+    private string? _message;
+    private List<ClinicalBilanDto> _rows = new();
+    private Dictionary<int, string?> _resultDrafts = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            _rows = (await ConsultationService.ListRecentBilansAsync(state.User)).ToList();
+            _resultDrafts = _rows.ToDictionary(r => r.Id, r => r.Result);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task SaveResultAsync(int id)
+    {
+        _error = null;
+        _message = null;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var (ok, err) = await ConsultationService.UpdateBilanResultAsync(id, _resultDrafts.GetValueOrDefault(id), state.User);
+        if (!ok)
+        {
+            _error = err;
+            return;
+        }
+
+        _message = "Résultat enregistré.";
+        _rows = (await ConsultationService.ListRecentBilansAsync(state.User)).ToList();
+        _resultDrafts = _rows.ToDictionary(r => r.Id, r => r.Result);
+    }
+}

@@ -1,0 +1,27 @@
+flowchart TB
+    START((Début)) --> A1[Se connecter au SIH]
+
+    A1 --> B1[Identifier ou créer le patient]
+    B1 --> B2[Enregistrer l'admission]
+
+    B2 --> C1{Voie de soins ?}
+
+    C1 -->|Consultation| D1[Réaliser la consultation]
+    D1 --> D2{Hospitalisation ?}
+    D2 -->|oui| E1[Ouvrir séjour et soins]
+    E1 --> E2[Sortie médicale]
+    D2 -->|non| D3{Transfert inter-étab ?}
+    D3 -->|oui| F1[Prescrire transfert]
+    F1 --> F2[Transport ambulance]
+    F2 --> F3[Réception à l'arrivée]
+    F3 --> G1[Saisir prestations]
+    D3 -->|non| G1
+    E2 --> G1
+
+    C1 -->|Hospitalisation directe| E1
+
+    G1 --> G2[Générer la facture]
+    G2 --> H1[Encaisser le paiement]
+    H1 --> I1{Compte soldé ?}
+    I1 -->|oui| END1((Clôture admission))
+    I1 -->|non| END2((Recouvrement))

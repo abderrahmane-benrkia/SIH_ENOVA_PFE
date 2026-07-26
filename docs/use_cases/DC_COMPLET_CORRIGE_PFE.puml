@@ -1,0 +1,395 @@
+@startuml DC_COMPLET_CORRIGE_PFE
+
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontSize 7
+skinparam ClassFontSize 7
+skinparam PackageFontSize 10
+skinparam packageStyle rectangle
+skinparam linetype polyline
+skinparam nodesep 20
+skinparam ranksep 30
+skinparam ArrowThickness 1.2
+skinparam ArrowColor #1E40AF
+skinparam ClassBorderColor #1E293B
+skinparam PackageBorderColor #475569
+skinparam minClassWidth 100
+
+title Diagramme de Classes - SIH eSante Maroc PFE\n(Attributs complets EF Core - cardinalites corrigees - methodes metier)
+
+legend bottom
+  Cardinalites
+  1 = un seul
+  0..1 = zero ou un
+  0..* = zero a plusieurs
+  1..* = un a plusieurs
+  ServiceHospital = catalogue national sans FK Etablissement
+  Doctor intervient via Admission et Consultation
+endlegend
+
+package "Administration et Structures" #E8F4FD {
+
+  class Etablissement {
+    +Id : int
+    +Name : string
+    +Code : string
+    +City : string
+    +Type : string
+    +Address : string
+    +Phone : string
+    +IsActive : bool
+    +IsDeleted : bool
+    +DeletedAt : DateTime
+    --
+    +EstActif() : bool
+    +Desactiver() : void
+  }
+
+  class ServiceHospital {
+    +Id : int
+    +Name : string
+    --
+    +GetLibelle() : string
+    +ToString() : string
+  }
+
+  class Doctor {
+    +Id : int
+    +UserId : int
+    +Specialty : string
+    +ServiceHospitalId : int
+    --
+    +GetDisplayName() : string
+    +AppartientAuService(serviceId : int) : bool
+  }
+}
+
+package "Patient et partage inter-etab" #E8F8F0 {
+
+  class Patient {
+    +Id : int
+    +Ipp : string
+    +FirstName : string
+    +LastName : string
+    +Cin : string
+    +IdentityType : string
+    +IdentityReference : string
+    +BirthDate : DateOnly
+    +Gender : string
+    +Nationality : string
+    +Phone : string
+    +Address : string
+    +City : string
+    +Region : string
+    +Email : string
+    +Insurance : string
+    +Organisme : string
+    +DebtorType : string
+    +DefaultDebtorType : string
+    +DefaultConvention : string
+    +DefaultOrganisme : string
+    +DefaultNumeroImmatriculation : string
+    +DefaultAssureNom : string
+    +Notes : string
+    +Commentaire : string
+    +Allergies : string
+    +BloodGroup : string
+    +WeightKg : decimal
+    +HeightCm : decimal
+    +ChronicDiseases : string
+    +SurgicalHistory : string
+    +CurrentTreatments : string
+    +PhotoPath : string
+    +EtablissementId : int
+    +CreatedAt : DateTime
+    --
+    +GetFullName() : string
+    +GetAgeYears() : int
+  }
+
+  class PatientEstablishmentShare {
+    +Id : int
+    +PatientId : int
+    +EtablissementId : int
+    +LinkedAt : DateTime
+    +LinkedByUserId : int
+    --
+    +EstPartageValide() : bool
+    +GetDatePartage() : DateTime
+  }
+
+  class PatientMedicalHistoryEntry {
+    +Id : int
+    +PatientId : int
+    +Category : string
+    +Title : string
+    +Details : string
+    +Status : string
+    +RecordedAtUtc : DateTime
+    +UpdatedAtUtc : DateTime
+    +ResolvedAtUtc : DateTime
+    +RecordedByUserId : int
+    +UpdatedByUserId : int
+    +SourceAdmissionId : int
+    +IsDeleted : bool
+    --
+    +EstActif() : bool
+    +Resoudre() : void
+  }
+
+  class PatientClinicalRecord {
+    +Id : int
+    +PatientId : int
+    +RecordType : string
+    +Title : string
+    +Content : string
+    +ResultText : string
+    +Status : string
+    +RecordDateUtc : DateTime
+    +SourceConsultationId : int
+    +SourceAdmissionId : int
+    +SourceHospitalStayId : int
+    +CreatedByUserId : int
+    +CreatedAtUtc : DateTime
+    +IsDeleted : bool
+    --
+    +EstArchive() : bool
+    +GetResume() : string
+  }
+}
+
+package "Admission et facturation" #FFF8E8 {
+
+  class PatientAdmission {
+    +Id : int
+    +PatientId : int
+    +EtablissementId : int
+    +AdmissionNumber : string
+    +ServiceHospitalId : int
+    +HospitalUnitId : int
+    +MotifAdmission : string
+    +TypeAdmission : string
+    +RealAdmissionDate : DateOnly
+    +TreatingDoctorId : int
+    +PrescriberDoctorId : int
+    +DebtorType : string
+    +Convention : string
+    +Organisme : string
+    +NumeroImmatriculation : string
+    +AssureNom : string
+    +MontantPecDemande : decimal
+    +MontantPecAccorde : decimal
+    +TauxPecComplementaire : decimal
+    +DatePriseEnCharge : DateOnly
+    +ReferencePecExterne : string
+    +Commentaire : string
+    +TotalPatient : decimal
+    +TotalOrganisme : decimal
+    +TotalGlobal : decimal
+    +PaymentStatus : string
+    +AdmissionStatus : string
+    +ClosedAtUtc : DateTime
+    +ForfaitApplied : bool
+    +ForfaitAppliedAt : DateTime
+    +ConsultationStatus : string
+    +ConsultationStartedAtUtc : DateTime
+    +CreatedAt : DateTime
+    +CreatedByUserId : int
+    --
+    +EstCloturee() : bool
+    +MettreAJourStatutConsultation(statut : string) : void
+  }
+
+  class AdmissionPrestation {
+    +Id : int
+    +PatientAdmissionId : int
+    +PrestationCatalogId : int
+    +Quantity : int
+    +UnitPrice : decimal
+    --
+    +CalculerMontantLigne() : decimal
+    +GetQuantite() : int
+  }
+
+  class Consultation {
+    +Id : int
+    +PatientAdmissionId : int
+    +DoctorId : int
+    +ConsultedAtUtc : DateTime
+    +Motif : string
+    +Symptoms : string
+    +Diagnostic : string
+    +DiagnosticSeverity : string
+    +Observation : string
+    +DecisionCode : string
+    +DecisionNotes : string
+    --
+    +EnregistrerDiagnostic(diagnostic : string) : void
+    +EstTerminee() : bool
+  }
+
+  class Facture {
+    +Id : int
+    +FactureNumber : string
+    +PatientAdmissionId : int
+    +PatientId : int
+    +EtablissementId : int
+    +DateCreation : DateTime
+    +TotalGlobal : decimal
+    +TotalPatient : decimal
+    +TotalOrganisme : decimal
+    +Status : string
+    +GeneratedByUserId : int
+    +IsPrinted : bool
+    --
+    +CalculerTotaux() : decimal
+    +MarquerImprimee() : void
+  }
+}
+
+package "Transfert inter-etablissements" #FEF9C3 {
+
+  class PatientInterEtabTransfer {
+    +Id : int
+    +PatientId : int
+    +PatientDisplayName : string
+    +PatientCinSnapshot : string
+    +OriginEtablissementId : int
+    +DestinationEtablissementId : int
+    +DestinationServiceHospitalId : int
+    +OriginAdmissionId : int
+    +OriginHospitalStayId : int
+    +DestinationAdmissionId : int
+    +VehicleMissionId : int
+    +Reason : string
+    +ClinicalSummary : string
+    +UrgencyLevel : string
+    +Status : string
+    +InitiatedAtUtc : DateTime
+    +UpdatedAtUtc : DateTime
+    +InitiatedByUserId : int
+    +ValidationRequestedAtUtc : DateTime
+    +DecisionAtUtc : DateTime
+    +DecisionNotes : string
+    +RefusalReason : string
+    +ReceivedAtUtc : DateTime
+    +DispatchedAtUtc : DateTime
+    +ExpectedArrivalAtUtc : DateTime
+    --
+    +Accepter() : void
+    +Refuser(motif : string) : void
+  }
+
+  class EtablissementNotification {
+    +Id : int
+    +DestinationEtablissementId : int
+    +OriginEtablissementId : int
+    +Type : string
+    +TargetModule : string
+    +TransferId : int
+    +VehicleMissionId : int
+    +Title : string
+    +Message : string
+    +DispatchedAtUtc : DateTime
+    +ExpectedArrivalAtUtc : DateTime
+    +CreatedAtUtc : DateTime
+    +ReadAtUtc : DateTime
+    +ReadByUserId : int
+    --
+    +EstLue() : bool
+    +MarquerCommeLue(userId : int) : void
+  }
+}
+
+package "Parc automobile et transport" #E0F2FE {
+
+  class Vehicle {
+    +Id : int
+    +EtablissementId : int
+    +Matricule : string
+    +Type : string
+    +Brand : string
+    +Model : string
+    +Year : int
+    +Kilometrage : int
+    +Status : string
+    +FuelType : string
+    +LastMaintenanceDate : DateOnly
+    +InsuranceExpiration : DateOnly
+    +TechnicalVisitExpiration : DateOnly
+    +Notes : string
+    +CreatedAt : DateTime
+    --
+    +EstDisponible() : bool
+    +MettreEnMaintenance() : void
+  }
+
+  class VehicleMission {
+    +Id : int
+    +VehicleId : int
+    +HospitalStayId : int
+    +PatientId : int
+    +OriginEtablissementId : int
+    +DestinationEtablissementId : int
+    +TransferReason : string
+    +DriverName : string
+    +PatientName : string
+    +Destination : string
+    +DepartureDate : DateTime
+    +ReturnDate : DateTime
+    +DepartureKm : int
+    +ReturnKm : int
+    +Priority : string
+    +Status : string
+    +Notes : string
+    --
+    +Demarrer(departKm : int) : void
+    +Cloturer(retourKm : int) : void
+  }
+}
+
+' --- Administration ---
+Etablissement "1" -- "1..*" Patient : proprietaire >
+ServiceHospital "1" -- "0..*" Doctor : rattache >
+ServiceHospital "1" -- "0..*" PatientAdmission : accueille >
+
+' --- Patient et partage ---
+Patient "1" *-- "0..*" PatientEstablishmentShare : partage >
+Etablissement "1" -- "0..*" PatientEstablishmentShare : recoit >
+Patient "1" *-- "0..*" PatientMedicalHistoryEntry : possede >
+Patient "1" *-- "0..*" PatientClinicalRecord : possede >
+
+' --- Admission et facturation ---
+Patient "1" *-- "0..*" PatientAdmission : a >
+Etablissement "1" -- "0..*" PatientAdmission : enregistre >
+Doctor "0..1" -- "0..*" PatientAdmission : traite >
+Doctor "0..1" -- "0..*" PatientAdmission : prescrit >
+PatientAdmission "1" *-- "0..*" AdmissionPrestation : contient >
+PatientAdmission "1" *-- "0..*" Consultation : genere >
+Doctor "1" -- "0..*" Consultation : realise >
+Consultation "0..1" -- "0..*" PatientClinicalRecord : produit >
+PatientAdmission "0..1" -- "0..*" PatientClinicalRecord : source >
+PatientAdmission "1" -- "0..*" Facture : facture >
+
+' --- Transfert inter-etablissements ---
+Patient "1" *-- "0..*" PatientInterEtabTransfer : origine >
+PatientInterEtabTransfer "0..1" -- "0..1" VehicleMission : necessite >
+PatientInterEtabTransfer "1" -- "0..*" EtablissementNotification : genere >
+
+' --- Parc automobile ---
+Etablissement "1" -- "0..*" Vehicle : possede >
+Vehicle "1" *-- "0..*" VehicleMission : affecte >
+Patient "0..1" -- "0..*" VehicleMission : transporte >
+
+note right of ServiceHospital
+  Catalogue de services partage
+  pas de FK EtablissementId
+end note
+
+note right of Doctor
+  Pas de lien direct avec Patient
+  intervention via Admission
+  et Consultation uniquement
+end note
+
+@enduml

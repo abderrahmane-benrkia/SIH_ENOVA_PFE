@@ -1,0 +1,201 @@
+@startuml MCD_PARC_AUTO
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 11
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+skinparam arrow {
+  Color #000000
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+
+title MCD — Module Parc Auto\nSIH eSanté Maroc
+
+legend right
+  |= Symbole |= Signification |
+  | * | Clé primaire |
+  | o | Clé étrangère |
+  | (1,1) | Un et un seul |
+  | (0,n) | Zéro ou plusieurs |
+  | (0,1) | Zéro ou un |
+endlegend
+
+package "Organisation" {
+  entity ETABLISSEMENT {
+    * Id : ENTIER <<PK>>
+    --
+    Nom : TEXTE(200)
+    Code : TEXTE(50)
+    Ville : TEXTE(120)
+    Type : TEXTE(80)
+    Adresse : TEXTE(300)
+    Telephone : TEXTE(40)
+    EstActif : BOOLEEN
+    EstSupprime : BOOLEEN
+    DateSuppression : DATE_HEURE
+  }
+}
+
+package "Parc Auto" {
+
+  entity VEHICULE {
+    * Id : ENTIER <<PK>>
+    --
+    o EtablissementId : ENTIER <<FK>>
+    Matricule : TEXTE(20)
+    Type : TEXTE(40)
+    Marque : TEXTE(60)
+    Modele : TEXTE(60)
+    Annee : ENTIER
+    Kilometrage : ENTIER
+    Statut : TEXTE(40)
+    TypeCarburant : TEXTE(30)
+    DateDernierEntretien : DATE
+    DateExpirationAssurance : DATE
+    DateExpirationVisiteTechnique : DATE
+    Notes : TEXTE(2000)
+    DateCreation : DATE_HEURE
+  }
+
+  entity MISSION_VEHICULE {
+    * Id : ENTIER <<PK>>
+    --
+    o VehiculeId : ENTIER <<FK>>
+    o SejourHospitalisationId : ENTIER <<FK>>
+    o PatientId : ENTIER <<FK>>
+    o EtablissementOrigineId : ENTIER <<FK>>
+    o EtablissementDestinationId : ENTIER <<FK>>
+    MotifTransfert : TEXTE(500)
+    NomChauffeur : TEXTE(120)
+    NomPatient : TEXTE(160)
+    Destination : TEXTE(200)
+    DateDepart : DATE_HEURE
+    DateRetour : DATE_HEURE
+    KilometrageDepart : ENTIER
+    KilometrageRetour : ENTIER
+    Priorite : TEXTE(20)
+    Statut : TEXTE(20)
+    Notes : TEXTE(2000)
+  }
+
+  entity MAINTENANCE {
+    * Id : ENTIER <<PK>>
+    --
+    o VehiculeId : ENTIER <<FK>>
+    TypeMaintenance : TEXTE(80)
+    Description : TEXTE(500)
+    Cout : DECIMAL(18,2)
+    DateMaintenance : DATE
+    DateProchaineMaintenance : DATE
+    NomPrestataire : TEXTE(120)
+    Statut : TEXTE(20)
+  }
+
+  entity CARNET_CARBURANT {
+    * Id : ENTIER <<PK>>
+    --
+    o VehiculeId : ENTIER <<FK>>
+    Quantite : DECIMAL(18,2)
+    Prix : DECIMAL(18,2)
+    Station : TEXTE(120)
+    NomChauffeur : TEXTE(120)
+    DateRavitaillement : DATE_HEURE
+    Kilometrage : ENTIER
+  }
+}
+
+package "Intégration" {
+
+  entity PATIENT {
+    * Id : ENTIER <<PK>>
+    --
+    IPP : TEXTE
+    CIN : TEXTE
+    Nom : TEXTE
+    Prenom : TEXTE
+    DateNaissance : DATE
+  }
+
+  entity SEJOUR_HOSPITALISATION {
+    * Id : ENTIER <<PK>>
+    --
+    CodeChambre : TEXTE
+    CodeLit : TEXTE
+    Statut : TEXTE
+    DateEntree : DATE_HEURE
+  }
+
+  entity TRANSFERT_INTER_ETABL {
+    * Id : ENTIER <<PK>>
+    --
+    o MissionVehiculeId : ENTIER <<FK>>
+    Motif : TEXTE(500)
+    ResumeClinique : TEXTE
+    NiveauUrgence : TEXTE
+    Statut : TEXTE
+  }
+
+  entity FICHE_AMBULANCIER {
+    * Id : ENTIER <<PK>>
+    --
+    o TransfertId : ENTIER <<FK>>
+    o VehiculeId : ENTIER <<FK>>
+    NomAmbulancier : TEXTE(120)
+    MatriculeAmbulancier : TEXTE(40)
+    NomChauffeur : TEXTE(120)
+    Priorite : TEXTE(20)
+    SignesVitauxDepart : TEXTE(500)
+    EquipementBord : TEXTE(500)
+    InstructionsTransport : TEXTE(1000)
+    LieuPriseEnCharge : TEXTE(200)
+    HeureDepartUtc : DATE_HEURE
+    ArriveeEstimeeUtc : DATE_HEURE
+    ObservationsTransport : TEXTE(2000)
+    CompleteLeUtc : DATE_HEURE
+    o CompleteParUtilisateurId : ENTIER <<FK>>
+  }
+
+  entity NOTIFICATION_ETABLISSEMENT {
+    * Id : ENTIER <<PK>>
+    --
+    o EtablissementDestinationId : ENTIER <<FK>>
+    o EtablissementOrigineId : ENTIER <<FK>>
+    o TransfertId : ENTIER <<FK>>
+    o MissionVehiculeId : ENTIER <<FK>>
+    Type : TEXTE(40)
+    ModuleCible : TEXTE(40)
+    Titre : TEXTE(200)
+    Message : TEXTE(2000)
+    EnvoyeLeUtc : DATE_HEURE
+    ArriveePrevueUtc : DATE_HEURE
+    CreeLeUtc : DATE_HEURE
+    LuLeUtc : DATE_HEURE
+    o LuParUtilisateurId : ENTIER <<FK>>
+  }
+}
+
+' --- Parc Auto ---
+ETABLISSEMENT "1,1" ||--o{ "0,n" VEHICULE : possede
+VEHICULE "1,1" ||--o{ "0,n" MISSION_VEHICULE : effectue
+VEHICULE "1,1" ||--o{ "0,n" MAINTENANCE : subit
+VEHICULE "1,1" ||--o{ "0,n" CARNET_CARBURANT : enregistre
+
+' --- Intégration ---
+PATIENT "0,1" ||--o{ "0,n" MISSION_VEHICULE : transporte
+SEJOUR_HOSPITALISATION "0,1" ||--o{ "0,n" MISSION_VEHICULE : concerne
+
+ETABLISSEMENT "0,1" ||--o{ "0,n" MISSION_VEHICULE : <<origine>>
+ETABLISSEMENT "0,1" ||--o{ "0,n" MISSION_VEHICULE : <<destination>>
+
+TRANSFERT_INTER_ETABL "0,1" ||--o| "0,1" MISSION_VEHICULE : assigne
+TRANSFERT_INTER_ETABL "1,1" ||--|| "0,1" FICHE_AMBULANCIER : documente
+VEHICULE "0,1" ||--o{ "0,n" FICHE_AMBULANCIER : utilise
+MISSION_VEHICULE "0,1" ||--o{ "0,n" NOTIFICATION_ETABLISSEMENT : notifie
+
+@enduml

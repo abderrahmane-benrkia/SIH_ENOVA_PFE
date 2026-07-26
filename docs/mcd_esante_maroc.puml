@@ -1,0 +1,67 @@
+@startuml mcd_esante_maroc
+' Point d'entrée rapport — détail complet : docs/MCD_GLOBAL_eSante_Maroc.puml
+
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 10
+skinparam entity { BackgroundColor #FFFFFF; BorderColor #000000 }
+skinparam package { BackgroundColor #FFFFFF; BorderColor #000000 }
+
+title MCD Global — Vue synthétique\nSIH eSanté Maroc
+
+package "Référentiel" {
+  entity ETABLISSEMENT
+  entity SERVICE_HOSPITALIER
+  entity UNITE_HOSPITALIERE
+  entity ROLE
+  entity MODULE
+  entity UTILISATEUR
+  entity MEDECIN
+}
+
+package "Patient" {
+  entity PATIENT
+  entity PARTAGE_ETABLISSEMENT
+  entity ANTECEDENT_MEDICAL
+  entity DOSSIER_CLINIQUE
+}
+
+package "Parcours clinique & administratif" {
+  entity ADMISSION
+  entity CONSULTATION
+  entity SEJOUR_HOSPITALISATION
+  entity TRANSFERT_INTER_ETABL
+}
+
+package "Facturation & régie" {
+  entity FACTURE
+  entity ENCAISSEMENT
+  entity CATALOGUE_PRESTATION
+}
+
+package "Logistique" {
+  entity VEHICULE
+  entity MISSION_VEHICULE
+  entity NOTIFICATION_ETABLISSEMENT
+}
+
+ETABLISSEMENT "1,1" -- "0,n" SERVICE_HOSPITALIER : possède
+SERVICE_HOSPITALIER "1,1" -- "0,n" UNITE_HOSPITALIERE : comporte
+ETABLISSEMENT "0,1" -- "0,n" UTILISATEUR : emploie
+ROLE "1,1" -- "0,n" UTILISATEUR : possède
+UTILISATEUR "0,1" -- "1,1" MEDECIN : est
+ETABLISSEMENT "1,1" -- "0,n" PATIENT : héberge
+PATIENT "1,1" -- "0,n" PARTAGE_ETABLISSEMENT : partage
+ETABLISSEMENT "1,1" -- "0,n" PARTAGE_ETABLISSEMENT : reçoit
+PATIENT "1,1" -- "0,n" ADMISSION : subit
+ETABLISSEMENT "1,1" -- "0,n" ADMISSION : enregistre
+ADMISSION "1,1" -- "0,n" CONSULTATION : comporte
+ADMISSION "1,1" -- "0,n" SEJOUR_HOSPITALISATION : hospitalise
+ADMISSION "1,1" -- "0,n" FACTURE : produit
+FACTURE "1,1" -- "0,n" ENCAISSEMENT : règle
+PATIENT "1,1" -- "0,n" TRANSFERT_INTER_ETABL : concerne
+TRANSFERT_INTER_ETABL "0,1" -- "0,1" MISSION_VEHICULE : assigne
+ETABLISSEMENT "1,1" -- "0,n" VEHICULE : équipe
+
+@enduml

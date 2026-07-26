@@ -1,0 +1,98 @@
+@startuml PARC_AUTO_CLASSES_TRANSFERTS
+
+top to bottom direction
+hide empty members
+skinparam shadowing false
+skinparam defaultFontSize 11
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+
+title Parc Automobile — Detail transferts inter-HP
+
+class Patient <<extern>> {
+  identite, dossier
+}
+
+class Etablissement <<extern>> {
+  HP origine / destination
+}
+
+package "Entites transfert" {
+  class PatientInterEtabTransfer as "TransfertInterHP" {
+    + motif, urgence
+    + statut du workflow
+    + HP origine / destination
+    + service demande
+  }
+
+  class InterEtabTransferNurseSheet as "Fiche infirmier" {
+    + accompagnant
+    + allergies, traitements
+  }
+
+  class InterEtabTransferAmbulanceSheet as "Fiche ambulancier" {
+    + vehicule, equipage
+    + lieu prise en charge
+    + depart, priorite
+  }
+
+  class InterEtabTransferAttachment as "Piece jointe" {
+    + categorie, titre
+    + fichier
+  }
+
+  class EtablissementNotification as "Notification" {
+    + type evenement
+    + lu / non lu
+  }
+}
+
+PatientInterEtabTransfer "1" -- "0..1" InterEtabTransferNurseSheet
+PatientInterEtabTransfer "1" -- "0..1" InterEtabTransferAmbulanceSheet
+PatientInterEtabTransfer "1" *-- "0..*" InterEtabTransferAttachment
+
+class Vehicle as "Vehicule"
+class VehicleMission as "Mission ambulance"
+
+InterEtabTransferAmbulanceSheet --> Vehicle
+PatientInterEtabTransfer "0..1" -- "0..1" VehicleMission
+Vehicle "1" *-- "0..*" VehicleMission
+
+Patient ..> PatientInterEtabTransfer
+Etablissement ..> PatientInterEtabTransfer
+
+EtablissementNotification ..> PatientInterEtabTransfer
+
+package "Services" #EEF4FF {
+  class ConsultationInterEtabTransferService as "Service transferts" {
+    + boite reception()
+    + demander validation()
+    + accepter() / refuser()
+    + affecter ambulance()
+    + confirmer reception()
+  }
+  class EstablishmentNotificationService as "Service notifications" {
+    + notifier()
+    + marquer lue()
+  }
+  class VehicleMissionService as "Service missions" {
+    + creer mission()
+    + terminer mission()
+  }
+}
+
+ConsultationInterEtabTransferService ..> PatientInterEtabTransfer
+ConsultationInterEtabTransferService ..> VehicleMissionService
+ConsultationInterEtabTransferService ..> EstablishmentNotificationService
+EstablishmentNotificationService ..> EtablissementNotification
+
+note bottom of PatientInterEtabTransfer
+  Prescription initiale :
+  module Dossier medical (medecin)
+  Parc Auto prend le relais
+  a partir de la validation
+end note
+
+PatientInterEtabTransfer -[hidden]down- ConsultationInterEtabTransferService
+
+@enduml

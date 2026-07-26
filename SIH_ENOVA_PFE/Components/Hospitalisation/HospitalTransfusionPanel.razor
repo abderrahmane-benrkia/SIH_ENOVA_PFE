@@ -1,0 +1,103 @@
+@inject HospitalisationService Hospitalisation
+
+<div class="hos-transfusion-enova">
+    <div class="hos-transfusion-enova__head">
+        <h2 class="hos-panel__title mb-0">Liste des Transfusions</h2>
+        @if (CanAdd)
+        {
+            <button type="button" class="btn btn-sm btn-primary" @onclick="() => _modalOpen = true">+ Transfusion</button>
+        }
+    </div>
+
+    <div class="table-responsive">
+        <table class="hos-table">
+            <thead>
+                <tr>
+                    <th>Date transfusion</th>
+                    <th>Type PSL</th>
+                    <th>Numéro de poche</th>
+                    <th>Groupe / Rhésus</th>
+                    <th>Autorisé par</th>
+                    <th>Réalisé par</th>
+                    <th>Incidents</th>
+                    <th>Précisions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var t in Dossier.Transfusions)
+                {
+                    var meta = HospitalTransfusionNotes.Parse(t.Notes);
+                    <tr>
+                        <td>@t.PerformedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>@t.ProductType</td>
+                        <td>@(meta.BagNumber ?? "—")</td>
+                        <td>@HospitalTransfusionNotes.DisplayBloodGroup(t.PatientBloodGroup, meta)</td>
+                        <td>@(meta.AuthorizedBy ?? t.AuthorName)</td>
+                        <td>@(meta.PerformedBy ?? t.AuthorName)</td>
+                        <td>
+                            @if (!string.IsNullOrWhiteSpace(t.Incidents))
+                            {
+                                <span class="hos-transfusion-incident" title="@t.Incidents"></span>
+                            }
+                            else
+                            {
+                                <span>—</span>
+                            }
+                        </td>
+                        <td>@(meta.Details ?? t.Notes ?? "—")</td>
+                    </tr>
+                }
+                @if (Dossier.Transfusions.Count == 0)
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-3">Aucune transfusion enregistrée</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <p class="hos-transfusion-enova__hint">
+        Cet onglet permet de renseigner les transfusions effectuées, à partir des informations de la poche (Type PSL, n° poche, groupe/Rhésus) et de déclarer les incidents si besoin.
+    </p>
+</div>
+
+<HospitalTransfusionModal Visible="_modalOpen"
+                          DefaultDoctorName="@Dossier.TreatingDoctorName"
+                          OnClose="CloseModal"
+                          OnSave="SaveAsync" />
+
+@code {
+    [Parameter, EditorRequired] public int StayId { get; set; }
+    [Parameter, EditorRequired] public HospitalStayDossierDto Dossier { get; set; } = null!;
+    [Parameter] public EventCallback OnReload { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private bool _modalOpen;
+    private bool CanAdd => Dossier.UiPermissions.CanWriteClinical;
+
+    private void CloseModal() => _modalOpen = false;
+
+    private async Task SaveAsync(HospitalTransfusionModal.HospitalTransfusionFormModel model)
+    {
+        if (AuthState is null)
+        {
+            return;
+        }
+
+        var auth = await AuthState;
+        var notes = HospitalTransfusionNotes.Format(model.Meta);
+        var (ok, _) = await Hospitalisation.AddTransfusionAsync(
+            StayId,
+            model.ProductType,
+            model.PatientBloodGroup,
+            model.PerformedAtUtc,
+            model.Incidents,
+            notes,
+            auth.User);
+        if (ok)
+        {
+            _modalOpen = false;
+            await OnReload.InvokeAsync();
+        }
+    }
+}

@@ -1,0 +1,109 @@
+@startuml
+top to bottom direction
+skinparam shadowing false
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  FontSize 9
+}
+
+title MLD - Domaine 7 : Parc automobile (4 tables SQL Server)
+
+class "Etablissements" as ETAB <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  Name : NVARCHAR(200) NOT NULL
+  Code : NVARCHAR(50) NOT NULL
+}
+
+class "Patients" as PAT <<Table>> { **Id** : INT <<PK>> }
+class "HospitalStays" as SEJ <<Table>> { **Id** : INT <<PK>> }
+
+class "Vehicles" as VEH <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  EtablissementId : INT <<FK>> NOT NULL
+  Matricule : NVARCHAR(20) NOT NULL
+  Type : NVARCHAR(40) NOT NULL
+  Brand : NVARCHAR(60) NOT NULL
+  Model : NVARCHAR(60) NOT NULL
+  Year : INT NOT NULL DEFAULT 2020
+  Kilometrage : INT NOT NULL DEFAULT 0
+  Status : NVARCHAR(40) NOT NULL
+  FuelType : NVARCHAR(30) NOT NULL
+  LastMaintenanceDate : DATE NULL
+  InsuranceExpiration : DATE NULL
+  TechnicalVisitExpiration : DATE NULL
+  Notes : NVARCHAR(2000) NULL
+  CreatedAt : DATETIME2 NOT NULL
+  --
+  UK (EtablissementId, Matricule)
+  FK EtablissementId RESTRICT
+}
+
+class "VehicleMissions" as MIS <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  VehicleId : INT <<FK>> NOT NULL
+  HospitalStayId : INT <<FK>> NULL
+  PatientId : INT <<FK>> NULL
+  OriginEtablissementId : INT <<FK>> NULL
+  DestinationEtablissementId : INT <<FK>> NULL
+  TransferReason : NVARCHAR(500) NULL
+  DriverName : NVARCHAR(120) NOT NULL
+  PatientName : NVARCHAR(160) NULL
+  Destination : NVARCHAR(200) NOT NULL
+  DepartureDate : DATETIME2 NOT NULL
+  ReturnDate : DATETIME2 NULL
+  DepartureKm : INT NOT NULL
+  ReturnKm : INT NULL
+  Priority : NVARCHAR(20) NOT NULL
+  Status : NVARCHAR(20) NOT NULL
+  Notes : NVARCHAR(2000) NULL
+  --
+  IDX HospitalStayId
+  IDX PatientId
+  IDX DestinationEtablissementId
+  FK VehicleId CASCADE
+  FK HospitalStayId SET NULL
+  FK PatientId NO ACTION
+  FK OriginEtablissementId NO ACTION
+  FK DestinationEtablissementId NO ACTION
+}
+
+class "VehicleMaintenances" as MNT <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  VehicleId : INT <<FK>> NOT NULL
+  MaintenanceType : NVARCHAR(80) NOT NULL
+  Description : NVARCHAR(500) NOT NULL
+  Cost : DECIMAL(18,2) NOT NULL
+  MaintenanceDate : DATE NOT NULL
+  NextMaintenanceDate : DATE NULL
+  ProviderName : NVARCHAR(120) NULL
+  Status : NVARCHAR(20) NOT NULL
+  --
+  FK VehicleId CASCADE
+}
+
+class "FuelLogs" as CAR <<Table>> {
+  **Id** : INT <<PK, IDENTITY>>
+  VehicleId : INT <<FK>> NOT NULL
+  Quantity : DECIMAL(18,2) NOT NULL
+  Price : DECIMAL(18,2) NOT NULL
+  Station : NVARCHAR(120) NOT NULL
+  DriverName : NVARCHAR(120) NOT NULL
+  Date : DATETIME2 NOT NULL
+  Kilometrage : INT NOT NULL
+  --
+  FK VehicleId CASCADE
+}
+
+ETAB "1" -- "0..*" VEH : EtablissementId
+VEH "1" -- "0..*" MIS : VehicleId
+VEH "1" -- "0..*" MNT : VehicleId
+VEH "1" -- "0..*" CAR : VehicleId
+SEJ "0..1" -- "0..*" MIS : HospitalStayId
+PAT "0..1" -- "0..*" MIS : PatientId
+ETAB "0..1" -- "0..*" MIS : OriginEtablissementId
+ETAB "0..1" -- "0..*" MIS : DestinationEtablissementId
+
+@enduml

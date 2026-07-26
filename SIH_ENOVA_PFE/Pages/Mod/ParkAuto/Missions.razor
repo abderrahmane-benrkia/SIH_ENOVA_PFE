@@ -1,0 +1,334 @@
+@page "/mod/park-auto/missions"
+@attribute [Authorize(Policy = AuthPolicies.ParkAutoModuleAccess)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Security
+@using SIH_ENOVA_PFE.Services.ParkAuto
+@using SIH_ENOVA_PFE.Services.Ui
+
+@inject VehicleMissionService MissionSvc
+@inject VehicleService VehicleSvc
+@inject AuthenticationStateProvider AuthState
+@inject ModalDragInterop ModalPortal
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<PageTitle>Missions — Parc Automobile</PageTitle>
+
+<section class="pa-page">
+    <header class="pa-banner">
+        <div><p class="pa-banner__kicker">Parc Automobile</p><h1 class="pa-banner__title">Missions ambulance</h1></div>
+        @if (_canManage)
+        {
+            <button type="button" class="btn btn-primary" disabled="@(_vehicleOptions.Count == 0)" @onclick="OpenCreate">+ Nouvelle mission</button>
+        }
+    </header>
+
+    <div class="pa-filters pa-card">
+        <div><label class="form-label small">Recherche</label><input class="form-control form-control-sm" @bind="_search" @bind:event="oninput" @bind:after="ReloadAsync" /></div>
+        <div><label class="form-label small">Statut</label><select class="form-select form-select-sm" @bind="_statusFilter" @bind:after="ReloadAsync"><option>Tous</option>@foreach (var s in VehicleMissionStatuses.All) { <option>@s</option> }</select></div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_error)) { <div class="alert alert-danger">@_error</div> }
+
+    <div class="pa-card pa-table-wrap">
+        <table class="table pa-table table-hover mb-0">
+            <thead><tr><th>Véhicule</th><th>Chauffeur</th><th>Patient</th><th>Destination</th><th>Hospitalisation</th><th>Départ</th><th>Km</th><th>Priorité</th><th>Statut</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var m in _rows)
+                {
+                    <tr>
+                        <td>@m.VehicleMatricule</td>
+                        <td>@m.DriverName</td>
+                        <td>@(m.PatientName ?? "—")</td>
+                        <td>@m.Destination</td>
+                        <td>
+                            @if (m.HospitalStayId is int sid)
+                            {
+                                <a class="pa-link" href="/mod/hospitalisations/@sid">Séjour #@sid</a>
+                            }
+                            else
+                            {
+                                <span class="text-muted">—</span>
+                            }
+                        </td>
+                        <td>@m.DepartureDate.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>@(m.DistanceKm is int d ? $"{d} km" : $"{m.DepartureKm} → …")</td>
+                        <td><span class="pa-badge @(m.Priority == VehicleMissionPriorities.Urgente ? "pa-badge--urgent" : "pa-badge--done")">@m.Priority</span></td>
+                        <td><span class="pa-badge @StatusBadge(m.Status)">@m.Status</span></td>
+                        <td class="text-end text-nowrap">
+                            @if (_canManage && m.Status == VehicleMissionStatuses.EnCours)
+                            {
+                                <button type="button" class="btn btn-success btn-sm" @onclick="() => OpenEnd(m)">Terminer mission</button>
+                                <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => CancelAsync(m.Id)">Annuler</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@if (_modalOpen)
+{
+    <div @ref="_createOverlayRef" class="app-modal-overlay admin-modal-scope pa-vehicle-modal-scope" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="pa-mission-modal-title">
+        <button type="button" class="app-modal-backdrop" aria-label="Fermer" @onclick="CloseModal"></button>
+        <div @ref="_createModalRef" class="app-modal-root pa-vehicle-modal" @onclick:stopPropagation="true">
+            <header class="app-modal-header pa-vehicle-modal__head">
+                <div>
+                    <h2 id="pa-mission-modal-title" class="pa-vehicle-modal__title">Nouvelle mission</h2>
+                    <p class="pa-vehicle-modal__sub">Affectation du véhicule, du chauffeur et de la destination.</p>
+                </div>
+                <button type="button" class="btn-close" aria-label="Fermer" @onclick="CloseModal"></button>
+            </header>
+            <div class="app-modal-body pa-vehicle-modal__body">
+                <EditForm Model="_form" OnValidSubmit="SaveAsync" class="app-modal-edit-form" id="pa-mission-form">
+                    <DataAnnotationsValidator />
+                    <fieldset class="pa-form-section">
+                        <legend class="pa-form-section__title">Affectation</legend>
+                        <div class="pa-form-grid pa-form-grid--2">
+                            <div class="pa-form-field">
+                                <label class="form-label" for="pa-m-vehicle">Véhicule <FormRequiredMark /></label>
+                                <InputSelect id="pa-m-vehicle" class="form-select" TValue="int" @bind-Value="_form.VehicleId">
+                                    @foreach (var v in _vehicleOptions)
+                                    {
+                                        <option value="@v.Id">@v.Label</option>
+                                    }
+                                </InputSelect>
+                            </div>
+                            <div class="pa-form-field">
+                                <label class="form-label" for="pa-m-driver">Chauffeur <FormRequiredMark /></label>
+                                <InputText id="pa-m-driver" class="form-control" @bind-Value="_form.DriverName" placeholder="Nom du chauffeur" />
+                            </div>
+                            <div class="pa-form-field">
+                                <label class="form-label" for="pa-m-patient">Patient</label>
+                                <InputText id="pa-m-patient" class="form-control" @bind-Value="_form.PatientName" placeholder="Nom du patient (optionnel)" />
+                            </div>
+                            <div class="pa-form-field">
+                                <label class="form-label" for="pa-m-priority">Priorité</label>
+                                <InputSelect id="pa-m-priority" class="form-select" @bind-Value="_form.Priority">
+                                    @foreach (var p in VehicleMissionPriorities.All)
+                                    {
+                                        <option value="@p">@p</option>
+                                    }
+                                </InputSelect>
+                            </div>
+                        </div>
+                    </fieldset>
+                    <fieldset class="pa-form-section pa-form-section--last">
+                        <legend class="pa-form-section__title">Trajet</legend>
+                        <div class="pa-form-grid pa-form-grid--2">
+                            <div class="pa-form-field pa-form-field--full">
+                                <label class="form-label" for="pa-m-destination">Destination <FormRequiredMark /></label>
+                                <InputText id="pa-m-destination" class="form-control" @bind-Value="_form.Destination" placeholder="Ex. CHU Rabat — urgences" />
+                            </div>
+                            <div class="pa-form-field">
+                                <label class="form-label" for="pa-m-departure">Date et heure de départ</label>
+                                <InputDate id="pa-m-departure" Type="InputDateType.DateTimeLocal" class="form-control" @bind-Value="_form.DepartureDate" />
+                            </div>
+                            <div class="pa-form-field pa-form-field--full">
+                                <label class="form-label" for="pa-m-notes">Notes</label>
+                                <InputTextArea id="pa-m-notes" class="form-control" rows="2" @bind-Value="_form.Notes" placeholder="Instructions ou remarques…" />
+                            </div>
+                        </div>
+                    </fieldset>
+                </EditForm>
+            </div>
+            <footer class="app-modal-footer pa-vehicle-modal__foot">
+                <button type="button" class="btn btn-outline-secondary" @onclick="CloseModal">Annuler</button>
+                <button type="submit" form="pa-mission-form" class="btn btn-primary px-4">Créer et démarrer</button>
+            </footer>
+        </div>
+    </div>
+}
+
+@if (_endOpen && _endMissionId is int mid)
+{
+    <div @ref="_endOverlayRef" class="app-modal-overlay admin-modal-scope pa-vehicle-modal-scope" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="pa-mission-end-title">
+        <button type="button" class="app-modal-backdrop" aria-label="Fermer" @onclick="CloseEndModal"></button>
+        <div @ref="_endModalRef" class="app-modal-root pa-vehicle-modal" @onclick:stopPropagation="true">
+            <header class="app-modal-header pa-vehicle-modal__head">
+                <div>
+                    <h2 id="pa-mission-end-title" class="pa-vehicle-modal__title">Terminer la mission</h2>
+                    <p class="pa-vehicle-modal__sub">Saisir le retour pour clôturer la mission et libérer le véhicule.</p>
+                </div>
+                <button type="button" class="btn-close" aria-label="Fermer" @onclick="CloseEndModal"></button>
+            </header>
+            <div class="app-modal-body pa-vehicle-modal__body">
+                <fieldset class="pa-form-section pa-form-section--last">
+                    <legend class="pa-form-section__title">Retour</legend>
+                    <div class="pa-form-grid pa-form-grid--2">
+                        <div class="pa-form-field">
+                            <label class="form-label" for="pa-m-return-km">Kilométrage retour <FormRequiredMark /></label>
+                            <input id="pa-m-return-km" type="number" class="form-control" min="@_endDepartureKm" @bind="_returnKm" />
+                        </div>
+                        <div class="pa-form-field">
+                            <label class="form-label" for="pa-m-return-dt">Date et heure de retour <FormRequiredMark /></label>
+                            <input id="pa-m-return-dt" type="datetime-local" class="form-control" @bind="_returnDateTime" />
+                        </div>
+                        @if (_endDepartureKm > 0)
+                        {
+                            <div class="pa-form-field pa-form-field--full">
+                                <p class="small text-muted mb-0">Km départ : @_endDepartureKm — distance estimée : @Math.Max(0, _returnKm - _endDepartureKm) km</p>
+                            </div>
+                        }
+                    </div>
+                </fieldset>
+            </div>
+            <footer class="app-modal-footer pa-vehicle-modal__foot">
+                <button type="button" class="btn btn-outline-secondary" @onclick="CloseEndModal">Annuler</button>
+                <button type="button" class="btn btn-success px-4" @onclick="EndAsync">Terminer la mission</button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    private List<VehicleMissionListDto> _rows = new();
+    private List<(int Id, string Label)> _vehicleOptions = new();
+    private readonly VehicleMissionFormModel _form = new();
+    private bool _modalOpen;
+    private bool _endOpen;
+    private int? _endMissionId;
+    private int _returnKm;
+    private int _endDepartureKm;
+    private DateTime _returnDateTime = DateTime.Now;
+    private string _search = "";
+    private string _statusFilter = "Tous";
+    private string? _error;
+    private bool _canManage;
+    private ElementReference _createOverlayRef;
+    private ElementReference _createModalRef;
+    private ElementReference _endOverlayRef;
+    private ElementReference _endModalRef;
+    private bool _createPortaled;
+    private bool _endPortaled;
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_modalOpen)
+        {
+            await ModalPortal.PrepareCenteredOpenAsync(_createOverlayRef, _createModalRef);
+            _createPortaled = true;
+        }
+        else if (_createPortaled)
+        {
+            await ModalPortal.TeardownAdminModalAsync(_createOverlayRef, _createModalRef);
+            _createPortaled = false;
+        }
+
+        if (_endOpen)
+        {
+            await ModalPortal.PrepareCenteredOpenAsync(_endOverlayRef, _endModalRef);
+            _endPortaled = true;
+        }
+        else if (_endPortaled)
+        {
+            await ModalPortal.TeardownAdminModalAsync(_endOverlayRef, _endModalRef);
+            _endPortaled = false;
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _canManage = ParkAutoScope.CanManage(state.User);
+        _rows = (await MissionSvc.ListAsync(state.User, _search, _statusFilter)).ToList();
+        _vehicleOptions = (await VehicleSvc.GetVehicleOptionsAsync(state.User, availableOnly: true)).ToList();
+    }
+
+    private void OpenCreate()
+    {
+        if (_vehicleOptions.Count == 0)
+        {
+            _error = "Aucun véhicule disponible pour une nouvelle mission.";
+            return;
+        }
+
+        _form.Id = 0;
+        _form.HospitalStayId = null;
+        _form.VehicleId = _vehicleOptions[0].Id;
+        _form.DriverName = "";
+        _form.Destination = "";
+        _form.PatientName = null;
+        _form.Priority = VehicleMissionPriorities.Normale;
+        _form.Status = VehicleMissionStatuses.EnCours;
+        _form.DepartureDate = DateTime.Now;
+        _form.DepartureKm = 0;
+        _modalOpen = true;
+    }
+
+    private void CloseModal() => _modalOpen = false;
+
+    private void CloseEndModal() => _endOpen = false;
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var (ok, err, id) = await MissionSvc.SaveAsync(_form, state.User);
+        if (!ok) { _error = err; return; }
+        if (id is int mid && _form.DepartureKm <= 0)
+        {
+            await MissionSvc.StartMissionAsync(mid, state.User);
+        }
+        _modalOpen = false;
+        await ReloadAsync();
+    }
+
+    private void OpenEnd(VehicleMissionListDto m)
+    {
+        _endMissionId = m.Id;
+        _endDepartureKm = m.DepartureKm;
+        _returnKm = m.ReturnKm ?? m.DepartureKm + 50;
+        _returnDateTime = DateTime.Now;
+        _endOpen = true;
+    }
+
+    private async Task EndAsync()
+    {
+        if (_endMissionId is not int id) return;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var (ok, err) = await MissionSvc.EndMissionAsync(id, _returnKm, _returnDateTime, state.User);
+        _error = ok ? null : err;
+        _endOpen = false;
+        await ReloadAsync();
+    }
+
+    private async Task CancelAsync(int id)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", "Annuler cette mission ?")) return;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var (ok, err) = await MissionSvc.CancelMissionAsync(id, state.User);
+        _error = ok ? null : err;
+        await ReloadAsync();
+    }
+
+    private static string StatusBadge(string s) => s switch
+    {
+        VehicleMissionStatuses.EnCours => "pa-badge--mission",
+        VehicleMissionStatuses.Terminee => "pa-badge--done",
+        _ => "pa-badge--hors",
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_createPortaled)
+        {
+            await ModalPortal.TeardownAdminModalAsync(_createOverlayRef, _createModalRef);
+        }
+
+        if (_endPortaled)
+        {
+            await ModalPortal.TeardownAdminModalAsync(_endOverlayRef, _endModalRef);
+        }
+    }
+}

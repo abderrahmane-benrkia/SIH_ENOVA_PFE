@@ -1,0 +1,501 @@
+@page "/mod/regie"
+@attribute [Authorize(Policy = AuthPolicies.RegieModuleAccess)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Components.Regie
+@using SIH_ENOVA_PFE.Components.Billing
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Security
+@using SIH_ENOVA_PFE.Services.Billing
+@using SIH_ENOVA_PFE.Services.Patients
+@using SIH_ENOVA_PFE.Services.Admin
+
+@inject RegieService RegieBilling
+@inject AuthenticationStateProvider AuthState
+@inject CurrentEstablishmentService CurrentEtab
+
+<PageTitle>Gestion des encaissements — Régie</PageTitle>
+
+<RegiePageChrome Title="Gestion des encaissements"
+                 Breadcrumbs="_breadcrumbs">
+    @if (!string.IsNullOrEmpty(_banner))
+    {
+        <div class="alert alert-success mx-3 py-2 small">@_banner</div>
+    }
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger mx-3 py-2 small">@_error</div>
+    }
+
+    <section class="reg-enova-filter">
+        <h2 class="reg-enova-filter__title">Critères de recherche</h2>
+        <div class="row g-2">
+            <div class="col-md-3">
+                <label class="form-label small">Date d'encaissement entre</label>
+                <input type="date" class="form-control form-control-sm" @bind="_encFrom" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Et</label>
+                <input type="date" class="form-control form-control-sm" @bind="_encTo" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Date d'admission entre</label>
+                <input type="date" class="form-control form-control-sm" @bind="_admFrom" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Et</label>
+                <input type="date" class="form-control form-control-sm" @bind="_admTo" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Statut d'encaissement</label>
+                <select class="form-select form-select-sm" @bind="_status">
+                    <option value="@EncaissementStatuses.EnAttente">En attente</option>
+                    <option value="@EncaissementStatuses.Valide">Encaissé</option>
+                    <option value="">Tous</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Mode de règlement</label>
+                <select class="form-select form-select-sm" @bind="_paymentMethod">
+                    <option value="">Tous</option>
+                    @foreach (var m in PaymentMethods.All)
+                    {
+                        <option value="@m">@m</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Caisse</label>
+                <select class="form-select form-select-sm" @bind="_caisse">
+                    <option value="">Toutes</option>
+                    @foreach (var c in RegieCashRegisters.All)
+                    {
+                        <option value="@c">@c</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">N° facture</label>
+                <input class="form-control form-control-sm" @bind="_factureNumber" placeholder="FP-…" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">N° d'admission</label>
+                <input class="form-control form-control-sm" @bind="_admissionNumber" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">IPP du patient</label>
+                <input class="form-control form-control-sm" @bind="_ipp" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Nom du patient</label>
+                <input class="form-control form-control-sm" @bind="_lastName" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Prénom du patient</label>
+                <input class="form-control form-control-sm" @bind="_firstName" />
+            </div>
+        </div>
+        <div class="reg-enova-filter__actions">
+            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ResetSearch">Réinitialiser</button>
+            <button type="button" class="btn btn-sm btn-primary reg-enova-btn-search" disabled="@_loading" @onclick="SearchAsync">🔍 Rechercher</button>
+        </div>
+    </section>
+
+    <section class="reg-results">
+        <div class="reg-results__head">
+            <h2 class="h6 mb-0">@ResultsTitle</h2>
+            <span class="reg-results__count">@_rows.Count enregistrement(s) trouvé(s)</span>
+        </div>
+        <p class="text-muted small px-3 mb-2">@ResultsHint</p>
+        @if (!_canEncaisser)
+        {
+            <p class="text-muted small px-3 mb-2">Consultation seule : l'encaissement est réservé au régisseur SAA.</p>
+        }
+        <div class="table-responsive">
+            <table class="table table-sm table-hover reg-table mb-0">
+                <thead>
+                    <tr>
+                        <th>Date enc.</th>
+                        <th>Date adm.</th>
+                        <th>Opérateur</th>
+                        <th>Organisme</th>
+                        <th>N° adm.</th>
+                        <th>Type adm.</th>
+                        <th>N° facture</th>
+                        <th>Patient</th>
+                        <th>Mode</th>
+                        <th>Montant</th>
+                        <th>N° quittance</th>
+                        <th>Statut</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (_loading)
+                    {
+                        <tr><td colspan="13" class="text-center text-muted py-4">Chargement…</td></tr>
+                    }
+                    else if (_rows.Count == 0)
+                    {
+                        <tr><td colspan="13" class="text-center text-muted py-4">Aucun patient ni encaissement en attente pour ces critères.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var r in _rows)
+                        {
+                            <tr>
+                                <td>@(r.EncaissementDateUtc?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "—")</td>
+                                <td>@r.AdmissionDateUtc.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                                <td class="small">@r.OperatorName</td>
+                                <td class="small">@(r.Organisme ?? "—")</td>
+                                <td><code class="small">@r.AdmissionNumber</code></td>
+                                <td class="small">@r.AdmissionType</td>
+                                <td>
+                                    @if (r.AwaitingFacture || r.FactureId <= 0)
+                                    {
+                                        <span class="text-muted small">—</span>
+                                    }
+                                    else
+                                    {
+                                        <button type="button"
+                                                class="reg-facture-link"
+                                                title="Consulter la facture"
+                                                @onclick="() => OpenFactureConsultAsync(r)">
+                                            @r.FactureNumber
+                                        </button>
+                                    }
+                                </td>
+                                <td>@r.PatientName</td>
+                                <td>@r.PaymentMethod</td>
+                                <td class="fw-semibold">@(r.Amount > 0 ? r.Amount.ToString("N2") : "—")</td>
+                                <td class="small">@(r.ReceiptNumber ?? "—")</td>
+                                <td>
+                                    @if (r.AwaitingFacture)
+                                    {
+                                        <span class="badge text-bg-warning">En attente facture</span>
+                                    }
+                                    else
+                                    {
+                                        @DisplayEncaissementStatus(r)
+                                    }
+                                </td>
+                                <td class="text-nowrap">
+                                    @if (_canEncaisser && CanEncaisserRow(r))
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-success py-0 px-2"
+                                                title="Ouvrir l'encaissement"
+                                                @onclick="() => OpenRowAsync(r)">
+                                            Encaisser
+                                        </button>
+                                    }
+                                    else if (_canEncaisser && CanCancelEncaissementRow(r))
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-danger py-0 px-2"
+                                                title="Annuler cet encaissement"
+                                                disabled="@(_cancelBusyId == r.EncaissementId)"
+                                                @onclick="() => CancelRowAsync(r)">
+                                            @if (_cancelBusyId == r.EncaissementId)
+                                            {
+                                                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                                            }
+                                            else
+                                            {
+                                                <span>Annuler l'encaissement</span>
+                                            }
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">—</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</RegiePageChrome>
+
+<RegieEncaissementModal Detail="@_payDetail"
+                        EncaissementId="@_payEncaissementId"
+                        IsOpen="@_payOpen"
+                        ServerError="@_payServerError"
+                        OnClose="ClosePay"
+                        OnSave="HandleSaveAsync" />
+
+<RegieReceiptModal Receipt="@_receipt" IsOpen="@_receiptOpen" OnClose="CloseReceipt" />
+
+<RegieFactureConsultModal Consultation="@_factureConsult"
+                          IsOpen="@_factureConsultOpen"
+                          Loading="@_factureConsultLoading"
+                          OnClose="CloseFactureConsult" />
+
+@code {
+    private static readonly IReadOnlyList<RegiePageChrome.Breadcrumb> _breadcrumbs =
+    [
+        new("Accueil", "/menu"),
+        new("Gestion de la régie", RegieNav.Base),
+        new("Encaissements", null),
+    ];
+
+    private List<RegieEncaissementRowDto> _rows = new();
+    private bool _loading;
+    private string? _banner;
+    private string? _error;
+
+    private DateTime? _encFrom;
+    private DateTime? _encTo;
+    private DateTime? _admFrom;
+    private DateTime? _admTo;
+    private string _status = EncaissementStatuses.EnAttente;
+    private string _paymentMethod = string.Empty;
+    private string _caisse = string.Empty;
+    private string _factureNumber = string.Empty;
+    private string _admissionNumber = string.Empty;
+    private string _ipp = string.Empty;
+    private string _lastName = string.Empty;
+    private string _firstName = string.Empty;
+
+    private FactureDetailDto? _payDetail;
+    private int? _payEncaissementId;
+    private bool _payOpen;
+    private string? _payServerError;
+    private EncaissementReceiptVm? _receipt;
+    private bool _receiptOpen;
+    private bool _canEncaisser;
+    private int? _cancelBusyId;
+    private RegieFactureConsultationDto? _factureConsult;
+    private bool _factureConsultOpen;
+    private bool _factureConsultLoading;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _canEncaisser = Rbac.CanPerformRegieEncaissement(state.User.FindFirstValue(ClaimTypes.Role));
+        await CurrentEtab.HydrateAsync();
+        await SearchAsync();
+    }
+
+    private static bool CanEncaisserRow(RegieEncaissementRowDto row) =>
+        row.AwaitingFacture
+        || row.IsPendingCreation
+        || string.Equals(row.Status, EncaissementStatuses.EnAttente, StringComparison.Ordinal);
+
+    private static bool CanCancelEncaissementRow(RegieEncaissementRowDto row) =>
+        row.EncaissementId is > 0
+        && !row.IsPendingCreation
+        && !row.AwaitingFacture
+        && string.Equals(row.Status, EncaissementStatuses.Valide, StringComparison.Ordinal);
+
+    private static string DisplayEncaissementStatus(RegieEncaissementRowDto row)
+    {
+        if (string.Equals(row.Status, EncaissementStatuses.Valide, StringComparison.Ordinal))
+        {
+            return "Encaissé";
+        }
+
+        return row.Status;
+    }
+
+    private string ResultsTitle =>
+        string.Equals(_status, EncaissementStatuses.Valide, StringComparison.Ordinal)
+            ? "Encaissements encaissés"
+            : "Patients et encaissements en attente";
+
+    private string ResultsHint =>
+        string.Equals(_status, EncaissementStatuses.Valide, StringComparison.Ordinal)
+            ? "Liste des encaissements validés. Vous pouvez annuler un encaissement depuis cette liste."
+            : "Affiche les factures à encaisser et les admissions payant direct sans facture active.";
+
+    private RegieEncaissementSearchFilter BuildFilter() => new()
+    {
+        EncaissementFromUtc = _encFrom?.ToUniversalTime(),
+        EncaissementToUtc = _encTo?.Date.AddDays(1).ToUniversalTime(),
+        AdmissionFromUtc = _admFrom?.ToUniversalTime(),
+        AdmissionToUtc = _admTo?.Date.AddDays(1).ToUniversalTime(),
+        Status = string.IsNullOrWhiteSpace(_status) ? null : _status,
+        PaymentMethod = string.IsNullOrWhiteSpace(_paymentMethod) ? null : _paymentMethod,
+        CashRegister = string.IsNullOrWhiteSpace(_caisse) ? null : _caisse,
+        FactureNumber = _factureNumber,
+        AdmissionNumber = _admissionNumber,
+        PatientIpp = _ipp,
+        PatientLastName = _lastName,
+        PatientFirstName = _firstName,
+    };
+
+    private async Task SearchAsync()
+    {
+        _loading = true;
+        _error = null;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _rows = (await RegieBilling.SearchEncaissementsAsync(BuildFilter(), state.User)).ToList();
+        _loading = false;
+    }
+
+    private async Task ResetSearch()
+    {
+        _encFrom = null;
+        _encTo = null;
+        _admFrom = null;
+        _admTo = null;
+        _status = EncaissementStatuses.EnAttente;
+        _paymentMethod = string.Empty;
+        _caisse = string.Empty;
+        _factureNumber = string.Empty;
+        _admissionNumber = string.Empty;
+        _ipp = string.Empty;
+        _lastName = string.Empty;
+        _firstName = string.Empty;
+        await SearchAsync();
+    }
+
+    private async Task OpenFactureConsultAsync(RegieEncaissementRowDto row)
+    {
+        if (row.FactureId <= 0 || row.AwaitingFacture)
+        {
+            return;
+        }
+
+        _factureConsultOpen = true;
+        _factureConsultLoading = true;
+        _factureConsult = null;
+        _error = null;
+
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _factureConsult = await RegieBilling.GetFactureConsultationAsync(
+            row.FactureId,
+            row.EncaissementId,
+            state.User);
+        _factureConsultLoading = false;
+
+        if (_factureConsult is null)
+        {
+            _error = "Impossible de charger la facture.";
+            _factureConsultOpen = false;
+        }
+    }
+
+    private void CloseFactureConsult()
+    {
+        _factureConsultOpen = false;
+        _factureConsult = null;
+        _factureConsultLoading = false;
+    }
+
+    private async Task OpenRowAsync(RegieEncaissementRowDto row)
+    {
+        _payServerError = null;
+        _banner = null;
+        var state = await AuthState.GetAuthenticationStateAsync();
+
+        var (factOk, factErr, factureId) = await RegieBilling.EnsureFactureForRowAsync(row, state.User);
+        if (!factOk || factureId is null or <= 0)
+        {
+            _error = factErr ?? "Facture introuvable.";
+            return;
+        }
+
+        if (row.IsPendingCreation || row.EncaissementId is null)
+        {
+            var (ok, err, eid) = await RegieBilling.CreatePendingEncaissementAsync(factureId.Value, state.User);
+            if (!ok)
+            {
+                _error = err;
+                return;
+            }
+
+            _payEncaissementId = eid;
+        }
+        else
+        {
+            _payEncaissementId = row.EncaissementId;
+        }
+        _payDetail = await RegieBilling.GetFactureForRegieAsync(factureId.Value, state.User);
+        if (_payDetail is null)
+        {
+            _error = "Facture introuvable.";
+            return;
+        }
+
+        _payOpen = true;
+    }
+
+    private void ClosePay()
+    {
+        _payOpen = false;
+        _payDetail = null;
+        _payEncaissementId = null;
+        _payServerError = null;
+    }
+
+    private async Task HandleSaveAsync(RegieEncaissementSaveCommand cmd)
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var (ok, err, eid) = await RegieBilling.SaveEncaissementAsync(cmd, state.User);
+        if (!ok)
+        {
+            _payServerError = string.IsNullOrWhiteSpace(err) ? "Impossible d'enregistrer l'encaissement." : err;
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
+
+        if (_payDetail is not null)
+        {
+            _receipt = new EncaissementReceiptVm(
+                eid ?? 0,
+                _payDetail.FactureNumber,
+                _payDetail.PatientName,
+                _payDetail.EtablissementName,
+                cmd.Amount,
+                cmd.PaymentMethod,
+                cmd.Reference,
+                DateTime.Now.ToString("g"));
+            _receiptOpen = true;
+            _banner = "Encaissement confirmé.";
+        }
+
+        ClosePay();
+        await SearchAsync();
+    }
+
+    private async Task CancelRowAsync(RegieEncaissementRowDto row)
+    {
+        if (row.EncaissementId is not int encaissementId)
+        {
+            return;
+        }
+
+        _cancelBusyId = encaissementId;
+        _error = null;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            var (ok, err) = await RegieBilling.CancelEncaissementAsync(encaissementId, state.User);
+            if (!ok)
+            {
+                _error = string.IsNullOrWhiteSpace(err) ? "Impossible d'annuler l'encaissement." : err;
+                return;
+            }
+
+            _banner = "Encaissement annulé.";
+            await SearchAsync();
+        }
+        finally
+        {
+            _cancelBusyId = null;
+        }
+    }
+
+    private void CloseReceipt()
+    {
+        _receiptOpen = false;
+        _receipt = null;
+    }
+}

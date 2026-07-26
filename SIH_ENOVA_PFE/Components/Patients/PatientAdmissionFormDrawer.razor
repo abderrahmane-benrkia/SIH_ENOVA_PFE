@@ -1,0 +1,87 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@using SIH_ENOVA_PFE.Services.Admissions
+
+@if (IsOpen)
+{
+    <div class="app-modal-overlay" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="padm-modal-title">
+        <button type="button" class="app-modal-backdrop" @onclick="Close" aria-label="Fermer la fenêtre"></button>
+        <div class="app-modal-root" @onclick:stopPropagation="true">
+            <header class="app-modal-header padm-modal__head">
+                <div class="padm-modal__head-main">
+                    <div class="padm-modal__head-icon" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                            <path d="M8 7h8M8 11h8M8 15h4" />
+                        </svg>
+                    </div>
+                    <div class="padm-modal__head-text">
+                        <h2 class="padm-modal__title" id="padm-modal-title">Modifier l'admission</h2>
+                        <p class="padm-modal__sub">
+                            Patient n° @PatientId
+                            @if (!string.IsNullOrEmpty(_admissionNumber))
+                            {
+                                <span> — N° @_admissionNumber</span>
+                            }
+                        </p>
+                    </div>
+                </div>
+                <button type="button" class="padm-modal__close" @onclick="Close" aria-label="Fermer">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+                </button>
+            </header>
+            <div class="app-modal-body padm-modal__body">
+                <PatientAdmissionFormPanel PatientId="PatientId"
+                                           EditingAdmissionId="EditingAdmissionId"
+                                           DefaultOrganisme="DefaultOrganisme"
+                                           DefaultDebtorType="DefaultDebtorType"
+                                           DefaultNumeroImmatriculation="DefaultNumeroImmatriculation"
+                                           DefaultAssureNom="DefaultAssureNom"
+                                           FormDomId="padm-admission-drawer-form"
+                                           ShowPageToolbar="false"
+                                           RedirectToFacturationDossierOnCreate="RedirectToFacturationDossierOnCreate"
+                                           OnAdmissionCreated="OnAdmissionCreated"
+                                           OnClose="Close"
+                                           OnSaved="OnSaved" />
+            </div>
+            <footer class="app-modal-footer padm-modal__foot">
+                <button type="button" class="padm-modal__btn padm-modal__btn--ghost" @onclick="Close">Annuler</button>
+                <button type="submit" form="padm-admission-drawer-form" class="padm-modal__btn padm-modal__btn--primary">Mettre à jour</button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int PatientId { get; set; }
+    [Parameter] public string? DefaultOrganisme { get; set; }
+    [Parameter] public string? DefaultDebtorType { get; set; }
+    [Parameter] public string? DefaultNumeroImmatriculation { get; set; }
+    [Parameter] public string? DefaultAssureNom { get; set; }
+    [Parameter] public int? EditingAdmissionId { get; set; }
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+    [Parameter] public EventCallback<int> OnAdmissionCreated { get; set; }
+    [Parameter] public bool RedirectToFacturationDossierOnCreate { get; set; }
+
+    [Inject] private AdmissionService Admissions { get; set; } = default!;
+    [Inject] private AuthenticationStateProvider AuthState { get; set; } = default!;
+
+    private string? _admissionNumber;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _admissionNumber = null;
+        if (EditingAdmissionId is not int aid)
+        {
+            return;
+        }
+
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var detail = await Admissions.GetDetailAsync(aid, PatientId, state.User);
+        _admissionNumber = detail?.AdmissionNumber;
+    }
+
+    private Task Close() => OnClose.InvokeAsync();
+}

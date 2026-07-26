@@ -1,0 +1,45 @@
+@startuml AUTH_USE_CASES
+
+left to right direction
+skinparam shadowing false
+skinparam defaultFontSize 11
+
+title Cas d utilisation — Authentification
+
+actor "Utilisateur" as U
+
+rectangle "Authentification" {
+
+  package "Session" {
+    usecase "Se connecter" as UC_LOGIN
+    usecase "Se deconnecter" as UC_LOGOUT
+    usecase "Se souvenir de moi" as UC_REMEMBER
+  }
+
+  package "Mot de passe" {
+    usecase "Changer mot de passe obligatoire" as UC_PWD_REQ
+    usecase "Changer mot de passe profil" as UC_PWD_PROF
+  }
+
+  package "Acces" {
+    usecase "Consulter le menu modules" as UC_MENU
+    usecase "Acceder a un module" as UC_MODULE
+    usecase "Acces refuse" as UC_DENIED
+  }
+}
+
+U --> UC_LOGIN
+U --> UC_LOGOUT
+U --> UC_REMEMBER
+U --> UC_PWD_REQ
+U --> UC_PWD_PROF
+U --> UC_MENU
+U --> UC_MODULE
+U --> UC_DENIED
+
+UC_LOGIN ..> UC_REMEMBER : <<extend>>
+UC_LOGIN ..> UC_PWD_REQ : <<include>>\nmot de passe\na renouveler
+UC_LOGIN ..> UC_MENU : <<include>>\nconnexion reussie
+UC_MODULE ..> UC_DENIED : <<extend>>\nhabilitations\ninsuffisantes
+
+@enduml

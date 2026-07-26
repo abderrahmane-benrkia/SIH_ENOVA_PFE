@@ -1,0 +1,22 @@
+@page "/mod/hospitalisations/patients-sortants"
+@attribute [Authorize(Roles = Rbac.HospitalizationModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using SIH_ENOVA_PFE.Components.Hospitalisation
+
+<PageTitle>Patients sortants — Esanté Maroc</PageTitle>
+
+<HospitalisationPageChrome Title="Liste des patients sortants"
+                           Breadcrumbs="_breadcrumbs">
+    <HospitalDischargedPatientsPanel />
+</HospitalisationPageChrome>
+
+@code {
+    private static readonly IReadOnlyList<HospitalisationPageChrome.Breadcrumb> _breadcrumbs =
+    [
+        new("Accueil", "/menu"),
+        new("Mouvements", HospitalisationNav.PatientsEntrants),
+        new("Patients sortants", null),
+    ];
+}

@@ -5,15 +5,20 @@
 
 @using System.ComponentModel.DataAnnotations
 @using System.Text.Json
+@using System.Text.Json.Serialization
 @using System.Threading
+@using Microsoft.AspNetCore.Components
 @using Microsoft.JSInterop
 @using SIH_ENOVA_PFE.Services.Auth
+@using SIH_ENOVA_PFE.Components.Branding
 
 @inject AuthService AuthService
 @inject NavigationManager Nav
 @inject IJSRuntime Js
 
-<PageTitle>Connexion — VitaCore Health Systems</PageTitle>
+@implements IAsyncDisposable
+
+<PageTitle>Connexion — @AppBranding.AppName</PageTitle>
 
 <div class="login-root">
     <div class="login-split">
@@ -22,40 +27,16 @@
             <div class="hero-blob hero-blob--2" aria-hidden="true"></div>
             <div class="login-hero-inner">
                 <div class="hero-logo" aria-hidden="true">
-                    <svg class="vc-logo-svg" viewBox="0 0 88 88" fill="none" xmlns="http://www.w3.org/2000/svg" role="img">
-                        <title>VitaCore Health Systems</title>
-                        <defs>
-                            <linearGradient id="vc-grad-hero" x1="12" y1="4" x2="76" y2="84" gradientUnits="userSpaceOnUse">
-                                <stop stop-color="#2563EB" />
-                                <stop offset="0.5" stop-color="#3B82F6" />
-                                <stop offset="1" stop-color="#14B8A6" />
-                            </linearGradient>
-                            <linearGradient id="vc-shine-hero" x1="44" y1="8" x2="44" y2="52" gradientUnits="userSpaceOnUse">
-                                <stop stop-color="#FFFFFF" stop-opacity="0.4" />
-                                <stop offset="1" stop-color="#FFFFFF" stop-opacity="0" />
-                            </linearGradient>
-                        </defs>
-                        <path d="M44 4 L76 17.2 V46.5 C76 61.2 62.8 74.5 44 84 C25.2 74.5 12 61.2 12 46.5 V17.2 L44 4Z"
-                              fill="url(#vc-grad-hero)" />
-                        <path d="M44 11 L70 22.2 V45.6 C70 57.4 59.8 68.2 44 76.4 C28.2 68.2 18 57.4 18 45.6 V22.2 L44 11Z"
-                              fill="url(#vc-shine-hero)" />
-                        <path d="M39 30 H49 V39 H58 V49 H49 V58 H39 V49 H30 V39 H39 V30Z" fill="#ffffff" fill-opacity="0.97" />
-                        <path d="M12 32 H20 M68 32 H76 M44 4 V14" stroke="#ffffff" stroke-opacity="0.5" stroke-width="1.8" stroke-linecap="round" />
-                        <circle cx="24" cy="32" r="2.5" fill="#ffffff" fill-opacity="0.9" />
-                        <circle cx="64" cy="32" r="2.5" fill="#ffffff" fill-opacity="0.9" />
-                        <path d="M18 58 L28 54 L38 58 L48 52 L58 56 L70 50" stroke="#0F172A" stroke-opacity="0.2" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round" />
-                        <circle cx="30" cy="56" r="2" fill="#14B8A6" />
-                        <circle cx="52" cy="54" r="2" fill="#2563EB" />
-                    </svg>
+                    <AppLogo Size="AppLogoSize.Hero" Format="AppLogoFormat.Login" />
                 </div>
-                <h1 id="hero-brand-title" class="hero-title">VitaCore Health Systems</h1>
-                <p class="hero-tagline">Enterprise Hospital Intelligence Platform</p>
+                <h1 id="hero-brand-title" class="visually-hidden">@AppBranding.AppName</h1>
+                <p class="hero-tagline">@AppBranding.TaglineFr</p>
                 <div class="hero-divider" aria-hidden="true"></div>
                 <ul class="hero-bullets">
-                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Secure Access Control</span></li>
-                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Smart Patient Workflow</span></li>
-                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Real-Time Clinical Operations</span></li>
-                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Trusted by Modern Hospitals</span></li>
+                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Accès par établissement</span></li>
+                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Dossier patient et admissions</span></li>
+                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Hospitalisation et facturation</span></li>
+                    <li><span class="vc-check" aria-hidden="true">✓</span><span>Conforme aux pratiques des hôpitaux marocains</span></li>
                 </ul>
             </div>
         </section>
@@ -64,36 +45,13 @@
             <div class="login-card">
                 <div class="login-header">
                     <div class="login-header-mark" aria-hidden="true">
-                        <svg class="vc-logo-svg" viewBox="0 0 88 88" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <defs>
-                                <linearGradient id="vc-grad-card" x1="12" y1="4" x2="76" y2="84" gradientUnits="userSpaceOnUse">
-                                    <stop stop-color="#2563EB" />
-                                    <stop offset="0.5" stop-color="#3B82F6" />
-                                    <stop offset="1" stop-color="#14B8A6" />
-                                </linearGradient>
-                                <linearGradient id="vc-shine-card" x1="44" y1="8" x2="44" y2="52" gradientUnits="userSpaceOnUse">
-                                    <stop stop-color="#FFFFFF" stop-opacity="0.4" />
-                                    <stop offset="1" stop-color="#FFFFFF" stop-opacity="0" />
-                                </linearGradient>
-                            </defs>
-                            <path d="M44 4 L76 17.2 V46.5 C76 61.2 62.8 74.5 44 84 C25.2 74.5 12 61.2 12 46.5 V17.2 L44 4Z"
-                                  fill="url(#vc-grad-card)" />
-                            <path d="M44 11 L70 22.2 V45.6 C70 57.4 59.8 68.2 44 76.4 C28.2 68.2 18 57.4 18 45.6 V22.2 L44 11Z"
-                                  fill="url(#vc-shine-card)" />
-                            <path d="M39 30 H49 V39 H58 V49 H49 V58 H39 V49 H30 V39 H39 V30Z" fill="#ffffff" fill-opacity="0.97" />
-                            <path d="M12 32 H20 M68 32 H76 M44 4 V14" stroke="#ffffff" stroke-opacity="0.5" stroke-width="1.8" stroke-linecap="round" />
-                            <circle cx="24" cy="32" r="2.5" fill="#ffffff" fill-opacity="0.9" />
-                            <circle cx="64" cy="32" r="2.5" fill="#ffffff" fill-opacity="0.9" />
-                            <path d="M18 58 L28 54 L38 58 L48 52 L58 56 L70 50" stroke="#0F172A" stroke-opacity="0.2" stroke-width="1.4" fill="none" stroke-linecap="round" />
-                            <circle cx="30" cy="56" r="2" fill="#14B8A6" />
-                            <circle cx="52" cy="54" r="2" fill="#2563EB" />
-                        </svg>
+                        <AppLogo Size="AppLogoSize.Icon" Format="AppLogoFormat.Icon" />
                     </div>
-                    <div class="login-brand">Connexion Sécurisée</div>
-                    <div class="login-subtitle">Accédez à votre espace professionnel</div>
+                    <div class="login-brand">Connexion</div>
+                    <div class="login-subtitle">Saisissez vos identifiants pour accéder à l'application</div>
                 </div>
 
-        <EditForm Model="_model" OnValidSubmit="HandleSubmitAsync" FormName="LoginForm" class="login-form">
+        <EditForm Model="_model" OnValidSubmit="HandleSubmitAsync" FormName="LoginForm" class="login-form" autocomplete="on">
             <DataAnnotationsValidator />
 
             @if (_showAuthError)
@@ -111,7 +69,7 @@
             }
 
             <div class="field">
-                <label class="field-label" for="username">Identifiant</label>
+                <label class="field-label" for="username">Identifiant <FormRequiredMark /></label>
                 <div class="field-input-wrap">
                     <span class="field-icon--lead" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -120,17 +78,21 @@
                         </svg>
                     </span>
                     <InputText id="username"
+                               name="username"
                                class="field-input"
                                @bind-Value="_model.Username"
-                               @onblur="LoadAssignmentAsync"
-                               disabled="@(_submitting || _assigning)"
-                               autocomplete="username" />
+                               @bind-Value:after="ScheduleLoadAssignmentAsync"
+                               disabled="@_submitting"
+                               autocomplete="username"
+                               autocapitalize="off"
+                               autocorrect="off"
+                               spellcheck="false" />
                 </div>
                 <ValidationMessage For="() => _model.Username" />
             </div>
 
             <div class="field">
-                <label class="field-label" for="password">Mot de passe</label>
+                <label class="field-label" for="password">Mot de passe <FormRequiredMark /></label>
                 <div class="field-input-wrap field-input-wrap--password">
                     <span class="field-icon--lead" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -139,10 +101,11 @@
                         </svg>
                     </span>
                     <InputText id="password"
+                               name="password"
                                class="field-input"
                                type="@(_showPassword ? "text" : "password")"
                                @bind-Value="_model.Password"
-                               disabled="@(_submitting || _assigning)"
+                               disabled="@_submitting"
                                autocomplete="current-password" />
                     <button type="button"
                             class="icon-btn"
@@ -166,6 +129,13 @@
                     </button>
                 </div>
                 <ValidationMessage For="() => _model.Password" />
+            </div>
+
+            <div class="field field--remember">
+                <label class="login-remember" for="remember-me">
+                    <input id="remember-me" type="checkbox" class="form-check-input" @bind="_rememberMe" disabled="@_submitting" />
+                    <span>Se souvenir de mon identifiant sur cet appareil</span>
+                </label>
             </div>
 
             <div class="field">
@@ -204,7 +174,7 @@
                 </div>
             </div>
 
-            <button type="submit" class="login-btn" disabled="@(_submitting || _assigning)">
+            <button type="submit" class="login-btn" disabled="@_submitting">
                 @if (_submitting)
                 {
                     <span class="login-btn-inner">
@@ -217,14 +187,10 @@
                     <span>Connexion</span>
                 }
             </button>
-
-            <div class="login-forgot-wrap">
-                <button type="button" class="login-forgot">Mot de passe oublié ?</button>
-            </div>
         </EditForm>
 
                 <div class="login-footer">
-                    <div class="copyright">2026 © VitaCore Health Systems</div>
+                    <div class="copyright">2026 © Esanté Maroc</div>
                 </div>
             </div>
         </section>
@@ -233,76 +199,215 @@
 
 @code {
     private readonly LoginModel _model = new();
+    private bool _rememberMe;
     private bool _showPassword;
     private bool _submitting;
-    private bool _assigning;
+    private bool _hardNavigateIssued;
     private bool _showAuthError;
     private bool _showInactive;
 
     private string _serviceText = string.Empty;
     private string _unitText = string.Empty;
 
-    private readonly SemaphoreSlim _dbGate = new(1, 1);
+    private readonly object _assignmentLock = new();
+    private CancellationTokenSource? _assignmentDebounceCts;
+
+    private bool _rememberHydrated;
 
     private void TogglePassword() => _showPassword = !_showPassword;
 
-    private async Task LoadAssignmentAsync()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        await _dbGate.WaitAsync();
+        if (_rememberHydrated)
+        {
+            return;
+        }
+
         try
         {
-            _assigning = true;
-            ClearAlerts();
+            var saved = await Js.InvokeAsync<RememberedLoginState>("enovaAuth.loadRememberedLogin");
+            _rememberHydrated = true;
+
+            if (saved.Remember && !string.IsNullOrWhiteSpace(saved.Username))
+            {
+                _rememberMe = true;
+                _model.Username = saved.Username.Trim();
+                await LoadAssignmentCoreAsync();
+                await SafeStateHasChangedAsync();
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // Circuit interactif pas encore prêt — réessayer au prochain rendu.
+        }
+        catch (JSDisconnectedException)
+        {
+            _rememberHydrated = true;
+        }
+        catch (TaskCanceledException)
+        {
+            _rememberHydrated = true;
+        }
+    }
+
+    private async Task PopulateAssignmentFieldsAsync()
+    {
+        _serviceText = string.Empty;
+        _unitText = string.Empty;
+
+        var username = _model.Username.Trim();
+        if (username.Length == 0)
+        {
+            return;
+        }
+
+        var assignment = await AuthService.GetAssignmentByUsernameAsync(username);
+        if (assignment.ServiceId is int)
+        {
+            _serviceText = string.IsNullOrWhiteSpace(assignment.ServiceName)
+                ? "—"
+                : assignment.ServiceName;
+        }
+
+        if (assignment.UnitId is int)
+        {
+            _unitText = string.IsNullOrWhiteSpace(assignment.UnitName)
+                ? "—"
+                : assignment.UnitName;
+        }
+    }
+
+    private async Task ScheduleLoadAssignmentAsync()
+    {
+        if (_submitting || _hardNavigateIssued)
+        {
+            return;
+        }
+
+        CancellationTokenSource cts;
+        lock (_assignmentLock)
+        {
+            try
+            {
+                _assignmentDebounceCts?.Cancel();
+            }
+            catch
+            {
+            }
+
+            _assignmentDebounceCts?.Dispose();
+            _assignmentDebounceCts = new CancellationTokenSource();
+            cts = _assignmentDebounceCts;
+        }
+
+        try
+        {
+            await Task.Delay(80, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (_submitting || _hardNavigateIssued)
+        {
+            return;
+        }
+
+        await LoadAssignmentCoreAsync();
+    }
+
+    private async Task LoadAssignmentCoreAsync()
+    {
+        if (_submitting || _hardNavigateIssued)
+        {
+            return;
+        }
+
+        var username = _model.Username.Trim();
+        if (username.Length == 0)
+        {
             _serviceText = string.Empty;
             _unitText = string.Empty;
-
-            if (string.IsNullOrWhiteSpace(_model.Username))
-            {
-                return;
-            }
-
-            var assignment = await AuthService.GetAssignmentByUsernameAsync(_model.Username.Trim());
-
-            if (!string.IsNullOrWhiteSpace(assignment.ServiceName))
-            {
-                _serviceText = assignment.ServiceName;
-            }
-
-            if (!string.IsNullOrWhiteSpace(assignment.UnitName))
-            {
-                _unitText = assignment.UnitName;
-            }
+            return;
         }
-        finally
+
+        try
         {
-            _assigning = false;
-            _dbGate.Release();
+            await PopulateAssignmentFieldsAsync();
         }
+        catch
+        {
+            // Chargement service/unité facultatif
+        }
+
+        await SafeStateHasChangedAsync();
     }
 
     private async Task HandleSubmitAsync()
     {
-        await _dbGate.WaitAsync();
+        if (_submitting || _hardNavigateIssued)
+        {
+            return;
+        }
+
+        ClearAlerts();
+        _submitting = true;
+        await SafeStateHasChangedAsync();
+
+        var username = _model.Username.Trim();
+
         try
         {
-            ClearAlerts();
-            _submitting = true;
+            try
+            {
+                await PopulateAssignmentFieldsAsync();
+            }
+            catch
+            {
+                /* même logique que LoadAssignment : ne pas bloquer la connexion */
+            }
 
-            var username = _model.Username.Trim();
+            await SafeStateHasChangedAsync();
 
-            var antiforgery = await Js.InvokeAsync<JsonElement>("enovaAuth.getJson", "/auth/antiforgery");
+            JsonElement antiforgery;
+            try
+            {
+                antiforgery = await Js.InvokeAsync<JsonElement>("enovaAuth.getJson", "/auth/antiforgery");
+            }
+            catch (JSDisconnectedException)
+            {
+                return;
+            }
+            catch (TaskCanceledException)
+            {
+                return;
+            }
+
             if (!TryReadAntiforgery(antiforgery, out var token, out var headerName) || string.IsNullOrWhiteSpace(token))
             {
                 _showAuthError = true;
                 return;
             }
 
-            var loginResponse = await Js.InvokeAsync<JsonElement>(
-                "enovaAuth.postJson",
-                "/auth/login",
-                new { username, password = _model.Password },
-                token,
-                headerName);
+            JsonElement loginResponse;
+            try
+            {
+                loginResponse = await Js.InvokeAsync<JsonElement>(
+                    "enovaAuth.postJson",
+                    "/auth/login",
+                    new { username, password = _model.Password, rememberMe = _rememberMe },
+                    token,
+                    headerName);
+            }
+            catch (JSDisconnectedException)
+            {
+                return;
+            }
+            catch (TaskCanceledException)
+            {
+                return;
+            }
 
             if (!TryDeserializeLoginResponse(loginResponse, out var payload))
             {
@@ -312,7 +417,30 @@
 
             if (payload.Success)
             {
-                Nav.NavigateTo("/menu", forceLoad: true);
+                try
+                {
+                    await Js.InvokeVoidAsync("enovaAuth.rememberLogin", username, _rememberMe);
+                }
+                catch (JSDisconnectedException)
+                {
+                }
+                catch (TaskCanceledException)
+                {
+                }
+
+                _hardNavigateIssued = true;
+                try
+                {
+                    var target = payload.MustChangePassword
+                        ? "/auth/changer-mot-de-passe-obligatoire"
+                        : "/menu";
+                    Nav.NavigateTo(target, forceLoad: true);
+                }
+                catch (NavigationException)
+                {
+                    // Navigation à chargement complet : fin de circuit attendue
+                }
+
                 return;
             }
 
@@ -327,8 +455,52 @@
         finally
         {
             _submitting = false;
-            _dbGate.Release();
+            if (!_hardNavigateIssued)
+            {
+                await SafeStateHasChangedAsync();
+            }
         }
+    }
+
+    private async Task SafeStateHasChangedAsync()
+    {
+        try
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+        catch (NavigationException)
+        {
+        }
+        catch (TaskCanceledException)
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        CancellationTokenSource? cts;
+        lock (_assignmentLock)
+        {
+            cts = _assignmentDebounceCts;
+            _assignmentDebounceCts = null;
+        }
+
+        try
+        {
+            cts?.Cancel();
+        }
+        catch
+        {
+        }
+
+        cts?.Dispose();
+        await ValueTask.CompletedTask;
     }
 
     private void ClearAlerts()
@@ -401,7 +573,11 @@
         PropertyNameCaseInsensitive = true
     };
 
-    private sealed record LoginApiResponse(bool Success, string? Role, string? Error);
+    private sealed record LoginApiResponse(bool Success, string? Role, string? Error, bool MustChangePassword);
+
+    private sealed record RememberedLoginState(
+        [property: JsonPropertyName("remember")] bool Remember,
+        [property: JsonPropertyName("username")] string Username);
 
     private sealed class LoginModel
     {

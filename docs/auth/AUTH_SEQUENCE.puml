@@ -1,0 +1,129 @@
+@startuml AUTH_SEQUENCE_CONNEXION
+
+skinparam shadowing false
+skinparam defaultFontSize 12
+autonumber
+
+title Connexion — Authentification
+
+actor Utilisateur as U
+
+participant "Page login" as L
+participant "API login" as API
+participant "AuthService" as AUTH
+participant "PasswordHasher" as PH
+participant "Session" as SESS
+database "Base de donnees" as B
+
+== Connexion ==
+
+U -> L : Saisir identifiant et mot de passe
+L -> API : Obtenir jeton antiforgery
+API --> L : Jeton
+L -> API : Envoyer identifiants
+API -> AUTH : Verifier identifiants
+AUTH -> B : Chercher utilisateur
+B --> AUTH : Utilisateur + hash
+AUTH -> PH : Verifier mot de passe
+
+alt Identifiants invalides
+  AUTH --> API : Echec
+  API --> L : Erreur
+  L --> U : Message d erreur
+else Compte inactif
+  AUTH --> API : Compte inactif
+  API --> L : Erreur
+else Connexion reussie
+  AUTH --> API : OK
+  API -> B : Verifier expiration mot de passe
+  API -> B : Charger modules autorises
+  API -> SESS : Creer cookie session\n(role, modules, claims)
+  API -> B : Enregistrer historique connexion
+  API --> L : Succes
+  alt Mot de passe a changer
+    L --> U : Redirection changement obligatoire
+  else Session normale
+    L --> U : Redirection menu modules
+  end
+end
+
+@enduml
+
+@startuml AUTH_SEQUENCE_DECONNEXION
+
+skinparam shadowing false
+skinparam defaultFontSize 12
+autonumber
+
+title Deconnexion — Authentification
+
+actor Utilisateur as U
+participant "Application" as APP
+participant "API logout" as API
+participant "Session" as SESS
+
+U -> APP : Demander deconnexion
+APP -> API : POST /auth/logout
+API -> SESS : Supprimer cookie session
+API -> SESS : Vider session navigateur
+API --> APP : OK
+APP --> U : Redirection page login
+
+@enduml
+
+@startuml AUTH_SEQUENCE_MOT_DE_PASSE
+
+skinparam shadowing false
+skinparam defaultFontSize 12
+autonumber
+
+title Changement mot de passe obligatoire
+
+actor Utilisateur as U
+participant "Page changement" as P
+participant "API profil" as API
+participant "ProfileService" as PROF
+participant "Session" as SESS
+database "Base de donnees" as B
+
+U -> P : Saisir nouveau mot de passe
+P -> API : Envoyer nouveau mot de passe
+API -> PROF : Valider et enregistrer
+PROF -> B : Mettre a jour hash\nMustChangePassword = false
+PROF --> API : OK
+API -> SESS : Rafraichir cookie session
+API --> P : Succes
+P --> U : Redirection menu modules
+
+@enduml
+
+@startuml AUTH_SEQUENCE_ACCES_MODULE
+
+skinparam shadowing false
+skinparam defaultFontSize 12
+autonumber
+
+title Acces a une page protegee
+
+actor Utilisateur as U
+participant "Page module" as P
+participant "Middleware" as MW
+participant "Autorisation" as AUTHZ
+
+U -> P : Ouvrir une route /mod/...
+
+alt Non connecte
+  MW --> U : Redirection /login
+else Mot de passe expire ou obligatoire
+  MW --> U : Redirection changement mot de passe
+else Connecte
+  P -> AUTHZ : Verifier politique module\n(RBAC ou module assigne)
+  alt Acces autorise
+    AUTHZ --> P : OK
+    P --> U : Afficher la page
+  else Acces refuse
+    AUTHZ --> U : Redirection /access-denied
+  end
+end
+
+@enduml

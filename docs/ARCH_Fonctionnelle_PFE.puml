@@ -1,0 +1,167 @@
+@startuml ARCH_Fonctionnelle_PFE
+' Architecture Fonctionnelle — 7 domaines métier du SIH_ENOVA_PFE
+' Source : Pages/, Services/, OfficialModuleCatalog, Rbac.cs
+' Format : A4 paysage — rapport PFE
+
+left to right direction
+skinparam shadowing false
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam nodesep 35
+skinparam ranksep 30
+skinparam defaultFontSize 9
+
+title Architecture Fonctionnelle — Domaines métier SIH eSanté Maroc\n(flux entre modules — code réel)
+
+actor "Utilisateur\nauthentifié" as User
+
+package "Socle transversal" as CORE #F0F4F8 {
+  component "MenuService\n(portail modules)" as Menu
+  component "CurrentEstablishmentService\n(périmètre établissement)" as Est
+  component "Security/Rbac\n+ ModuleAccessAuthorization" as Rbac
+  component "ApplicationDbContext\n(Models/)" as Db
+}
+
+' ── 1. Administration ─────────────────────────────────────────────────────────
+package "1. Administration" as M1 #E8F4FD {
+  component "Pages/Admin/\nEtablissements · Users · LocalAdmins" as P1
+  component "Pages/Menu/Index.razor" as P1b
+  component "EtablissementService\nLocalAdminService\nUserManagementService" as S1
+  note bottom of M1
+    Gestion établissements, utilisateurs,
+    rôles (RoleModule), modules (UserModule)
+  end note
+}
+
+' ── 2. Admissions et Facturation ─────────────────────────────────────────────
+package "2. Admissions\net Facturation" as M2 #E8FDF5 {
+  component "Pages/Patients/\n+ Admissions/Create" as P2a
+  component "Pages/Mod/Facturation/\nAdmissionsList · AdmissionDossier" as P2b
+  component "Pages/Mod/FacturationGestion.razor" as P2c
+  component "PatientService\nAdmissionService\nPrestationService" as S2a
+  component "FacturationService\nAdmissionBillingService" as S2b
+  note bottom of M2
+    Dossier patient, admission SAA,
+    prestations, génération factures
+  end note
+}
+
+' ── 3. Dossier Médical ────────────────────────────────────────────────────────
+package "3. Dossier Médical\n(Consultation)" as M3 #FFF8E8 {
+  component "Pages/Mod/\nDossierConsultation\nDossierConsultationSession" as P3a
+  component "Ordonnances · Bilans\nAvisSpecialises" as P3b
+  component "ConsultationInterEtabTransferPanel" as P3c
+  component "DoctorConsultationService" as S3
+  note bottom of M3
+    Consultation, prescription, examens,
+    avis spécialisés, initiation transfert
+  end note
+}
+
+' ── 4. Hospitalisation ────────────────────────────────────────────────────────
+package "4. Hospitalisation" as M4 #F5F0FF {
+  component "Pages/Mod/Hospitalisations/\nIndex · Create · Dossier" as P4a
+  component "Mouvements/ · Service/\n(entrées, lits, pancarte…)" as P4b
+  component "HospitalisationService" as S4
+  note bottom of M4
+    Séjour, observations, prescriptions,
+    mouvements intra-hôpital
+  end note
+}
+
+' ── 5. Régie ─────────────────────────────────────────────────────────────────
+package "5. Régie" as M5 #FFE8E8 {
+  component "Pages/Mod/\nRegie · RegieVersements\nRegieRemboursements · RegieTransferts" as P5
+  component "RegieService\n+ QuittancePdfRenderer" as S5
+  note bottom of M5
+    Encaissements, versements, remboursements,
+    quittances PDF (/api/billing/…)
+  end note
+}
+
+' ── 6. Transferts Inter-Établissements ───────────────────────────────────────
+package "6. Transferts\nInter-Établissements" as M6 #E8F8FF {
+  component "TransfertsEntrants.razor\n(réception SAA)" as P6a
+  component "ConsultationInterEtabTransferPanel\n(initiation médecin)" as P6b
+  component "InterEstablishmentTransferService\nConsultationInterEtabTransferService" as S6a
+  component "EstablishmentNotificationService" as S6b
+  note bottom of M6
+    Transfert patient, fiches ambulance/infirmier,
+    notifications inter-établissements
+  end note
+}
+
+' ── 7. Parc Automobile ──────────────────────────────────────────────────────
+package "7. Parc Automobile" as M7 #F5F0E8 {
+  component "Pages/Mod/ParkAuto/\nVehicles · Missions · Maintenance\nFuel · Transferts · Notifications" as P7
+  component "VehicleService\nVehicleMissionService\nMaintenanceService · FuelService" as S7
+  note bottom of M7
+    Flotte, missions ambulance,
+    maintenance, carburant
+  end note
+}
+
+' ── Accès utilisateur ─────────────────────────────────────────────────────────
+User --> Menu : sélection module\n(/menu)
+Menu --> Rbac : filtrage routes\nUserModule · RoleModule
+Rbac --> M1
+Rbac --> M2
+Rbac --> M3
+Rbac --> M4
+Rbac --> M5
+Rbac --> M6
+Rbac --> M7
+
+Est --> S1
+Est --> S2a
+Est --> S4
+Est --> S7
+
+' ── Flux intra-modules (présentation → service → données) ────────────────────
+P1 --> S1
+P1b --> Menu
+P2a --> S2a
+P2b --> S2a
+P2b --> S2b
+P2c --> S2b
+P3a --> S3
+P3b --> S3
+P3c --> S6a
+P4a --> S4
+P4b --> S4
+P5 --> S5
+P6a --> S6a
+P6b --> S6a
+P7 --> S7
+
+S1 --> Db
+S2a --> Db
+S2b --> Db
+S3 --> Db
+S4 --> Db
+S5 --> Db
+S6a --> Db
+S6b --> Db
+S7 --> Db
+
+' ── Flux inter-modules métier ─────────────────────────────────────────────────
+S2a -[#2C3E50,dashed]-> S2b : admission validée\n→ facturation dossier
+S2b -[#2C3E50,dashed]-> S5 : facture émise\n→ encaissement régie
+S3 -[#C0392B,dashed]-> S6a : médecin initie\ntransfert inter-étab
+S6a -[#C0392B,dashed]-> S6b : notification\ndestination (Parc auto)
+S6a -[#C0392B,dashed]-> S7 : VehicleMissionService\nmission ambulance
+S6b -[#C0392B,dashed]-> S7 : notification\nParc auto destination
+S6a -[#C0392B,dashed]-> S2a : réception SAA\n→ nouvelle admission
+S4 -[#8E44AD,dashed]-> S7 : mission liée\nséjour (VehicleMission)
+
+legend bottom left
+  |= Type de flux |= Exemple réel dans le code |
+  | Continu | Page → Service → ApplicationDbContext |
+  | Inter-module (pointillé) | Consultation → Transfert → Parc auto → Admission |
+  | Transversal | MenuService + Rbac filtrent l'accès par rôle/module |
+  |---|
+  | Modules catalogue : OfficialModuleCatalog.cs |
+  | Modules placeholder (hors figure) : Pharmacie, RDV, Urgence, Bloc, Recouvrement |
+endlegend
+
+@enduml

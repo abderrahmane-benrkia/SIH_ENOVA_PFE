@@ -1,0 +1,104 @@
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Services.Billing
+
+@if (IsOpen && Row is not null)
+{
+    <div class="app-modal-overlay" tabindex="-1" role="dialog" aria-modal="true">
+        <button type="button" class="app-modal-backdrop" @onclick="Close"></button>
+        <div class="app-modal-root reg-enc-modal" @onclick:stopPropagation="true">
+            <header class="app-modal-header">
+                <h2 class="h5 mb-0">Remboursement de @Row.PatientName.ToUpperInvariant()</h2>
+                <button type="button" class="btn-close" @onclick="Close"></button>
+            </header>
+            <div class="app-modal-body">
+                @if (!string.IsNullOrEmpty(ServerError))
+                {
+                    <div class="alert alert-danger py-2 small">@ServerError</div>
+                }
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small">Type remboursement</label>
+                        <select class="form-select form-select-sm" @bind="_type">
+                            @foreach (var m in PaymentMethods.All)
+                            {
+                                <option value="@m">@m</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Montant</label>
+                        <input type="number" step="0.01" class="form-control form-control-sm" @bind="_amount" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small">Description</label>
+                        <textarea class="form-control form-control-sm" rows="3" @bind="_description"></textarea>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small">Caisse</label>
+                        <select class="form-select form-select-sm" @bind="_caisse">
+                            @foreach (var c in RegieCashRegisters.All)
+                            {
+                                <option value="@c">@c</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <footer class="app-modal-footer reg-enc-modal__foot">
+                <button type="button" class="btn btn-link btn-sm" @onclick="Close">← Quitter</button>
+                <button type="button" class="btn btn-primary btn-sm reg-enc-btn-save ms-auto" disabled="@_busy" @onclick="SubmitAsync">Rembourser</button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public RegieRefundRowDto? Row { get; set; }
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public string? ServerError { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<RegieRefundProcessCommand> OnConfirm { get; set; }
+
+    private string _type = PaymentMethods.Especes;
+    private decimal _amount;
+    private string _description = string.Empty;
+    private string _caisse = RegieCashRegisters.CentraleMereEnfant;
+    private bool _busy;
+
+    protected override void OnParametersSet()
+    {
+        if (IsOpen && Row is not null)
+        {
+            _type = Row.TypeRefund;
+            _amount = Row.Amount;
+            _description = Row.Description ?? string.Empty;
+        }
+    }
+
+    private Task Close() => OnClose.InvokeAsync();
+
+    private async Task SubmitAsync()
+    {
+        if (Row is null)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            await OnConfirm.InvokeAsync(new RegieRefundProcessCommand
+            {
+                RefundId = Row.Id,
+                TypeRefund = _type,
+                Amount = _amount,
+                Description = _description,
+                CashRegister = _caisse,
+            });
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

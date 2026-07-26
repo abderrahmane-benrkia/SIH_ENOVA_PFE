@@ -1,17 +1,4 @@
-/* VitaCore — production login (desktop-first, full-width fields, no collapsed inputs) */
-:root[b-1udit8xr57] {
-    --vc-primary: #2563eb;
-    --vc-secondary: #14b8a6;
-    --vc-accent: #0f172a;
-    --vc-border: #d1d5db;
-    --vc-border-focus: #2563eb;
-    --vc-label: #374151;
-    --vc-text-muted: #6b7280;
-    --vc-input-h: 48px;
-    --vc-radius-input: 10px;
-    --vc-field-gap: 12px;
-    --vc-btn-mt: 18px;
-}
+/* Esanté Maroc — page de connexion */
 
 @keyframes vc-card-enter-b-1udit8xr57 {
     from {
@@ -43,6 +30,17 @@
 }
 
 .login-root[b-1udit8xr57] {
+    --vc-primary: var(--ds-primary, #2563eb);
+    --vc-secondary: var(--ds-secondary, #0ea5e9);
+    --vc-accent: var(--ds-text, #0f172a);
+    --vc-border: var(--ds-border, #e5e7eb);
+    --vc-border-focus: var(--ds-primary, #2563eb);
+    --vc-label: #334155;
+    --vc-text-muted: var(--ds-muted, #64748b);
+    --vc-input-h: 48px;
+    --vc-radius-input: 14px;
+    --vc-field-gap: 12px;
+    --vc-btn-mt: 18px;
     position: relative;
     min-height: 100vh;
     min-height: 100dvh;
@@ -51,9 +49,34 @@
     box-sizing: border-box;
     overflow-x: clip;
     overflow-y: auto;
-    background: #f1f5f9;
+    background: var(--ds-bg, #f8fbff);
     display: flex;
     flex-direction: column;
+}
+
+.field--remember[b-1udit8xr57] {
+    margin-top: 0.15rem;
+}
+
+.login-remember[b-1udit8xr57] {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--vc-text-muted);
+    cursor: pointer;
+    user-select: none;
+}
+
+.login-remember .form-check-input[b-1udit8xr57] {
+    margin-top: 0.2rem;
+    border-radius: 6px;
+    border-color: rgba(148, 163, 184, 0.65);
+}
+
+.login-remember .form-check-input:focus[b-1udit8xr57] {
+    box-shadow: var(--ds-focus, 0 0 0 3px rgba(37, 99, 235, 0.28));
 }
 
 .login-split[b-1udit8xr57] {
@@ -88,7 +111,7 @@
     padding: clamp(24px, 4vw, 48px) clamp(20px, 4vw, 40px);
     overflow: hidden;
     min-width: 0;
-    background: linear-gradient(165deg, #ffffff 0%, #e0f2fe 28%, #bae6fd 55%, #99f6e4 78%, #ccfbf1 100%);
+    background: var(--brand-gradient-soft, linear-gradient(165deg, #eff6ff 0%, #e0f2fe 48%, #ecfeff 100%));
 }
 
 .login-hero[b-1udit8xr57]::before {
@@ -117,6 +140,8 @@
     border-radius: 50%;
     filter: blur(60px);
     pointer-events: none;
+    max-width: min(280px, 42vw);
+    max-height: min(280px, 42vh);
 }
 
 .hero-blob--1[b-1udit8xr57] {
@@ -130,6 +155,8 @@
 .hero-blob--2[b-1udit8xr57] {
     width: min(220px, 40vw);
     height: min(220px, 40vw);
+    max-width: min(220px, 38vw);
+    max-height: min(220px, 38vh);
     bottom: 12%;
     left: 6%;
     background: rgba(20, 184, 166, 0.16);
@@ -164,16 +191,8 @@
     }
 }
 
-.hero-logo .vc-logo-svg[b-1udit8xr57] {
-    width: clamp(179px, 27.4vw, 240px);
-    height: auto;
-    display: block;
-    filter: drop-shadow(0 20px 40px rgba(15, 23, 42, 0.12));
-    animation: vc-logo-float-b-1udit8xr57 5.5s ease-in-out infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
-    .hero-logo .vc-logo-svg[b-1udit8xr57] {
+    .hero-logo .app-logo[b-1udit8xr57] {
         animation: none;
     }
 }
@@ -189,10 +208,11 @@
 }
 
 .hero-tagline[b-1udit8xr57] {
-    margin: 10px 0 0;
-    font-size: clamp(0.875rem, 1.5vw, 0.9375rem);
-    font-weight: 500;
-    color: rgba(15, 23, 42, 0.58);
+    margin: 0.75rem 0 0;
+    font-size: clamp(0.9rem, 1.5vw, 1rem);
+    font-weight: 600;
+    color: rgba(26, 51, 82, 0.72);
+    letter-spacing: 0.01em;
     line-height: 1.45;
 }
 
@@ -256,7 +276,7 @@
     justify-content: center;
     width: 100%;
     min-width: 0;
-    padding: clamp(16px, 3vh, 32px) max(12px, 3vw);
+    padding: clamp(1rem, 3dvh, 2rem) clamp(0.75rem, 3vw, 2rem);
     box-sizing: border-box;
     background:
         radial-gradient(ellipse 90% 70% at 50% 42%, rgba(37, 99, 235, 0.06) 0%, transparent 52%),
@@ -284,13 +304,13 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-    width: 460px;
-    max-width: min(460px, calc(100vw - 32px));
-    padding: 28px 32px 30px;
+    width: min(100%, clamp(20rem, 88vw, 28.75rem));
+    max-width: min(28.75rem, calc(100vw - 2rem));
+    padding: clamp(1.25rem, 3vw, 1.75rem) clamp(1.1rem, 3vw, 2rem) clamp(1.35rem, 3vw, 1.85rem);
     box-sizing: border-box;
-    border-radius: 22px;
+    border-radius: 1.375rem;
     margin: auto;
-    min-height: min(520px, calc(100dvh - 48px));
+    min-height: min(32.5rem, calc(100dvh - 3rem));
     background: rgba(255, 255, 255, 0.97);
     border: 1px solid rgba(255, 255, 255, 0.95);
     box-shadow:
@@ -328,19 +348,9 @@
     margin-bottom: 10px;
 }
 
-.login-header-mark .vc-logo-svg[b-1udit8xr57] {
-    width: 44px;
-    height: 44px;
-    display: block;
-    filter: drop-shadow(0 8px 20px rgba(37, 99, 235, 0.18));
-    animation: vc-logo-float-b-1udit8xr57 6s ease-in-out infinite;
-    animation-delay: 0.3s;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .login-header-mark .vc-logo-svg[b-1udit8xr57] {
-        animation: none;
-    }
+.login-header-mark .app-logo--icon[b-1udit8xr57] {
+    width: 48px;
+    height: 48px;
 }
 
 .login-brand[b-1udit8xr57] {
@@ -568,26 +578,6 @@
     align-items: center;
     justify-content: center;
     gap: 10px;
-}
-
-.login-forgot-wrap[b-1udit8xr57] {
-    display: flex;
-    justify-content: center;
-    margin-top: 10px;
-}
-
-.login-forgot[b-1udit8xr57] {
-    border: none;
-    background: none;
-    padding: 6px;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: var(--vc-text-muted);
-    cursor: pointer;
-}
-
-.login-forgot:hover[b-1udit8xr57] {
-    color: var(--vc-primary);
 }
 
 .vc-alert[b-1udit8xr57] {

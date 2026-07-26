@@ -1,0 +1,139 @@
+/* eSanté Maroc — paramètres du compte */
+
+.settings-shell {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0.5rem 0.75rem 2.5rem;
+}
+
+.settings-hero {
+  margin-bottom: 1.25rem;
+}
+
+.settings-hero__title {
+  font-size: clamp(1.25rem, 2.2vw, 1.65rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 0 0 0.35rem;
+  color: var(--ds-text, #0f172a);
+}
+
+.settings-hero__lead {
+  margin: 0;
+  color: var(--ds-muted, #64748b);
+  font-size: 0.95rem;
+}
+
+.settings-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1080;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.settings-modal-root {
+  width: min(640px, 100%);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--ds-radius-xl, 1rem);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: #fff;
+  box-shadow: var(--ds-shadow-md, 0 12px 40px rgba(15, 23, 42, 0.18));
+  overflow: hidden;
+}
+
+.settings-modal__header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.1rem;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.95);
+}
+
+.settings-modal__title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: var(--ds-text, #0f172a);
+}
+
+.settings-modal__sub {
+  margin: 0.2rem 0 0;
+  font-size: 0.82rem;
+  color: var(--ds-muted, #64748b);
+}
+
+.settings-modal__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem 1.1rem 0.25rem;
+}
+
+.settings-section {
+  margin-bottom: 1.25rem;
+}
+
+.settings-section__title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #4f46e5;
+  margin: 0 0 0.65rem;
+}
+
+.settings-dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 38%) minmax(0, 62%);
+  gap: 0.35rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+.settings-dl dt {
+  margin: 0;
+  color: var(--ds-muted, #64748b);
+  font-weight: 600;
+}
+
+.settings-dl dd {
+  margin: 0;
+  color: var(--ds-text, #0f172a);
+  font-weight: 500;
+  word-break: break-word;
+}
+
+.settings-field {
+  margin-bottom: 0.85rem;
+}
+
+.settings-field label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ds-text, #0f172a);
+}
+
+.settings-modal__footer {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.75rem 1.1rem;
+  border-top: 1px solid rgba(226, 232, 240, 0.95);
+  background: #fff;
+}
+
+.settings-open-btn {
+  border-radius: var(--ds-radius-lg, 0.75rem);
+  font-weight: 650;
+  padding: 0.55rem 1.1rem;
+}

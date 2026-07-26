@@ -1,0 +1,204 @@
+@using System.Security.Claims
+@using SIH_ENOVA_PFE.Services.Admissions
+@using SIH_ENOVA_PFE.Services.Hospitalisation
+@inject HospitalisationService Hospitalisation
+
+<div class="hos-search-card hos-enova-filter">
+    <h2 class="hos-enova-filter__title">Filtrer les résultats</h2>
+    <div class="row g-3 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label small">IPP</label>
+            <input class="form-control form-control-sm" placeholder="IPP" @bind="_ipp" @bind:event="oninput" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small">Nom &amp; Prénom</label>
+            <input class="form-control form-control-sm" placeholder="Nom ou prénom" @bind="_name" @bind:event="oninput" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small">Relevé de prestation</label>
+            <select class="form-select form-select-sm" @bind="_releveFilter">
+                <option value="">Tous</option>
+                <option value="à valider">à valider</option>
+                <option value="Validé">Validé</option>
+            </select>
+        </div>
+        <div class="col-12 hos-enova-filter__actions">
+            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ResetAsync">Réinitialiser</button>
+            <button type="button" class="btn btn-sm btn-primary hos-enova-btn-search" @onclick="ReloadAsync">Rechercher</button>
+        </div>
+    </div>
+</div>
+
+@if (_loading)
+{
+    <p class="text-muted mt-3">Chargement…</p>
+}
+else
+{
+    <div class="hos-results-head mt-3">
+        <h2 class="hos-results-head__title">Liste des patients sortants</h2>
+        <span class="hos-results-head__count">@FilteredRows.Count() entrée(s)</span>
+    </div>
+
+    <div class="table-responsive mt-2">
+        <table class="hos-table">
+            <thead>
+                <tr>
+                    <th>Date sortie médicale</th>
+                    <th>Nom &amp; Prénom</th>
+                    <th>IPP</th>
+                    <th>Relevé de prestation</th>
+                    <th>Statut admission</th>
+                    <th>Sortir patient</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in FilteredRows)
+                {
+                    <tr>
+                        <td>@(r.MedicalDischargeDateUtc?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "—")</td>
+                        <td>
+                            <a class="fw-semibold text-decoration-none" href="@($"/mod/hospitalisations/{r.StayId}/prestations")">@r.PatientName</a>
+                        </td>
+                        <td>@(r.Ipp ?? "—")</td>
+                        <td>
+                            @if (r.PrestationReleveStatus == "à valider")
+                            {
+                                <button type="button" class="btn btn-sm btn-success" @onclick="() => ValidateAsync(r)">
+                                    ✓ Valider
+                                </button>
+                            }
+                            else
+                            {
+                                <span class="text-success small fw-semibold">@r.PrestationReleveStatus</span>
+                            }
+                        </td>
+                        <td><span class="hos-badge hos-badge--ok">@r.AdmissionStatus</span></td>
+                        <td>
+                            @if (r.CanConfirmPatientExit)
+                            {
+                                <button type="button" class="btn btn-sm btn-danger" @onclick="() => OpenExitModal(r)">Sortie</button>
+                            }
+                            else if (r.AdmissionStatus == AdmissionWorkflowStatuses.Cloturee)
+                            {
+                                <span class="text-muted small">Clôturé</span>
+                            }
+                            else
+                            {
+                                <span class="text-muted small" title="Validez le relevé avant la sortie">—</span>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (!FilteredRows.Any())
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-3">Aucun enregistrement trouvé</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <p class="hos-discharged-hint">
+        Après vérification, validez le relevé pour confirmer la sortie médicale. Ne sortez le patient que si le relevé est validé (admission clôturée ensuite).
+    </p>
+}
+
+<HospitalPatientExitModal Visible="_exitModalOpen"
+                         OnClose="CloseExitModal"
+                         OnConfirm="ConfirmExitAsync" />
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private bool _loading = true;
+    private bool _exitModalOpen;
+    private int _exitStayId;
+    private string _ipp = string.Empty;
+    private string _name = string.Empty;
+    private string _releveFilter = string.Empty;
+    private List<HospitalStayListItemDto> _rows = new();
+
+    private IEnumerable<HospitalStayListItemDto> FilteredRows
+    {
+        get
+        {
+            IEnumerable<HospitalStayListItemDto> q = _rows;
+            if (!string.IsNullOrWhiteSpace(_releveFilter))
+            {
+                q = q.Where(r => r.PrestationReleveStatus == _releveFilter);
+            }
+
+            return q;
+        }
+    }
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        if (AuthState is null)
+        {
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            var auth = await AuthState;
+            var search = string.Join(' ', new[] { _ipp.Trim(), _name.Trim() }.Where(s => s.Length > 0));
+            _rows = (await Hospitalisation.ListStaysAsync(auth.User, "Discharged", search)).ToList();
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task ResetAsync()
+    {
+        _ipp = string.Empty;
+        _name = string.Empty;
+        _releveFilter = string.Empty;
+        await ReloadAsync();
+    }
+
+    private async Task ValidateAsync(HospitalStayListItemDto row)
+    {
+        if (AuthState is null)
+        {
+            return;
+        }
+
+        var auth = await AuthState;
+        var (ok, _) = await Hospitalisation.ValidatePrestationReleveAsync(row.PatientAdmissionId, auth.User);
+        if (ok)
+        {
+            await ReloadAsync();
+        }
+    }
+
+    private void OpenExitModal(HospitalStayListItemDto row)
+    {
+        _exitStayId = row.StayId;
+        _exitModalOpen = true;
+    }
+
+    private void CloseExitModal() => _exitModalOpen = false;
+
+    private async Task ConfirmExitAsync(ConfirmPatientExitCommand cmd)
+    {
+        if (AuthState is null)
+        {
+            return;
+        }
+
+        cmd.StayId = _exitStayId;
+        var auth = await AuthState;
+        var (ok, _) = await Hospitalisation.ConfirmPatientExitAsync(cmd, auth.User);
+        if (ok)
+        {
+            _exitModalOpen = false;
+            await ReloadAsync();
+        }
+    }
+}

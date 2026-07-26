@@ -1,0 +1,89 @@
+@startuml UC_MODULE_ADMINISTRATION
+
+left to right direction
+skinparam shadowing false
+skinparam defaultFontSize 10
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor #FFFFFF
+  BorderColor #1E293B
+}
+skinparam actor {
+  BorderColor #1E293B
+}
+
+title Module Administration Systeme - eSante Maroc
+
+actor "Super Admin\nNational" as AN
+actor "Administrateur\nLocal" as AL
+
+rectangle "Module Administration Systeme" {
+
+  package "Gestion Nationale" #DCFCE7 {
+    usecase "Configurer les parametres\nnationaux" as GN1
+    usecase "Consulter les statistiques\nglobales" as GN2
+    usecase "Gerer la securite\net l audit" as GN3
+    usecase "Gerer les etablissements" as GN4
+    usecase "Creer un etablissement" as GN4a
+    usecase "Modifier un etablissement" as GN4b
+    usecase "Activer / Desactiver\nun etablissement" as GN4c
+    usecase "Gerer les administrateurs\nlocaux" as GN5
+    usecase "Creer un admin local" as GN5a
+    usecase "Suspendre un compte admin" as GN5b
+    usecase "Reinitialiser mot de passe admin" as GN5c
+
+    GN4 .> GN4a : <<extend>>
+    GN4 .> GN4b : <<extend>>
+    GN4 .> GN4c : <<extend>>
+    GN5 .> GN5a : <<extend>>
+    GN5 .> GN5b : <<extend>>
+    GN5 .> GN5c : <<extend>>
+  }
+
+  package "Authentification" #FEF9C3 {
+    usecase "S authentifier" as AU1
+    usecase "Se deconnecter" as AU2
+    usecase "Changer mot de passe\n(profil)" as AU3
+    usecase "Memoriser l identifiant" as AU4
+    usecase "Nouvelle connexion" as AU5
+    usecase "Changer mot de passe\n(obligatoire)" as AU6
+
+    AU1 .> AU4 : <<extend>>
+    AU1 .> AU5 : <<extend>>
+    AU5 .> AU6 : <<include>>
+    AU3 --> AU6
+  }
+
+  package "Gestion Locale (Admin Local)" #DBEAFE {
+    usecase "Superviser les modules" as GL1
+    usecase "Modifier un utilisateur" as GL1a
+    usecase "Gerer les utilisateurs locaux" as GL2
+    usecase "Creer un utilisateur" as GL2a
+    usecase "Desactiver un utilisateur" as GL2b
+    usecase "Gerer les roles et permissions\n(RBAC)" as GL3
+    usecase "Attribuer un role\na un utilisateur" as GL3a
+
+    GL1 .> GL1a : <<extend>>
+    GL2 .> GL2a : <<extend>>
+    GL2 .> GL2b : <<extend>>
+    GL3 .> GL3a : <<extend>>
+  }
+}
+
+AN --> GN1
+AN --> GN2
+AN --> GN3
+AN --> GN4
+AN --> GN5
+AN --> AU1
+AN --> AU2
+AN --> AU3
+
+AL --> GL1
+AL --> GL2
+AL --> GL3
+AL --> AU1
+AL --> AU2
+AL --> AU3
+
+@enduml

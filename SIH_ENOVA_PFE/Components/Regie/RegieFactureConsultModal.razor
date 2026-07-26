@@ -1,0 +1,202 @@
+@using Microsoft.JSInterop
+@using SIH_ENOVA_PFE.Services.Billing
+
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+
+@if (IsOpen && Consultation is not null)
+{
+    var f = Consultation.Facture;
+    var enc = Consultation.Encaissement;
+    <div class="app-modal-overlay" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="reg-fact-consult-title">
+        <button type="button" class="app-modal-backdrop vc-modal__backdrop" @onclick="Close" aria-label="Fermer"></button>
+        <div class="app-modal-root vc-modal__panel vc-modal__panel--lg reg-fact-consult-modal" @onclick:stopPropagation="true">
+            <header class="app-modal-header vc-modal__head no-print">
+                <div>
+                    <h2 class="vc-modal__title" id="reg-fact-consult-title">Consultation facture</h2>
+                    <p class="vc-modal__sub">@f.FactureNumber · @f.PatientName</p>
+                </div>
+                <button type="button" class="vc-modal__close" @onclick="Close" aria-label="Fermer">×</button>
+            </header>
+            <div class="app-modal-body vc-modal__body">
+                @if (_loading)
+                {
+                    <p class="text-muted text-center py-4">Chargement…</p>
+                }
+                else
+                {
+                    <div class="vc-print-area reg-facture-consult-print vc-invoice-print">
+                        <div class="vc-invoice-print__head">
+                            <div class="vc-invoice-print__brand-row">
+                                <img class="vc-invoice-print__logo" src="@($"/{AppBranding.LogoMainSvg}")" alt="@AppBranding.AppName" />
+                                <div>
+                                    <div class="fw-bold fs-5">@AppBranding.AppName</div>
+                                    <div class="fw-semibold">@f.EtablissementName</div>
+                                    <div class="text-muted small">@(f.EtablissementAddress ?? "—")</div>
+                                    <div class="text-muted small">@f.EtablissementCity · @(f.EtablissementPhone ?? "—")</div>
+                                    <div class="mt-2"><span class="badge text-bg-primary">@f.Status</span></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-3 small">
+                            <div class="col-md-6">
+                                <div class="text-muted text-uppercase reg-fact-consult__label">Patient</div>
+                                <div class="fw-semibold">@f.PatientName</div>
+                                <div>IPP @(f.PatientIpp ?? "—") · CIN @f.PatientCin</div>
+                                <div>Né(e) le @f.PatientBirthDate.ToString("dd/MM/yyyy")</div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="text-muted text-uppercase reg-fact-consult__label">Facture</div>
+                                <div class="fw-semibold">@f.FactureNumber</div>
+                                <div>Date : @f.DateCreation.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                                <div>Statut paiement : @f.PaymentStatus</div>
+                            </div>
+                        </div>
+
+                        <div class="row g-2 mb-3 small">
+                            <div class="col-md-4"><strong>N° admission</strong><br />@f.AdmissionNumber</div>
+                            <div class="col-md-4"><strong>Type admission</strong><br />@(string.IsNullOrWhiteSpace(f.TypeAdmission) ? "—" : f.TypeAdmission)</div>
+                            <div class="col-md-4"><strong>Organisme payeur</strong><br />@(f.Organisme ?? f.DebtorSummary)</div>
+                        </div>
+
+                        <p class="small mb-2 text-muted">@f.DebtorSummary</p>
+
+                        <div class="table-responsive">
+                            <table class="table table-sm mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Code</th>
+                                        <th>Libellé</th>
+                                        <th class="text-center">Qté</th>
+                                        <th class="text-end">PU (DH)</th>
+                                        <th class="text-end">Total (DH)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var l in f.Lines)
+                                    {
+                                        <tr>
+                                            <td><code>@l.Code</code></td>
+                                            <td>@l.Label</td>
+                                            <td class="text-center">@l.Quantity</td>
+                                            <td class="text-end">@l.UnitPrice.ToString("N2")</td>
+                                            <td class="text-end">@l.LineTotal.ToString("N2")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="mt-3 text-end small">
+                            <div>Total global : <strong>@f.TotalGlobal.ToString("N2") DH</strong></div>
+                            <div>Part patient : <strong>@f.TotalPatient.ToString("N2") DH</strong></div>
+                            <div>Part organisme : <strong>@f.TotalOrganisme.ToString("N2") DH</strong></div>
+                            <div class="mt-1">Payé (patient) : @f.PaidPatient.ToString("N2") DH · Reste : <strong>@f.RemainingPatient.ToString("N2") DH</strong></div>
+                        </div>
+
+                        <div class="mt-4 pt-3 border-top small">
+                            <div class="fw-semibold mb-2">Encaissement / quittance</div>
+                            @if (enc is null)
+                            {
+                                <p class="text-muted mb-0">Aucun encaissement enregistré pour cette facture.</p>
+                            }
+                            else
+                            {
+                                <div class="row g-2">
+                                    <div class="col-md-4"><span class="text-muted">Mode</span><br />@enc.PaymentMethod</div>
+                                    <div class="col-md-4"><span class="text-muted">Montant</span><br />@enc.Amount.ToString("N2") DH</div>
+                                    <div class="col-md-4"><span class="text-muted">Statut</span><br />@enc.Status</div>
+                                    <div class="col-md-4"><span class="text-muted">Date encaissement</span><br />@(enc.DateUtc?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "—")</div>
+                                    <div class="col-md-4"><span class="text-muted">Agent</span><br />@enc.OperatorName</div>
+                                    <div class="col-md-4">
+                                        <span class="text-muted">N° quittance</span><br />
+                                        @if (enc.HasReceipt)
+                                        {
+                                            <strong>@enc.ReceiptNumber</strong>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-warning">Aucune quittance disponible</span>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="mt-4 pt-3 border-top small text-muted no-print-screen">Signature / cachet établissement</div>
+                    </div>
+
+                    @if (enc?.HasReceipt == true)
+                    {
+                        <div class="reg-quittance-print reg-quittance-print--hidden" aria-hidden="true">
+                            <div class="text-center mb-3">
+                                <img class="vc-invoice-print__logo" src="@($"/{AppBranding.LogoMainSvg}")" alt="" />
+                                <div class="fw-bold">@AppBranding.AppName</div>
+                                <div class="small">@f.EtablissementName</div>
+                                <div class="small text-muted">@(f.EtablissementAddress ?? "—") — @f.EtablissementCity</div>
+                            </div>
+                            <h3 class="text-center text-success">QUITTANCE DE PAIEMENT</h3>
+                            <p class="text-center small text-muted">Paiement reçu</p>
+                            <hr />
+                            <div class="small">
+                                <div class="d-flex justify-content-between py-1"><span>N° quittance</span><strong>@enc.ReceiptNumber</strong></div>
+                                <div class="d-flex justify-content-between py-1"><span>Date</span><span>@(enc.DateUtc?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "—")</span></div>
+                                <div class="d-flex justify-content-between py-1"><span>Patient</span><strong>@f.PatientName</strong></div>
+                                <div class="d-flex justify-content-between py-1"><span>N° facture</span><span>@f.FactureNumber</span></div>
+                                <div class="d-flex justify-content-between py-1"><span>N° admission</span><span>@f.AdmissionNumber</span></div>
+                                <div class="d-flex justify-content-between py-1"><span>Montant payé</span><strong>@enc.Amount.ToString("N2") DH</strong></div>
+                                <div class="d-flex justify-content-between py-1"><span>Mode</span><span>@enc.PaymentMethod</span></div>
+                                <div class="d-flex justify-content-between py-1"><span>Agent de caisse</span><span>@enc.OperatorName</span></div>
+                            </div>
+                            <div class="mt-5 pt-4 border-top small text-muted">Signature / cachet établissement</div>
+                        </div>
+                    }
+                }
+            </div>
+            <footer class="app-modal-footer vc-modal__foot no-print flex-wrap gap-2">
+                <a class="btn btn-outline-secondary btn-sm" href="@FacturePdfUrl" target="_blank" rel="noopener" download>Télécharger Facture PDF</a>
+                <button type="button" class="btn btn-outline-primary btn-sm" @onclick="PrintFactureAsync">Imprimer la facture</button>
+                @if (enc?.HasReceipt == true)
+                {
+                    <a class="btn btn-outline-secondary btn-sm" href="@QuittancePdfUrl" target="_blank" rel="noopener" download>Télécharger Quittance PDF</a>
+                    <button type="button" class="btn btn-outline-success btn-sm" @onclick="PrintQuittanceAsync">Imprimer la quittance</button>
+                }
+                <button type="button" class="btn btn-primary btn-sm ms-auto" @onclick="Close">Fermer</button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public RegieFactureConsultationDto? Consultation { get; set; }
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public bool Loading { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private bool _loading;
+
+    protected override void OnParametersSet() => _loading = Loading;
+
+    private string FacturePdfUrl =>
+        Consultation is null ? "#" : $"{Nav.BaseUri.TrimEnd('/')}/api/billing/factures/{Consultation.Facture.Id}/pdf";
+
+    private string QuittancePdfUrl =>
+        Consultation?.Encaissement is { HasReceipt: true } enc
+            ? $"{Nav.BaseUri.TrimEnd('/')}/api/billing/encaissements/{enc.Id}/quittance-pdf"
+            : "#";
+
+    private Task Close() => OnClose.InvokeAsync();
+
+    private async Task PrintFactureAsync() => await Js.InvokeVoidAsync("vcPrintRegieFacture");
+
+    private async Task PrintQuittanceAsync()
+    {
+        if (Consultation?.Encaissement?.HasReceipt != true)
+        {
+            return;
+        }
+
+        await Js.InvokeVoidAsync("vcPrintRegieQuittance");
+    }
+}

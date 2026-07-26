@@ -1,0 +1,307 @@
+/*
+ * eSanté Maroc — modales applicatives
+ * .app-modal-overlay > button.app-modal-backdrop + .app-modal-root > header + .app-modal-body + footer
+ */
+
+:root {
+    --app-modal-z: 10700;
+    --app-modal-max-h: min(90dvh, calc(100dvh - 2rem));
+    --app-modal-pad: clamp(1rem, 2.5vw, 1.5rem);
+}
+
+@keyframes app-modal-backdrop-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes app-modal-backdrop-out {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes app-modal-in {
+    from {
+        opacity: 0;
+        transform: scale(0.96) translateY(0.75rem);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+@keyframes app-modal-out {
+    from {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+    to {
+        opacity: 0;
+        transform: scale(0.97) translateY(0.5rem);
+    }
+}
+
+/* Viewport-fixed overlay — always centered regardless of page scroll */
+.app-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: var(--app-modal-z);
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: var(--app-modal-pad);
+    box-sizing: border-box;
+
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: none;
+    touch-action: none;
+}
+
+/* Formulaires hauts (UserForm) : ancrage haut après téléport JS */
+.um-user-drawer-scope.app-modal-overlay {
+    align-items: flex-start;
+    justify-content: center;
+}
+
+.app-modal-overlay:not(.app-modal-overlay--closing) .app-modal-backdrop {
+    animation: app-modal-backdrop-in 0.28s ease forwards;
+}
+
+.app-modal-overlay--closing .app-modal-backdrop {
+    animation: app-modal-backdrop-out 0.22s ease forwards;
+}
+
+html.app-scroll-locked,
+body.app-scroll-locked {
+    overflow: hidden !important;
+    overscroll-behavior: none;
+}
+
+html:has(.app-modal-overlay),
+body:has(.app-modal-overlay) {
+    overflow: hidden !important;
+    overscroll-behavior: none;
+}
+
+/* Modales admin : téléportées hors du shell — ne pas verrouiller la sidebar */
+#sih-ds-shell:has(.app-modal-overlay:not(.admin-modal-scope)),
+#sih-ds-shell:has(.app-modal-overlay:not(.admin-modal-scope)) .ds-shell__main,
+#sih-ds-shell:has(.app-modal-overlay:not(.admin-modal-scope)) .ds-content {
+    overflow: hidden !important;
+    overscroll-behavior: none;
+}
+
+.app-modal-overlay *,
+.app-modal-overlay *::before,
+.app-modal-overlay *::after {
+    box-sizing: border-box;
+}
+
+.app-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+    cursor: pointer;
+    background: rgba(15, 23, 42, 0.52);
+    -webkit-backdrop-filter: blur(0.35rem);
+    backdrop-filter: blur(0.35rem);
+}
+
+.app-modal-root {
+    position: relative;
+    z-index: 1;
+
+    width: min(1400px, calc(100vw - 2 * var(--app-modal-pad)));
+    max-width: 100%;
+    height: auto;
+    max-height: var(--app-modal-max-h);
+
+    display: flex;
+    flex-direction: column;
+
+    overflow: hidden;
+
+    background: #fff;
+    border-radius: 1.25rem;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    box-shadow:
+        0 1.75rem 4rem rgba(15, 23, 42, 0.2),
+        0 0.65rem 1.75rem rgba(15, 23, 42, 0.1),
+        0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+
+    min-width: 0;
+    min-height: 0;
+    margin-block: auto;
+    flex-shrink: 0;
+    touch-action: auto;
+
+    animation: app-modal-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.app-modal-overlay--closing .app-modal-root {
+    animation: app-modal-out 0.22s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-modal-overlay--closing .app-modal-backdrop,
+    .app-modal-root,
+    .app-modal-overlay--closing .app-modal-root {
+        animation: none;
+    }
+}
+
+.app-modal-root--narrow {
+    width: min(28rem, calc(100vw - 2 * var(--app-modal-pad)));
+}
+
+.app-modal-root--user-form {
+    width: min(52rem, calc(100vw - 2 * var(--app-modal-pad)));
+    max-width: 52rem;
+}
+
+/* User form modal: never vertically auto-center (tall form would clip above viewport). */
+.um-user-drawer-scope.app-modal-overlay {
+    align-items: flex-start;
+    justify-content: center;
+}
+
+.um-user-drawer-scope .app-modal-root--user-form {
+    margin: 0 !important;
+    align-self: flex-start;
+}
+
+/* Téléporté hors du main scrollable — toujours ancré au viewport */
+body > .um-user-drawer-scope.app-modal-overlay {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: var(--app-modal-z);
+    margin: 0;
+    width: auto;
+    height: auto;
+    max-width: none;
+    max-height: none;
+}
+
+html.um-user-modal-open main.ds-page-enter {
+    transform: none !important;
+    animation: none !important;
+}
+
+/* Draggable modal handle (native JS: wwwroot/js/app-modal-drag.js) */
+[data-app-modal-drag-handle] {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+[data-app-modal-drag-handle].app-modal-drag-handle--grabbing {
+    cursor: grabbing;
+}
+
+.app-modal-root--dragged {
+    z-index: 2;
+}
+
+.app-modal-root--dragging {
+    will-change: left, top;
+}
+
+body.app-modal-drag-active {
+    user-select: none;
+}
+
+body.app-modal-drag-active .app-modal-body {
+    pointer-events: auto;
+}
+
+.app-modal-header {
+    flex: 0 0 auto;
+    flex-shrink: 0;
+}
+
+.app-modal-footer {
+    flex: 0 0 auto;
+    flex-shrink: 0;
+}
+
+.app-modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+
+    padding: clamp(1rem, 2vw, 1.5rem);
+    scroll-behavior: smooth;
+
+    scrollbar-gutter: stable;
+}
+
+.app-modal-body::-webkit-scrollbar {
+    width: 0.625rem;
+}
+
+.app-modal-body::-webkit-scrollbar-track {
+    background: rgba(226, 232, 240, 0.65);
+    border-radius: 999px;
+}
+
+.app-modal-body::-webkit-scrollbar-thumb {
+    background: rgba(100, 116, 139, 0.55);
+    border-radius: 999px;
+}
+
+.app-modal-body::-webkit-scrollbar-thumb:hover {
+    background: rgba(71, 85, 105, 0.7);
+}
+
+.app-modal-edit-form {
+    margin: 0;
+    min-width: 0;
+}
+
+@media (max-width: 991.98px) {
+    .app-modal-root--user-form,
+    .um-user-drawer-scope.app-modal-overlay .app-modal-root--user-form {
+        width: min(52rem, calc(100vw - 2 * var(--app-modal-pad, 1rem)));
+        max-width: calc(100vw - 2 * var(--app-modal-pad, 1rem));
+    }
+}
+
+@media (max-width: 575.98px) {
+    .app-modal-overlay {
+        padding: max(0.5rem, env(safe-area-inset-top, 0px))
+            max(0.5rem, env(safe-area-inset-right, 0px))
+            max(0.5rem, env(safe-area-inset-bottom, 0px))
+            max(0.5rem, env(safe-area-inset-left, 0px));
+    }
+
+    .app-modal-root {
+        width: 100%;
+        max-height: min(92dvh, calc(100dvh - 1rem));
+        border-radius: 1rem;
+    }
+
+    .app-modal-root--narrow,
+    .app-modal-root--user-form,
+    .um-user-drawer-scope.app-modal-overlay .app-modal-root--user-form {
+        width: 100%;
+        max-width: 100%;
+    }
+}

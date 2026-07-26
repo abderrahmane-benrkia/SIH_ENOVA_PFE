@@ -1,0 +1,51 @@
+@startuml UC_InfirmierChef
+title Cas d'utilisation — Infirmier chef (InfirmierChef)
+
+left to right direction
+skinparam actorStyle awesome
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam defaultFontSize 12
+
+actor "Infirmier chef" as ACT
+actor "Infirmier" as INF
+ACT -up-|> INF : hérite
+
+package "Soins (hérité infirmier)" #FCE7F3 {
+  usecase "Dossier hospitalisé" as UC71
+  usecase "Observations & soins" as UC72
+  usecase "Pancarte globale" as UC75
+}
+
+package "Organisation séjour" #EDE9FE {
+  usecase "Créer séjour / affecter lit" as UC70
+  usecase "Gérer entrées patients" as UC76
+  usecase "Transférer séjour" as UC77
+  usecase "Sortir patient" as UC78
+  usecase "Valider relevé prestations" as UC79
+}
+
+package "Transfert & parc auto" #E2E8F0 {
+  usecase "Notifications transfert" as UC63
+}
+
+ACT --> UC71
+ACT --> UC72
+ACT --> UC75
+ACT --> UC70
+ACT --> UC76
+ACT --> UC77
+ACT --> UC78
+ACT --> UC79
+ACT --> UC63
+
+note right of ACT
+  **Code** : Rbac.InfirmierChef
+  Hérite Infirmier + CanTransferOrDischarge.
+  Pages : PatientsEntrants, PatientsSortants,
+  EntreesSorties, Dossier (sortie).
+  Module pharmacie assigné en seed mais
+  page /mod/pharmacie = placeholder (exclu).
+end note
+
+@enduml

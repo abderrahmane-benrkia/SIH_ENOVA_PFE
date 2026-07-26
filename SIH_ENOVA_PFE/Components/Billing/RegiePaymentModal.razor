@@ -1,0 +1,123 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using SIH_ENOVA_PFE.Models
+@using SIH_ENOVA_PFE.Services.Billing
+
+@if (IsOpen && Detail is not null)
+{
+    <div class="app-modal-overlay" tabindex="-1" role="dialog" aria-modal="true">
+        <button type="button" class="app-modal-backdrop vc-modal__backdrop" @onclick="Close" aria-label="Fermer"></button>
+        <div class="app-modal-root app-modal-root--narrow vc-modal__panel vc-modal__panel--pay" @onclick:stopPropagation="true">
+            <header class="app-modal-header vc-modal__head">
+                <div>
+                    <h2 class="vc-modal__title">Encaissement</h2>
+                    <p class="vc-modal__sub">@Detail.FactureNumber · @Detail.PatientName</p>
+                </div>
+                <button type="button" class="vc-modal__close" @onclick="Close" aria-label="Fermer">×</button>
+            </header>
+            <div class="app-modal-body vc-modal__body">
+                @if (!string.IsNullOrEmpty(ServerError))
+                {
+                    <div class="alert alert-danger py-2 small mb-3">@ServerError</div>
+                }
+                @if (!string.IsNullOrEmpty(_error))
+                {
+                    <div class="alert alert-danger py-2 small mb-3">@_error</div>
+                }
+                <div class="mb-3">
+                    <div class="text-muted small text-uppercase">Reste à payer (patient)</div>
+                    <div class="vc-pay-remain">@Detail.RemainingPatient.ToString("N2") DH</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small">Montant <FormRequiredMark /></label>
+                    <InputNumber class="form-control form-control-lg" @bind-Value="_amount" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small">Mode de paiement</label>
+                    <InputSelect class="form-select" @bind-Value="_method">
+                        @foreach (var m in PaymentMethods.All)
+                        {
+                            <option value="@m">@m</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small">Référence (optionnel)</label>
+                    <InputText class="form-control" @bind-Value="_reference" maxlength="120" />
+                </div>
+            </div>
+            <footer class="app-modal-footer vc-modal__foot">
+                <button type="button" class="btn btn-light border" @onclick="Close" disabled="@_busy">Annuler</button>
+                <button type="button" class="btn btn-primary px-4" disabled="@_busy" @onclick="SubmitAsync">Valider</button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public FactureDetailDto? Detail { get; set; }
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public string? ServerError { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<RegiePayResult> OnPaid { get; set; }
+
+    private decimal _amount;
+    private string _method = PaymentMethods.Especes;
+    private string? _reference;
+    private bool _busy;
+    private string? _error;
+
+    protected override void OnParametersSet()
+    {
+        if (IsOpen && Detail is not null)
+        {
+            _amount = Detail.RemainingPatient;
+            _method = PaymentMethods.Especes;
+            _reference = null;
+            _error = null;
+        }
+    }
+
+    private Task Close() => OnClose.InvokeAsync();
+
+    private async Task SubmitAsync()
+    {
+        if (Detail is null)
+        {
+            return;
+        }
+
+        _error = null;
+        _busy = true;
+        try
+        {
+            var amt = decimal.Round(_amount, 2, MidpointRounding.AwayFromZero);
+            if (amt <= 0)
+            {
+                _error = "Montant invalide.";
+                return;
+            }
+
+            if (amt > Detail.RemainingPatient + 0.01m)
+            {
+                _error = "Montant supérieur au reste dû.";
+                return;
+            }
+
+            await OnPaid.InvokeAsync(new RegiePayResult(
+                Detail.Id,
+                null,
+                amt,
+                _method,
+                string.IsNullOrWhiteSpace(_reference) ? null : _reference.Trim(),
+                null,
+                "L13",
+                RegieCashRegisters.CentraleMereEnfant,
+                null,
+                true));
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

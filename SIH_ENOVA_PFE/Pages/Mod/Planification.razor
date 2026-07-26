@@ -1,0 +1,10 @@
+@page "/mod/planification"
+@attribute [Authorize(Policy = AuthPolicies.LegacyModulesRetired)]
+@rendermode InteractiveServer
+@inject NavigationManager Nav
+
+@* Ancienne route « planification » unifiée avec Gestion RDV — redirection stable pour favoris et liens historiques. *@
+@code {
+    protected override void OnInitialized() =>
+        Nav.NavigateTo("/mod/rdv", replace: true);
+}

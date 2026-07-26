@@ -1,0 +1,28 @@
+@using SIH_ENOVA_PFE.Services.ParkAuto
+
+<div class="pa-chart">
+    @if (Points.Count == 0)
+    {
+        <p class="text-muted small mb-0">Aucune donnée.</p>
+    }
+    else
+    {
+        <div class="pa-chart__bars" role="img" aria-label="@Title">
+            @foreach (var p in Points)
+            {
+                var height = MaxValue > 0 ? Math.Max(4, (double)(p.Value / MaxValue) * 100) : 4;
+                <div class="pa-chart__bar-wrap" title="@($"{p.Label}: {p.Value:N0}")">
+                    <div class="pa-chart__bar" style="height: @($"{height:F0}%")"></div>
+                    <span class="pa-chart__label">@p.Label</span>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Title { get; set; } = "Graphique";
+    [Parameter] public IReadOnlyList<ParkAutoChartPointDto> Points { get; set; } = Array.Empty<ParkAutoChartPointDto>();
+
+    private decimal MaxValue => Points.Count == 0 ? 0 : Points.Max(p => p.Value);
+}

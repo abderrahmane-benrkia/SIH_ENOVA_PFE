@@ -1,0 +1,53 @@
+@startuml UC_AdminLocal
+title Cas d'utilisation — Administrateur local (AdminLocal)
+
+left to right direction
+skinparam actorStyle awesome
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam defaultFontSize 12
+
+actor "Administrateur\nlocal" as ACT
+
+package "Connexion" {
+  usecase "Se connecter" as UC01
+  usecase "Changer mot de passe" as UC02
+  usecase "Menu modules" as UC03
+}
+
+package "Gouvernance HP" #D1FAE5 {
+  usecase "Gérer utilisateurs,\nrôles et modules" as UC12
+  usecase "Superviser parcours métier" as UC14
+}
+
+package "Parcours métier" #F8FAFC {
+  usecase "Patients & admissions" as UC20
+  usecase "Facturation" as UC30
+  usecase "Régie (supervision)" as UC40
+  usecase "Consultation (DMC)" as UC50
+  usecase "Prescrire transfert" as UC60
+  usecase "Hospitalisation" as UC70
+  usecase "Parc automobile" as UC80
+}
+
+ACT --> UC01
+ACT --> UC02
+ACT --> UC03
+ACT --> UC12
+ACT --> UC14
+ACT --> UC20
+ACT --> UC30
+ACT --> UC40
+ACT --> UC50
+ACT --> UC60
+ACT --> UC70
+ACT --> UC80
+
+note right of ACT
+  **Code** : Rbac.AdminLocal
+  Scope = son établissement.
+  /admin/users pour son HP.
+  Pas /admin/etablissements ni /admin/local-admins.
+end note
+
+@enduml

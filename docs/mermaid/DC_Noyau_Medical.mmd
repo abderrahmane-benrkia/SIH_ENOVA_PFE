@@ -1,0 +1,151 @@
+classDiagram
+direction TB
+
+class Patient {
+  int Id
+  string Ipp
+  string Cin
+  string FirstName
+  string LastName
+  string BirthDate
+  int EtablissementId
+}
+
+class PatientAdmission {
+  int Id
+  int PatientId
+  string AdmissionNumber
+  string TypeAdmission
+  string RealAdmissionDate
+  string AdmissionStatus
+  decimal TotalGlobal
+  string PaymentStatus
+}
+
+class Consultation {
+  int Id
+  int PatientAdmissionId
+  int DoctorId
+  string ConsultedAtUtc
+  string Motif
+  string Diagnostic
+  string DecisionCode
+}
+
+class Prescription {
+  int Id
+  int ConsultationId
+}
+
+class PrescriptionItem {
+  int Id
+  int PrescriptionId
+  string MedicineName
+  string Dosage
+  string Duration
+}
+
+class RequestedExam {
+  int Id
+  int ConsultationId
+  string Category
+  string Description
+  string Status
+}
+
+class SpecialistOpinionRequest {
+  int Id
+  int ConsultationId
+  string Reason
+  string Status
+  string Response
+}
+
+class HospitalStay {
+  int Id
+  int PatientId
+  int PatientAdmissionId
+  string RoomCode
+  string BedCode
+  string EntryDateUtc
+  string Status
+}
+
+class HospitalObservation {
+  int Id
+  int HospitalStayId
+  string Category
+  string Text
+  string CreatedAtUtc
+}
+
+class HospitalPrescription {
+  int Id
+  int HospitalStayId
+  string Section
+  string Status
+}
+
+class HospitalPrescriptionLine {
+  int Id
+  int HospitalPrescriptionId
+  string DrugName
+  string Dosage
+}
+
+class HospitalDischargeSummary {
+  int Id
+  int HospitalStayId
+  string ClinicalSummary
+  string Diagnosis
+  string Status
+}
+
+class Facture {
+  int Id
+  string FactureNumber
+  int PatientAdmissionId
+  int PatientId
+  decimal TotalGlobal
+  decimal TotalPatient
+  string Status
+}
+
+class FactureLine {
+  int Id
+  int FactureId
+  int LineOrder
+  string Code
+  string Label
+  decimal LineTotal
+}
+
+class Encaissement {
+  int Id
+  int FactureId
+  int PatientAdmissionId
+  int PatientId
+  decimal Amount
+  string PaymentMethod
+  string Status
+  string ReceiptNumber
+}
+
+Patient "1" *-- "0..n" PatientAdmission
+PatientAdmission "1" o-- "0..n" Consultation
+Consultation "1" *-- "0..1" Prescription
+Prescription "1" *-- "1..n" PrescriptionItem
+Consultation "1" *-- "0..n" RequestedExam
+Consultation "1" *-- "0..n" SpecialistOpinionRequest
+Patient "1" o-- "0..n" HospitalStay
+PatientAdmission "1" o-- "0..n" HospitalStay
+HospitalStay "1" *-- "0..n" HospitalObservation
+HospitalStay "1" *-- "0..n" HospitalPrescription
+HospitalPrescription "1" *-- "1..n" HospitalPrescriptionLine
+HospitalStay "1" *-- "0..1" HospitalDischargeSummary
+PatientAdmission "1" o-- "0..n" Facture
+Patient "1" o-- "0..n" Facture
+Facture "1" *-- "1..n" FactureLine
+Facture "0..1" o-- "0..n" Encaissement
+PatientAdmission "1" o-- "0..n" Encaissement
+Patient "1" o-- "0..n" Encaissement

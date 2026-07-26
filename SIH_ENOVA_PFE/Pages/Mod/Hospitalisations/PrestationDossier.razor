@@ -1,0 +1,125 @@
+@page "/mod/hospitalisations/{StayId:int}/prestations"
+@attribute [Authorize(Roles = Rbac.HospitalizationModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using System.Security.Claims
+@using SIH_ENOVA_PFE.Components.Hospitalisation
+@using SIH_ENOVA_PFE.Components.Patients
+@using SIH_ENOVA_PFE.Services.Hospitalisation
+
+@inject HospitalisationService Hospitalisation
+
+<PageTitle>Relevé prestation — Esanté Maroc</PageTitle>
+
+@if (_d is null)
+{
+    <p class="text-muted p-4">@(_err ?? "Chargement…")</p>
+}
+else
+{
+    <HospitalisationPageChrome Title="Relevé prestation" Breadcrumbs="_breadcrumbs">
+        <div class="hos-presta-dossier">
+            <div class="hos-presta-dossier__patient">
+                <div>
+                    <strong>@_d.PatientName</strong>
+                    <span class="text-muted small ms-2">@_d.Gender · @AgeYears ans</span>
+                </div>
+                <div class="text-muted small">
+                    Hospitalisation : @_d.HospitalizationType — <code>@_d.AdmissionNumber</code>
+                </div>
+            </div>
+
+            <ul class="nav nav-tabs nav-tabs-sm mb-3">
+                <li class="nav-item">
+                    <button type="button" class="nav-link @TabClass("prestations")" @onclick='() => _tab = "prestations"'>Prestations</button>
+                </li>
+                <li class="nav-item">
+                    <button type="button" class="nav-link @TabClass("pharmacie")" @onclick='() => _tab = "pharmacie"'>Pharmacie</button>
+                </li>
+            </ul>
+
+            @if (_tab == "pharmacie")
+            {
+                <HospitalAdmissionPharmacyPanel PatientId="_d.PatientId"
+                                               AdmissionId="_d.PatientAdmissionId"
+                                               CanEdit="_d.UiPermissions.CanAddObservation" />
+            }
+            else
+            {
+                <div class="hos-presta-facturation-head d-flex justify-content-between align-items-center mb-2">
+                    <h3 class="h6 mb-0">Facturation des actes</h3>
+                </div>
+                <p class="small text-muted">
+                    Les actes déclarés depuis la pancarte ou le relevé actes sont ajoutés automatiquement au relevé.
+                </p>
+                <AdmissionPrestationsPanel PatientId="_d.PatientId"
+                                           AdmissionId="_d.PatientAdmissionId"
+                                           CanEditLines="_d.UiPermissions.CanAddObservation"
+                                           EnovaChrome="true" />
+            }
+
+            <div class="d-flex flex-wrap gap-2 justify-content-end mt-3">
+                <button type="button" class="btn btn-success btn-sm" disabled>Télécharger relevé de prestations</button>
+                @if (_d.PrestationReleveValidated)
+                {
+                    <span class="btn btn-success btn-sm disabled">Validé</span>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-success btn-sm" @onclick="ValidateReleveAsync">Valider</button>
+                }
+                <a class="btn btn-secondary btn-sm" href="@($"/mod/hospitalisations/{StayId}")">Quitter</a>
+            </div>
+        </div>
+    </HospitalisationPageChrome>
+}
+
+@code {
+    [Parameter] public int StayId { get; set; }
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private HospitalStayDossierDto? _d;
+    private string? _err;
+    private string _tab = "prestations";
+
+    private int AgeYears => _d is null ? 0 : (int)((DateOnly.FromDateTime(DateTime.Today).DayNumber - _d.BirthDate.DayNumber) / 365.25);
+
+    private static readonly IReadOnlyList<HospitalisationPageChrome.Breadcrumb> _breadcrumbs =
+    [
+        new("Accueil", "/menu"),
+        new("Relevé des prestations", HospitalisationNav.Prestations),
+        new("Prestations patient", null),
+    ];
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private string TabClass(string tab) => _tab == tab ? "active" : string.Empty;
+
+    private async Task LoadAsync()
+    {
+        if (AuthState is null)
+        {
+            return;
+        }
+
+        var auth = await AuthState;
+        _d = await Hospitalisation.GetDossierAsync(StayId, auth.User);
+        _err = _d is null ? "Séjour introuvable." : null;
+    }
+
+    private async Task ValidateReleveAsync()
+    {
+        if (AuthState is null || _d is null)
+        {
+            return;
+        }
+
+        var auth = await AuthState;
+        var (ok, _) = await Hospitalisation.ValidatePrestationReleveAsync(_d.PatientAdmissionId, auth.User);
+        if (ok)
+        {
+            await LoadAsync();
+        }
+    }
+}

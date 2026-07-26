@@ -1,0 +1,355 @@
+﻿@startuml
+' Coller TOUT ce fichier dans PlantText (de @startuml a @enduml)
+' Cardinalite optionnelle : |o--o{ (PAS o|--o{)
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 8
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+
+title MCD Global complet - SIH eSante Maroc\n(entites principales + attributs + relations)
+
+entity ETABLISSEMENT {
+  * Id : ENTIER <<PK>>
+  --
+  Nom : TEXTE(200)
+  Code : TEXTE(50)
+  Ville : TEXTE(120)
+  Type : TEXTE(80)
+  Adresse : TEXTE(300)
+  Telephone : TEXTE(40)
+  EstActif : BOOLEEN
+  EstSupprime : BOOLEEN
+  DateSuppression : DATE_HEURE
+}
+
+entity SERVICE_HOSPITALIER {
+  * Id : ENTIER <<PK>>
+  --
+  Nom : TEXTE(120)
+}
+
+entity UNITE_HOSPITALIERE {
+  * Id : ENTIER <<PK>>
+  --
+  o ServiceHospitalId : ENTIER <<FK>>
+  Nom : TEXTE(120)
+}
+
+entity ROLE {
+  * Id : ENTIER <<PK>>
+  --
+  Nom : TEXTE(50)
+}
+
+entity MODULE {
+  * Id : ENTIER <<PK>>
+  --
+  Nom : TEXTE(200)
+  Route : TEXTE(300)
+}
+
+entity UTILISATEUR {
+  * Id : ENTIER <<PK>>
+  --
+  NomUtilisateur : TEXTE(50)
+  HashMotDePasse : TEXTE(400)
+  Prenom : TEXTE(80)
+  Nom : TEXTE(80)
+  o RoleId : ENTIER <<FK>>
+  o ServiceHospitalId : ENTIER <<FK>>
+  o UniteHospitaliereId : ENTIER <<FK>>
+  o EtablissementId : ENTIER <<FK>>
+  EstActif : BOOLEEN
+  DateCreation : DATE_HEURE
+}
+
+entity MEDECIN {
+  * Id : ENTIER <<PK>>
+  --
+  UtilisateurId : ENTIER <<FK>>
+  Specialite : TEXTE(120)
+  o ServiceHospitalId : ENTIER <<FK>>
+}
+
+entity ASSIGNATION_ROLE_MODULE {
+  * Id : ENTIER <<PK>>
+  --
+  RoleId : ENTIER <<FK>>
+  ModuleId : ENTIER <<FK>>
+}
+
+entity ASSIGNATION_UTILISATEUR_MODULE {
+  * Id : ENTIER <<PK>>
+  --
+  UtilisateurId : ENTIER <<FK>>
+  ModuleId : ENTIER <<FK>>
+  EstActif : BOOLEEN
+  DateAssignation : DATE_HEURE
+}
+
+entity PATIENT {
+  * Id : ENTIER <<PK>>
+  --
+  o IPP : TEXTE(40)
+  Prenom : TEXTE(80)
+  Nom : TEXTE(80)
+  Cin : TEXTE(20)
+  DateNaissance : DATE
+  Sexe : TEXTE(20)
+  Telephone : TEXTE(30)
+  Adresse : TEXTE(250)
+  Ville : TEXTE(100)
+  Allergies : TEXTE(500)
+  GroupeSanguin : TEXTE(20)
+  EtablissementId : ENTIER <<FK>>
+  DateCreation : DATE_HEURE
+}
+
+entity PARTAGE_ETABLISSEMENT {
+  * Id : ENTIER <<PK>>
+  --
+  PatientId : ENTIER <<FK>>
+  EtablissementId : ENTIER <<FK>>
+  DateLiaison : DATE_HEURE
+}
+
+entity ANTECEDENT_MEDICAL {
+  * Id : ENTIER <<PK>>
+  --
+  PatientId : ENTIER <<FK>>
+  Categorie : TEXTE(40)
+  Titre : TEXTE(200)
+  Details : TEXTE(2000)
+  Statut : TEXTE(20)
+  o AdmissionSourceId : ENTIER <<FK>>
+}
+
+entity DOSSIER_CLINIQUE {
+  * Id : ENTIER <<PK>>
+  --
+  PatientId : ENTIER <<FK>>
+  TypeEnregistrement : TEXTE(40)
+  Titre : TEXTE(200)
+  Contenu : TEXTE(4000)
+  o ConsultationSourceId : ENTIER <<FK>>
+  o AdmissionSourceId : ENTIER <<FK>>
+  o SejourSourceId : ENTIER <<FK>>
+}
+
+entity ADMISSION {
+  * Id : ENTIER <<PK>>
+  --
+  PatientId : ENTIER <<FK>>
+  EtablissementId : ENTIER <<FK>>
+  NumeroAdmission : TEXTE(32)
+  ServiceHospitalId : ENTIER <<FK>>
+  UniteHospitaliereId : ENTIER <<FK>>
+  MotifAdmission : TEXTE(200)
+  TypeAdmission : TEXTE(120)
+  DateAdmissionReelle : DATE
+  o MedecinTraitantId : ENTIER <<FK>>
+  StatutAdmission : TEXTE(40)
+  TotalGlobal : DECIMAL
+  StatutPaiement : TEXTE(40)
+  DateCreation : DATE_HEURE
+}
+
+entity CONSULTATION {
+  * Id : ENTIER <<PK>>
+  --
+  AdmissionId : ENTIER <<FK>>
+  MedecinId : ENTIER <<FK>>
+  DateConsultationUtc : DATE_HEURE
+  Motif : TEXTE(500)
+  Diagnostic : TEXTE(2000)
+  Observation : TEXTE(4000)
+}
+
+entity ORDONNANCE {
+  * Id : ENTIER <<PK>>
+  --
+  ConsultationId : ENTIER <<FK>>
+}
+
+entity SEJOUR_HOSPITALISATION {
+  * Id : ENTIER <<PK>>
+  --
+  EtablissementId : ENTIER <<FK>>
+  PatientId : ENTIER <<FK>>
+  AdmissionId : ENTIER <<FK>>
+  ServiceHospitalId : ENTIER <<FK>>
+  UniteHospitaliereId : ENTIER <<FK>>
+  CodeChambre : TEXTE(40)
+  CodeLit : TEXTE(40)
+  DateEntreeUtc : DATE_HEURE
+  Statut : TEXTE(40)
+  o MedecinTraitantId : ENTIER <<FK>>
+}
+
+entity CATALOGUE_PRESTATION {
+  * Id : ENTIER <<PK>>
+  --
+  EtablissementId : ENTIER <<FK>>
+  o ServiceHospitalId : ENTIER <<FK>>
+  Code : TEXTE(32)
+  Libelle : TEXTE(200)
+  PrixUnitaire : DECIMAL
+  EstActif : BOOLEEN
+}
+
+entity LIGNE_PRESTATION {
+  * Id : ENTIER <<PK>>
+  --
+  AdmissionId : ENTIER <<FK>>
+  CataloguePrestationId : ENTIER <<FK>>
+  Quantite : ENTIER
+  PrixUnitaire : DECIMAL
+}
+
+entity FACTURE {
+  * Id : ENTIER <<PK>>
+  --
+  NumeroFacture : TEXTE(40)
+  AdmissionId : ENTIER <<FK>>
+  PatientId : ENTIER <<FK>>
+  EtablissementId : ENTIER <<FK>>
+  TotalGlobal : DECIMAL
+  Statut : TEXTE(40)
+  DateCreation : DATE_HEURE
+}
+
+entity ENCAISSEMENT {
+  * Id : ENTIER <<PK>>
+  --
+  o FactureId : ENTIER <<FK>>
+  AdmissionId : ENTIER <<FK>>
+  PatientId : ENTIER <<FK>>
+  Montant : DECIMAL
+  ModePaiement : TEXTE(40)
+  Date : DATE_HEURE
+  Statut : TEXTE(40)
+}
+
+entity TRANSFERT_INTER_ETABL {
+  * Id : ENTIER <<PK>>
+  --
+  PatientId : ENTIER <<FK>>
+  EtablissementOrigineId : ENTIER <<FK>>
+  EtablissementDestinationId : ENTIER <<FK>>
+  o AdmissionOrigineId : ENTIER <<FK>>
+  o SejourOrigineId : ENTIER <<FK>>
+  o MissionVehiculeId : ENTIER <<FK>>
+  Motif : TEXTE(500)
+  NiveauUrgence : TEXTE(20)
+  Statut : TEXTE(40)
+  DateInitiationUtc : DATE_HEURE
+}
+
+entity VEHICULE {
+  * Id : ENTIER <<PK>>
+  --
+  EtablissementId : ENTIER <<FK>>
+  Matricule : TEXTE(20)
+  Type : TEXTE(40)
+  Marque : TEXTE(60)
+  Statut : TEXTE(40)
+}
+
+entity MISSION_VEHICULE {
+  * Id : ENTIER <<PK>>
+  --
+  VehiculeId : ENTIER <<FK>>
+  o SejourHospitalisationId : ENTIER <<FK>>
+  o PatientId : ENTIER <<FK>>
+  o EtablissementOrigineId : ENTIER <<FK>>
+  o EtablissementDestinationId : ENTIER <<FK>>
+  MotifTransfert : TEXTE(500)
+  DateDepart : DATE_HEURE
+  Statut : TEXTE(20)
+}
+
+entity NOTIFICATION_ETABLISSEMENT {
+  * Id : ENTIER <<PK>>
+  --
+  EtablissementDestinationId : ENTIER <<FK>>
+  EtablissementOrigineId : ENTIER <<FK>>
+  Type : TEXTE(40)
+  o TransfertId : ENTIER <<FK>>
+  o MissionVehiculeId : ENTIER <<FK>>
+  Titre : TEXTE(200)
+  Message : TEXTE(2000)
+  DateCreationUtc : DATE_HEURE
+}
+
+' --- Organisation et securite ---
+ETABLISSEMENT ||--o{ SERVICE_HOSPITALIER : possede
+SERVICE_HOSPITALIER ||--o{ UNITE_HOSPITALIERE : comporte
+ETABLISSEMENT |o--o{ UTILISATEUR : emploie
+ROLE ||--o{ UTILISATEUR : possede
+SERVICE_HOSPITALIER |o--o{ UTILISATEUR : affecte
+UNITE_HOSPITALIERE |o--o{ UTILISATEUR : rattache
+UTILISATEUR ||--|| MEDECIN : est
+SERVICE_HOSPITALIER ||--o{ MEDECIN : exerce
+ROLE ||--o{ ASSIGNATION_ROLE_MODULE : autorise
+MODULE ||--o{ ASSIGNATION_ROLE_MODULE : concerne
+UTILISATEUR ||--o{ ASSIGNATION_UTILISATEUR_MODULE : accorde
+MODULE ||--o{ ASSIGNATION_UTILISATEUR_MODULE : accorde
+
+' --- Patient et dossier ---
+ETABLISSEMENT ||--o{ PATIENT : heberge
+PATIENT ||--o{ PARTAGE_ETABLISSEMENT : partage
+ETABLISSEMENT ||--o{ PARTAGE_ETABLISSEMENT : recoit
+PATIENT ||--o{ ANTECEDENT_MEDICAL : possede
+PATIENT ||--o{ DOSSIER_CLINIQUE : documente
+ADMISSION |o--o{ ANTECEDENT_MEDICAL : source
+ADMISSION |o--o{ DOSSIER_CLINIQUE : source
+CONSULTATION |o--o{ DOSSIER_CLINIQUE : source
+SEJOUR_HOSPITALISATION |o--o{ DOSSIER_CLINIQUE : source
+
+' --- Admission hub central ---
+PATIENT ||--o{ ADMISSION : subit
+ETABLISSEMENT ||--o{ ADMISSION : enregistre
+SERVICE_HOSPITALIER ||--o{ ADMISSION : oriente
+UNITE_HOSPITALIERE ||--o{ ADMISSION : place
+MEDECIN |o--o{ ADMISSION : traite
+ADMISSION ||--o{ CONSULTATION : comporte
+MEDECIN ||--o{ CONSULTATION : realise
+CONSULTATION ||--|| ORDONNANCE : prescrit
+ADMISSION ||--o{ SEJOUR_HOSPITALISATION : hospitalise
+PATIENT ||--o{ SEJOUR_HOSPITALISATION : sejourne
+ETABLISSEMENT ||--o{ SEJOUR_HOSPITALISATION : heberge
+SERVICE_HOSPITALIER ||--o{ SEJOUR_HOSPITALISATION : occupe
+MEDECIN |o--o{ SEJOUR_HOSPITALISATION : suit
+
+' --- Facturation ---
+ETABLISSEMENT ||--o{ CATALOGUE_PRESTATION : tarifie
+SERVICE_HOSPITALIER |o--o{ CATALOGUE_PRESTATION : classe
+ADMISSION ||--o{ LIGNE_PRESTATION : compose
+CATALOGUE_PRESTATION ||--o{ LIGNE_PRESTATION : reference
+ADMISSION ||--o{ FACTURE : produit
+PATIENT ||--o{ FACTURE : concerne
+ETABLISSEMENT ||--o{ FACTURE : emet
+FACTURE ||--o{ ENCAISSEMENT : regle
+ADMISSION ||--o{ ENCAISSEMENT : encaisse
+PATIENT ||--o{ ENCAISSEMENT : comptabilise
+
+' --- Transferts et parc auto ---
+PATIENT ||--o{ TRANSFERT_INTER_ETABL : transfere
+ETABLISSEMENT ||--o{ TRANSFERT_INTER_ETABL : emet
+ETABLISSEMENT ||--o{ TRANSFERT_INTER_ETABL : recoit
+ADMISSION |o--o{ TRANSFERT_INTER_ETABL : origine
+SEJOUR_HOSPITALISATION |o--o{ TRANSFERT_INTER_ETABL : origine
+ETABLISSEMENT ||--o{ VEHICULE : possede
+VEHICULE ||--o{ MISSION_VEHICULE : effectue
+TRANSFERT_INTER_ETABL ||--|| MISSION_VEHICULE : assigne
+SEJOUR_HOSPITALISATION |o--o{ MISSION_VEHICULE : mobilise
+PATIENT |o--o{ MISSION_VEHICULE : transporte
+ETABLISSEMENT ||--o{ NOTIFICATION_ETABLISSEMENT : notifie
+TRANSFERT_INTER_ETABL |o--o{ NOTIFICATION_ETABLISSEMENT : reference
+MISSION_VEHICULE |o--o{ NOTIFICATION_ETABLISSEMENT : reference
+
+@enduml

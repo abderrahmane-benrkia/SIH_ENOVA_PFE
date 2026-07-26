@@ -1,0 +1,50 @@
+@startuml UC_Regisseur
+title Cas d'utilisation — Régisseur (Regisseur)
+
+left to right direction
+skinparam actorStyle awesome
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam defaultFontSize 12
+
+actor "Régisseur" as ACT
+
+package "Connexion" {
+  usecase "Se connecter" as UC01
+  usecase "Menu modules" as UC03
+}
+
+package "Consultation facturation" #BBF7D0 {
+  usecase "Consulter dossier\nfacturation admission" as UC34
+  usecase "Clôturer / rouvrir\nadmission" as UC32
+}
+
+package "Régie (guichet)" #FFEDD5 {
+  usecase "Rechercher encaissements" as UC40
+  usecase "Encaisser facture\nou avance" as UC41
+  usecase "Transférer entre caisses" as UC42
+  usecase "Réceptionner transfert\nde caisse" as UC43
+  usecase "Traiter remboursement" as UC44
+  usecase "Enregistrer versement\nbancaire" as UC45
+}
+
+ACT --> UC01
+ACT --> UC03
+ACT --> UC34
+ACT --> UC32
+ACT --> UC40
+ACT --> UC41
+ACT --> UC42
+ACT --> UC43
+ACT --> UC44
+ACT --> UC45
+
+note right of ACT
+  **Code** : Rbac.Regisseur, profil Regie.
+  RegieModule : pages /mod/regie/*.
+  **Encaissement effectif** : Regisseur seul
+  (RegieEncaissementRoles / CanEncaisser).
+  Admins peuvent ouvrir régie mais pas encaisser.
+end note
+
+@enduml

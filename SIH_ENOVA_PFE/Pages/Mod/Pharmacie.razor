@@ -1,0 +1,16 @@
+@page "/mod/pharmacie"
+@attribute [Authorize(Roles = Rbac.PharmacieModule)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+<PageTitle>Médicaments — Esanté Maroc</PageTitle>
+
+<section class="mod-placeholder">
+    <div class="mod-placeholder__card ds-fade-in">
+        <h1 class="mod-placeholder__title">Médicaments</h1>
+        <p class="mod-placeholder__text">
+            Prescription, délivrance et stocks des médicaments. Module non disponible pour le moment.
+        </p>
+        <a class="btn btn-primary px-4" href="/mod/facturation">Retour à l’espace accueil &amp; facturation</a>
+    </div>
+</section>

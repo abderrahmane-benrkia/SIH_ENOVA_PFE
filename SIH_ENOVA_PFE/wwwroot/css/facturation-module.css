@@ -1,0 +1,1068 @@
+/* eSanté Maroc — module facturation */
+
+.fact-mod {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 0.25rem 2.5rem;
+}
+
+.fact-mod__crumb {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #64748b;
+    margin: 0 0 1.25rem;
+}
+
+.fact-mod__crumb a {
+    color: #2563eb;
+    text-decoration: none;
+}
+
+.fact-mod__crumb a:hover {
+    text-decoration: underline;
+}
+
+.fact-mod__crumb-sep {
+    opacity: 0.45;
+}
+
+.fact-mod__hero {
+    margin-bottom: 2rem;
+}
+
+.fact-mod__kicker {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #0ea5e9;
+    margin: 0 0 0.35rem;
+}
+
+.fact-mod__title {
+    font-size: clamp(1.25rem, 2.2vw, 1.75rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    margin: 0;
+    color: #0f172a;
+}
+
+.fact-mod__lead {
+    margin: 0.5rem 0 0;
+    color: #64748b;
+    font-size: 0.92rem;
+    max-width: 52ch;
+}
+
+/* Hub — deux tuiles hexagonales (sans pré-admissions) */
+.fact-hex-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: stretch;
+    gap: clamp(1.5rem, 4vw, 3rem);
+    padding: 1rem 0 2rem;
+    max-width: 720px;
+    margin: 0 auto;
+}
+
+.fact-hex-card {
+    flex: 0 1 220px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    text-decoration: none;
+    color: inherit;
+    transition: transform 0.2s ease;
+}
+
+.fact-hex-card:hover {
+    transform: translateY(-4px);
+    color: inherit;
+}
+
+.fact-hex-card:focus-visible {
+    outline: none;
+}
+
+.fact-hex-card:focus-visible .fact-hex-card__shape {
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.35), 0 18px 40px rgba(15, 23, 42, 0.12);
+}
+
+.fact-hex-card__shape {
+    width: clamp(140px, 22vw, 180px);
+    aspect-ratio: 1 / 1.12;
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    display: grid;
+    place-items: center;
+    margin-bottom: 0.85rem;
+    background: linear-gradient(160deg, #f8fafc 0%, #e2e8f0 100%);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
+    transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.fact-hex-card:hover .fact-hex-card__shape {
+    border-color: rgba(37, 99, 235, 0.35);
+    box-shadow: 0 18px 44px rgba(37, 99, 235, 0.15);
+}
+
+.fact-hex-card--admissions .fact-hex-card__shape {
+    background: linear-gradient(160deg, #eff6ff 0%, #dbeafe 55%, #bfdbfe 100%);
+}
+
+.fact-hex-card--patients .fact-hex-card__shape {
+    background: linear-gradient(160deg, #f0fdf4 0%, #dcfce7 55%, #bbf7d0 100%);
+}
+
+.fact-hex-card__icon {
+    color: #1e40af;
+}
+
+.fact-hex-card--patients .fact-hex-card__icon {
+    color: #166534;
+}
+
+.fact-hex-card__label {
+    font-size: 0.82rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #0f172a;
+}
+
+.fact-mod__hint {
+    text-align: center;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #2563eb;
+    margin: 0;
+    padding: 0.75rem 1rem;
+    border-radius: 12px;
+    background: rgba(37, 99, 235, 0.06);
+    border: 1px solid rgba(37, 99, 235, 0.12);
+}
+
+/* Layout avec menu latéral dossier facturation */
+.fact-mod-layout {
+    display: grid;
+    grid-template-columns: minmax(220px, 260px) 1fr;
+    gap: 1.25rem;
+    align-items: start;
+}
+
+@media (max-width: 900px) {
+    .fact-mod-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+.fact-mod-nav {
+    border-radius: 16px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: var(--ds-shadow-sm);
+    padding: 0.75rem 0;
+    overflow: hidden;
+}
+
+.fact-mod-nav__brand {
+    padding: 0.65rem 1rem 0.85rem;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #475569;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.fact-mod-nav__group-title {
+    padding: 0.65rem 1rem 0.35rem;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.fact-mod-nav__link {
+    display: block;
+    padding: 0.45rem 1rem 0.45rem 1.35rem;
+    font-size: 0.86rem;
+    font-weight: 550;
+    color: #334155;
+    text-decoration: none;
+    border-left: 3px solid transparent;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.fact-mod-nav__link:hover {
+    background: rgba(37, 99, 235, 0.06);
+    color: #1d4ed8;
+}
+
+.fact-mod-nav__link--active {
+    background: rgba(37, 99, 235, 0.1);
+    border-left-color: #2563eb;
+    color: #1d4ed8;
+    font-weight: 650;
+}
+
+.fact-mod-nav__link--disabled {
+    opacity: 0.5;
+    pointer-events: none;
+    cursor: default;
+}
+
+.fact-mod-nav__back {
+    display: block;
+    margin: 0.5rem 1rem 0;
+    font-size: 0.8rem;
+    color: #64748b;
+    text-decoration: none;
+}
+
+.fact-mod-nav__back:hover {
+    color: #2563eb;
+}
+
+.fact-mod-main {
+    min-width: 0;
+}
+
+.fact-mod-panel {
+    border-radius: 16px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: var(--ds-shadow-sm);
+    padding: 1.25rem 1.35rem;
+}
+
+.fact-mod-menu-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 1rem;
+}
+
+.fact-mod-menu-card {
+    display: block;
+    padding: 1.1rem 1.15rem;
+    border-radius: 14px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: #fff;
+    text-decoration: none;
+    color: inherit;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.fact-mod-menu-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(37, 99, 235, 0.3);
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+    color: inherit;
+}
+
+.fact-mod-menu-card__title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    margin: 0 0 0.35rem;
+    color: #0f172a;
+}
+
+.fact-mod-menu-card__desc {
+    font-size: 0.8rem;
+    color: #64748b;
+    margin: 0;
+    line-height: 1.45;
+}
+
+.fact-mod-menu-card--soon {
+    opacity: 0.65;
+    pointer-events: none;
+}
+
+/* Sidebar module facturation */
+.fact-module-sidebar {
+    background: linear-gradient(180deg, #1e3a5f 0%, #1e40af 48%, #2563eb 100%) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.12) !important;
+    box-shadow: 8px 0 32px rgba(30, 58, 95, 0.35);
+    color: #fff;
+}
+
+.fact-module-sidebar__brand {
+    padding: 0;
+    background: transparent;
+}
+
+.fact-module-sidebar__logo {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: transparent;
+    box-shadow: none;
+    flex: 0 0 auto;
+}
+
+.fact-module-sidebar__brand .app-logo,
+.fact-module-sidebar__brand .app-module-brand__logo {
+    background: transparent !important;
+}
+
+.fact-module-sidebar__logo-text {
+    font-weight: 800;
+    font-size: 1.05rem;
+    letter-spacing: -0.02em;
+    color: #fff;
+}
+
+.fact-module-sidebar__scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    padding: 0 0.25rem;
+}
+
+.fact-module-sidebar__module-head {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.35rem 0.5rem 0.65rem;
+}
+
+.fact-module-sidebar__module-title {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.95);
+}
+
+.fact-module-sidebar__rule {
+    margin: 0 0.45rem 0.85rem;
+    border: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.fact-module-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.fact-module-nav__link {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.62rem 0.55rem;
+    border-radius: 10px;
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-decoration: none;
+    border: 1px solid transparent;
+    background: transparent;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.fact-module-nav__link:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: #fff;
+}
+
+.fact-module-nav__link--active {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.2);
+}
+
+.fact-module-nav__ico {
+    width: 22px;
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+}
+
+.fact-module-nav__text {
+    flex: 1;
+    min-width: 0;
+}
+
+.fact-module-nav__chev {
+    opacity: 0.65;
+    display: grid;
+    place-items: center;
+    transition: transform 0.2s ease;
+}
+
+.fact-module-nav__chev--open {
+    transform: rotate(180deg);
+}
+
+.fact-module-nav__children {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.15rem 0 0.35rem 2rem;
+}
+
+.fact-module-nav__sublink {
+    display: block;
+    padding: 0.42rem 0.55rem;
+    border-radius: 8px;
+    font-size: 0.84rem;
+    font-weight: 550;
+    color: rgba(255, 255, 255, 0.82);
+    text-decoration: none;
+    border-left: 2px solid transparent;
+}
+
+.fact-module-nav__sublink:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+}
+
+.fact-module-nav__sublink--active {
+    background: rgba(255, 255, 255, 0.14);
+    border-left-color: #bfdbfe;
+    color: #fff;
+    font-weight: 650;
+}
+
+.fact-module-nav__sublink--muted {
+    opacity: 0.55;
+    cursor: default;
+    font-size: 0.8rem;
+}
+
+.fact-module-sidebar__foot {
+    margin-top: auto;
+    padding: 1rem 0.35rem 0.75rem;
+}
+
+.fact-module-sidebar__back {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.85);
+    text-decoration: none;
+}
+
+.fact-module-sidebar__back:hover {
+    color: #fff;
+}
+
+.ds-shell--facturation .ds-shell__main {
+    background: #f1f5f9;
+}
+
+.ds-shell--collapsed .fact-module-sidebar__logo-text,
+.ds-shell--collapsed .fact-module-sidebar__module-title,
+.ds-shell--collapsed .fact-module-nav__text,
+.ds-shell--collapsed .fact-module-nav__chev,
+.ds-shell--collapsed .fact-module-sidebar__back {
+    display: none;
+}
+
+/* Page dossier admission facturation */
+.fact-dossier {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 0.5rem 1rem 2.5rem;
+}
+
+.fact-dossier__crumb {
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #64748b;
+    margin: 0 0 0.85rem;
+}
+
+.fact-dossier__crumb a {
+    color: #2563eb;
+    text-decoration: none;
+}
+
+.fact-dossier__banner {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 1rem 1.25rem;
+    align-items: center;
+    padding: 1rem 1.25rem;
+    border-radius: 14px;
+    border: 1px solid #e2e8f0;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    margin-bottom: 0.85rem;
+}
+
+.fact-dossier__avatar {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #dbeafe, #93c5fd);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    color: #1e40af;
+    font-size: 1rem;
+}
+
+.fact-dossier__name {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #0f172a;
+}
+
+.fact-dossier__meta {
+    margin: 0.2rem 0 0;
+    font-size: 0.86rem;
+    color: #64748b;
+}
+
+.fact-dossier__adm {
+    text-align: right;
+}
+
+.fact-dossier__adm-badge {
+    display: inline-block;
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #166534;
+    font-weight: 800;
+    font-size: 0.82rem;
+}
+
+.fact-dossier__adm-motif {
+    margin: 0.35rem 0 0;
+    font-size: 0.8rem;
+    color: #64748b;
+}
+
+.fact-totals-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.fact-totals-bar__item {
+    flex: 1 1 120px;
+    min-width: 110px;
+    padding: 0.45rem 0.65rem;
+    border-radius: 10px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #fff;
+}
+
+.fact-totals-bar__item span {
+    display: block;
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: 0;
+    margin-top: 0.15rem;
+}
+
+.fact-totals-bar__item--patient { background: #7c3aed; }
+.fact-totals-bar__item--org { background: #ea580c; }
+.fact-totals-bar__item--orgc { background: #4f46e5; }
+.fact-totals-bar__item--pharma { background: #16a34a; }
+.fact-totals-bar__item--sejour { background: #9333ea; }
+.fact-totals-bar__item--actes { background: #0284c7; }
+.fact-totals-bar__item--excluded {
+    opacity: 0.65;
+    text-decoration: line-through;
+    text-decoration-color: rgba(0, 0, 0, 0.25);
+}
+
+.fact-totals-bar__item--facture { background: #db2777; }
+
+.fact-tabs-enova {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+    overflow-x: auto;
+    padding-bottom: 0.35rem;
+    margin-bottom: 1rem;
+    border-bottom: 2px solid #e2e8f0;
+    scrollbar-width: thin;
+}
+
+.fact-tab-enova {
+    flex: 0 0 auto;
+    padding: 0.65rem 0.85rem;
+    border: none;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -2px;
+    background: transparent;
+    color: #64748b;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.fact-tab-enova:hover {
+    color: #1d4ed8;
+}
+
+.fact-tab-enova--active {
+    color: #1d4ed8;
+    border-bottom-color: #2563eb;
+}
+
+.fact-panel {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 1.15rem 1.25rem;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+}
+
+.fact-panel__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.85rem;
+}
+
+.fact-panel__title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 800;
+    color: #1e3a5f;
+}
+
+.fact-dossier__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid #e2e8f0;
+}
+
+.fact-footer-enova {
+    position: relative;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.25rem;
+    padding: 0.85rem 0.65rem;
+    border-top: 2px solid #e2e8f0;
+    background: linear-gradient(180deg, #f8fafc 0%, #fff 100%);
+    border-radius: 0 0 12px 12px;
+}
+
+.fact-footer-menu-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1040;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: default;
+}
+
+.fact-footer-menu {
+    position: relative;
+}
+
+.fact-footer-menu__panel {
+    position: absolute;
+    bottom: calc(100% + 0.35rem);
+    left: 0;
+    z-index: 1050;
+    display: block;
+    min-width: 16.5rem;
+    margin: 0;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+}
+
+.fact-footer-btn {
+    font-size: 0.78rem;
+    font-weight: 700;
+    border-radius: 6px;
+    padding: 0.4rem 0.75rem;
+    white-space: nowrap;
+}
+
+.fact-footer-btn--blue {
+    background: #2563eb;
+    border-color: #1d4ed8;
+    color: #fff;
+}
+
+.fact-footer-btn--teal {
+    background: #0d9488;
+    border-color: #0f766e;
+    color: #fff;
+}
+
+.fact-footer-btn--green {
+    background: #16a34a;
+    border-color: #15803d;
+    color: #fff;
+}
+
+.fact-footer-btn--edit {
+    background: #4c1d95;
+    border-color: #3b0764;
+    color: #fff;
+}
+
+.fact-footer-btn--danger {
+    background: #dc2626;
+    border-color: #b91c1c;
+    color: #fff;
+}
+
+.fact-footer-btn--close {
+    background: #ea580c;
+    border-color: #c2410c;
+    color: #fff;
+}
+
+.fact-footer-btn--reopen {
+    background: #7c3aed;
+    border-color: #6d28d9;
+    color: #fff;
+}
+
+.fact-footer-btn--quit {
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    color: #334155;
+    text-decoration: none;
+}
+
+.fact-footer-btn:disabled {
+    opacity: 0.55;
+}
+
+.fact-presta-top {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.fact-presta-top__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-left: auto;
+}
+
+.fact-dossier__hint {
+    margin-top: 0.65rem;
+    font-style: italic;
+}
+
+.padm-presta--enova .padm-presta__add--focus {
+    outline: 2px solid rgba(37, 99, 235, 0.45);
+    outline-offset: 4px;
+    border-radius: 8px;
+}
+
+/* Dossier patient — mode facturation */
+.pat-dossier--fact-enova .pat-dossier__header--enova {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 1rem 1.25rem;
+    align-items: center;
+    padding: 1.1rem 1.25rem;
+    border-radius: 14px;
+    border: 1px solid #e2e8f0;
+    background: #fff;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+}
+
+.pat-dossier__enova-avatar {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: #e2e8f0;
+    display: grid;
+    place-items: center;
+    font-size: 1.75rem;
+}
+
+.pat-dossier__enova-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.pat-dossier__etiquette {
+    align-self: end;
+    font-style: italic;
+}
+
+.pat-dossier__tabs--enova {
+    gap: 0.15rem;
+    padding: 0.35rem 0 0.5rem;
+    border-bottom: 2px solid #1e3a5f;
+}
+
+.pat-dossier__tab--enova {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+    min-width: 7.5rem;
+    padding: 0.55rem 0.65rem 0.7rem !important;
+    font-size: 0.72rem !important;
+    font-weight: 700 !important;
+    color: #475569 !important;
+    border-bottom: 3px solid transparent !important;
+    margin-bottom: -2px;
+}
+
+.pat-dossier__tab--enova.pat-dossier__tab--active {
+    color: #0f172a !important;
+    border-bottom-color: #1e3a5f !important;
+}
+
+.pat-dossier__tab-ico {
+    font-size: 1.1rem;
+    line-height: 1;
+}
+
+.pat-dossier__tab-label {
+    text-align: center;
+    line-height: 1.2;
+    max-width: 9rem;
+}
+
+.padm-presta--enova .padm-presta__table thead th {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #475569;
+    background: #f8fafc;
+}
+
+.fact-dossier__actions .btn-fact-gen {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #fff;
+    font-weight: 700;
+}
+
+/* Pages patients dans le module facturation */
+.ds-shell--facturation .pat-page--in-fact-module {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 0.5rem 1rem 2.5rem;
+}
+
+.ds-shell--facturation .pat-hero--compact {
+    padding: 1.1rem 1.25rem;
+    margin-bottom: 1rem;
+}
+
+.ds-shell--facturation .pat-hero--compact .pat-hero__kicker {
+    color: #2563eb;
+}
+
+.ds-shell--facturation .pat-dossier__header {
+    border-color: #e2e8f0;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+}
+
+.ds-shell--facturation .pat-dossier__tabs {
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 2px solid #e2e8f0;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+
+.ds-shell--facturation .pat-dossier__tab {
+    flex: 0 0 auto;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -2px;
+    padding: 0.65rem 0.85rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #64748b;
+    white-space: nowrap;
+}
+
+.ds-shell--facturation .pat-dossier__tab:hover {
+    color: #1d4ed8;
+    background: transparent;
+}
+
+.ds-shell--facturation .pat-dossier__tab--active {
+    color: #1d4ed8;
+    border-bottom-color: #2563eb;
+    background: transparent;
+}
+
+.ds-shell--facturation .pat-dossier__panel,
+.ds-shell--facturation .pat-section,
+.ds-shell--facturation .pat-filters,
+.ds-shell--facturation .pat-table-card {
+    border-color: #e2e8f0;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+}
+
+.ds-shell--facturation .pat-section__title {
+    color: #1e3a5f;
+    border-bottom-color: #e2e8f0;
+}
+
+.ds-shell--facturation .pat-toolbar .btn-primary {
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    border-color: #1d4ed8;
+}
+
+.fact-dossier__actions .btn-fact-close {
+    background: #ea580c;
+    border-color: #ea580c;
+    color: #fff;
+    font-weight: 700;
+}
+
+.fact-adm-list__filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.fact-adm-list__table-wrap {
+    border-radius: 14px;
+    border: 1px solid #e2e8f0;
+    background: #fff;
+    overflow: hidden;
+}
+
+.fact-adm-list__badge {
+    display: inline-block;
+    padding: 0.35em 0.65em;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #fff;
+    border: 1px solid transparent;
+    border-radius: 0.35rem;
+    white-space: nowrap;
+}
+
+.fact-adm-list__badge--status-open {
+    background: #16a34a;
+    border-color: #15803d;
+}
+
+.fact-adm-list__badge--status-closed {
+    background: #ea580c;
+    border-color: #c2410c;
+}
+
+.fact-adm-list__badge--status-default {
+    background: #64748b;
+    border-color: #475569;
+}
+
+.fact-adm-list__badge--facture-generated {
+    background: #16a34a;
+    border-color: #15803d;
+}
+
+.fact-adm-list__badge--facture-cancelled {
+    background: #dc2626;
+    border-color: #b91c1c;
+}
+
+.fact-adm-list__badge--facture-none {
+    background: #94a3b8;
+    border-color: #64748b;
+}
+
+.fact-close-adm-modal {
+    width: min(32rem, calc(100vw - 2 * var(--app-modal-pad, 1rem)));
+    max-width: 100%;
+}
+
+.fact-close-adm-modal__head {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+}
+
+.fact-close-adm-modal__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 999px;
+    background: #eff6ff;
+    color: #2563eb;
+    flex-shrink: 0;
+}
+
+.fact-close-adm-modal__summary {
+    padding: 0.85rem 1rem;
+    border-radius: 0.65rem;
+    background: #f8fafc;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.fact-close-adm-modal__field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+}
+
+.fact-close-adm-modal__label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+}
+
+.fact-close-adm-modal__value {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: #0f172a;
+    word-break: break-word;
+}
+
+.fact-close-adm-modal__confirm {
+    padding: 0.75rem 0.85rem;
+    border-radius: 0.55rem;
+    background: rgba(37, 99, 235, 0.05);
+    border-left: 3px solid #2563eb;
+}

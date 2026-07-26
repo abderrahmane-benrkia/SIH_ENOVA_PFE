@@ -1,0 +1,34 @@
+MCD Global SIH eSante Maroc - Guide
+=====================================
+
+Fichiers PlantUML (1 diagramme par fichier, compatible PlantText)
+
+00_VUE_GLOBALE.puml
+  Vue d ensemble avec ATTRIBUTS sur chaque entite + TOUTES les fleches
+  (organisation, patient, admission hub, facturation, transferts, parc auto)
+  Coller ce fichier seul dans PlantText.
+
+01_Organisation_Securite.puml  -> 11 entites (RBAC, modules, audit)
+02_Patient_Dossier.puml        -> 8 entites (patient, antecedents, dossier clinique)
+03_Admission_Facturation.puml  -> 19 entites (admission, facturation, regie, caisse)
+04_Consultation.puml           -> 6 entites (DMC ambulatoire)
+05_Hospitalisation.puml        -> 10 entites (sejour, prescriptions, CRH)
+06_Transferts.puml             -> 8 entites (transferts inter-etablissements)
+07_Parc_Auto.puml              -> 6 entites (vehicules, missions, carburant)
+
+Total : 53 entites alignees sur ApplicationDbContext.cs (EF Core 8)
+
+Syntaxe PlantUML corrigee :
+  - Relation optionnelle : |o--o{  (ex: ETABLISSEMENT |o--o{ UTILISATEUR)
+  - NE PAS utiliser o|--o{ (provoque Syntax Error ligne ~289)
+
+Coller TOUT le contenu du fichier (de @startuml a @enduml), pas seulement les relations.
+
+Relations cles :
+  - UTILISATEUR <-> MODULE via ASSIGNATION_UTILISATEUR_MODULE (N:N)
+  - ADMISSION <-> CATALOGUE via LIGNE_PRESTATION (pas de lien direct)
+  - CONSULTATION <-> ORDONNANCE (1,1)
+  - SEJOUR <-> COMPTE_RENDU_HOSP (1,1)
+  - TRANSFERT <-> MISSION_VEHICULE (1,1)
+
+Pour le detail complet de chaque attribut : ouvrir le fichier du domaine concerne.

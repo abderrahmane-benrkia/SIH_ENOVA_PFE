@@ -1,0 +1,225 @@
+@page "/mod/park-auto/fuel"
+@attribute [Authorize(Policy = AuthPolicies.ParkAutoModuleAccess)]
+@layout SIH_ENOVA_PFE.Components.Layout.PortalLayout
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using SIH_ENOVA_PFE.Services.ParkAuto
+@using SIH_ENOVA_PFE.Services.Ui
+
+@inject FuelService FuelSvc
+@inject VehicleService VehicleSvc
+@inject AuthenticationStateProvider AuthState
+@inject ModalDragInterop ModalPortal
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<PageTitle>Carburant — Parc Automobile</PageTitle>
+
+<section class="pa-page">
+    <header class="pa-banner">
+        <div><p class="pa-banner__kicker">Parc Automobile</p><h1 class="pa-banner__title">Suivi carburant</h1></div>
+        <button type="button" class="btn btn-primary" disabled="@(_vehicleOptions.Count == 0)" @onclick="OpenCreate">+ Saisie carburant</button>
+    </header>
+
+    <div class="pa-kpi-grid mb-3">
+        <article class="pa-kpi"><p class="pa-kpi__label">Total mois</p><p class="pa-kpi__value">@_monthlyTotal.ToString("N0") <small>MAD</small></p></article>
+        <article class="pa-kpi"><p class="pa-kpi__label">Moyenne / plein</p><p class="pa-kpi__value">@_avgFill.ToString("N0")</p></article>
+        <article class="pa-kpi"><p class="pa-kpi__label">Litres mois</p><p class="pa-kpi__value">@_totalQty.ToString("N0") L</p></article>
+    </div>
+
+    <div class="pa-filters pa-card">
+        <div><label class="form-label small">Recherche</label><input class="form-control form-control-sm" @bind="_search" @bind:event="oninput" @bind:after="ReloadAsync" /></div>
+        <div><label class="form-label small">Véhicule</label><select class="form-select form-select-sm" @bind="_vehicleFilter" @bind:after="ReloadAsync"><option value="0">Tous</option>@foreach (var v in _vehicleOptions) { <option value="@v.Id">@v.Label</option> }</select></div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_error)) { <div class="alert alert-danger">@_error</div> }
+    @if (_vehicleOptions.Count == 0) { <div class="alert alert-warning">Aucun véhicule enregistré — ajoutez d'abord un véhicule.</div> }
+
+    <div class="pa-card pa-table-wrap">
+        <table class="table pa-table table-hover mb-0">
+            <thead><tr><th>Date</th><th>Véhicule</th><th>Station</th><th>Chauffeur</th><th>Qté (L)</th><th>Montant</th><th>Km</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var r in _rows)
+                {
+                    <tr>
+                        <td>@r.Date.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>@r.VehicleMatricule</td>
+                        <td>@r.Station</td>
+                        <td>@r.DriverName</td>
+                        <td>@r.Quantity.ToString("N1")</td>
+                        <td>@r.Price.ToString("N2") MAD</td>
+                        <td>@r.Kilometrage.ToString("N0")</td>
+                        <td class="text-end"><button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => DeleteAsync(r.Id)">Suppr.</button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@if (_modalOpen)
+{
+    <div @ref="_modalOverlayRef" class="app-modal-overlay admin-modal-scope pa-vehicle-modal-scope" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="pa-fuel-modal-title">
+        <button type="button" class="app-modal-backdrop" aria-label="Fermer" @onclick="CloseModal"></button>
+        <div @ref="_modalRootRef" class="app-modal-root pa-vehicle-modal" @onclick:stopPropagation="true">
+            <header class="app-modal-header pa-vehicle-modal__head">
+                <div>
+                    <h2 id="pa-fuel-modal-title" class="pa-vehicle-modal__title">Saisie carburant</h2>
+                    <p class="pa-vehicle-modal__sub">Enregistrement d'un plein ou d'une recharge sur le parc.</p>
+                </div>
+                <button type="button" class="btn-close" aria-label="Fermer" @onclick="CloseModal"></button>
+            </header>
+            <div class="app-modal-body pa-vehicle-modal__body">
+                <EditForm Model="_form" OnValidSubmit="SaveAsync" class="app-modal-edit-form" id="pa-fuel-form">
+                    <fieldset class="pa-form-section">
+                        <legend class="pa-form-section__title">Véhicule et date</legend>
+                        <div class="pa-form-grid pa-form-grid--2">
+                            <div class="pa-form-field">
+                                <label class="form-label" for="pa-fuel-vehicle">Véhicule <FormRequiredMark /></label>
+                                <InputSelect id="pa-fuel-vehicle" class="form-select" TValue="int" @bind-Value="_form.VehicleId">
+                                    @if (_vehicleOptions.Count == 0)
+                                    {
+                                        <option value="0">— Aucun véhicule —</option>
+                                    }
+                                    @foreach (var v in _vehicleOptions)
+                                    {
+                                        <option value="@v.Id">@v.Label</option>
+                                    }
+                                </InputSelect>
+                            </div>
+                            <div class="pa-form-field">
+                                <label class="form-label" for="pa-fuel-date">Date</label>
+                                <InputDate id="pa-fuel-date" class="form-control" @bind-Value="_formDate" />
+                            </div>
+                        </div>
+                    </fieldset>
+                    <fieldset class="pa-form-section">
+                        <legend class="pa-form-section__title">Quantités</legend>
+                        <div class="pa-form-grid pa-form-grid--3">
+                            <div class="pa-form-field">
+                                <label class="form-label" for="pa-fuel-qty">Quantité (L) <FormRequiredMark /></label>
+                                <InputNumber id="pa-fuel-qty" class="form-control" @bind-Value="_form.Quantity" min="0" step="0.1" />
+                            </div>
+                            <div class="pa-form-field">
+                                <label class="form-label" for="pa-fuel-price">Montant (MAD) <FormRequiredMark /></label>
+                                <InputNumber id="pa-fuel-price" class="form-control" @bind-Value="_form.Price" min="0" step="0.01" />
+                            </div>
+                            <div class="pa-form-field">
+                                <label class="form-label" for="pa-fuel-km">Kilométrage</label>
+                                <InputNumber id="pa-fuel-km" class="form-control" @bind-Value="_form.Kilometrage" min="0" />
+                            </div>
+                        </div>
+                    </fieldset>
+                    <fieldset class="pa-form-section pa-form-section--last">
+                        <legend class="pa-form-section__title">Lieu et chauffeur</legend>
+                        <div class="pa-form-grid pa-form-grid--2">
+                            <div class="pa-form-field">
+                                <label class="form-label" for="pa-fuel-station">Station</label>
+                                <InputText id="pa-fuel-station" class="form-control" @bind-Value="_form.Station" placeholder="Ex. Afriquia — Rabat" />
+                            </div>
+                            <div class="pa-form-field">
+                                <label class="form-label" for="pa-fuel-driver">Chauffeur</label>
+                                <InputText id="pa-fuel-driver" class="form-control" @bind-Value="_form.DriverName" placeholder="Nom du chauffeur" />
+                            </div>
+                        </div>
+                    </fieldset>
+                </EditForm>
+            </div>
+            <footer class="app-modal-footer pa-vehicle-modal__foot">
+                <button type="button" class="btn btn-outline-secondary" @onclick="CloseModal">Annuler</button>
+                <button type="submit" form="pa-fuel-form" class="btn btn-primary px-4" disabled="@(_form.VehicleId <= 0)">Enregistrer</button>
+            </footer>
+        </div>
+    </div>
+}
+
+@code {
+    private List<FuelLogListDto> _rows = new();
+    private List<(int Id, string Label)> _vehicleOptions = new();
+    private readonly FuelLogFormModel _form = new();
+    private bool _modalOpen;
+    private string _search = "";
+    private int _vehicleFilter;
+    private string? _error;
+    private decimal _monthlyTotal;
+    private decimal _avgFill;
+    private decimal _totalQty;
+    private DateTime? _formDate = DateTime.Now;
+    private ElementReference _modalOverlayRef;
+    private ElementReference _modalRootRef;
+    private bool _modalPortaled;
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_modalOpen)
+        {
+            await ModalPortal.PrepareCenteredOpenAsync(_modalOverlayRef, _modalRootRef);
+            _modalPortaled = true;
+        }
+        else if (_modalPortaled)
+        {
+            await ModalPortal.TeardownAdminModalAsync(_modalOverlayRef, _modalRootRef);
+            _modalPortaled = false;
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        int? vid = _vehicleFilter > 0 ? _vehicleFilter : null;
+        _rows = (await FuelSvc.ListAsync(state.User, _search, vid, null, null)).ToList();
+        _vehicleOptions = (await VehicleSvc.GetVehicleOptionsAsync(state.User)).ToList();
+        (_monthlyTotal, _avgFill, _totalQty) = await FuelSvc.GetMonthlyStatsAsync(state.User);
+    }
+
+    private void OpenCreate()
+    {
+        _form.Id = 0;
+        if (_vehicleOptions.Count == 0)
+        {
+            _error = "Ajoutez au moins un véhicule avant une saisie carburant.";
+            return;
+        }
+
+        _form.VehicleId = _vehicleOptions[0].Id;
+        _form.Quantity = 0;
+        _form.Price = 0;
+        _form.Station = "";
+        _form.DriverName = "";
+        _form.Kilometrage = 0;
+        _formDate = DateTime.Now;
+        _modalOpen = true;
+    }
+
+    private void CloseModal() => _modalOpen = false;
+
+    private async Task SaveAsync()
+    {
+        _form.Date = _formDate ?? DateTime.Now;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var (ok, err, _) = await FuelSvc.SaveAsync(_form, state.User);
+        _error = ok ? null : err;
+        if (ok) { _modalOpen = false; await ReloadAsync(); }
+    }
+
+    private async Task DeleteAsync(int id)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", "Supprimer cette saisie ?")) return;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var (ok, err) = await FuelSvc.DeleteAsync(id, state.User);
+        _error = ok ? null : err;
+        await ReloadAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_modalPortaled)
+        {
+            await ModalPortal.TeardownAdminModalAsync(_modalOverlayRef, _modalRootRef);
+        }
+    }
+}

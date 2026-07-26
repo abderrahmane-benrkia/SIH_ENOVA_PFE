@@ -1,0 +1,589 @@
+@startuml DC_COMPLET_MODERNE_PFE
+
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam backgroundColor #F8FAFC
+skinparam defaultFontName Segoe UI
+skinparam defaultFontSize 8
+skinparam ClassFontSize 8
+skinparam PackageFontSize 11
+skinparam TitleFontSize 15
+skinparam ArrowColor #2563EB
+skinparam ArrowThickness 1.3
+skinparam ClassBorderColor #334155
+skinparam ClassBackgroundColor #FFFFFF
+skinparam PackageBorderColor #64748B
+skinparam packageStyle rectangle
+skinparam nodesep 22
+skinparam ranksep 28
+skinparam classAttributeIconSize 0
+
+title Diagramme de Classes - SIH eSante Maroc PFE\n(Attributs complets EF Core - propriete unique patient - import inter-HP)
+
+legend bottom
+  **Cardinalites** : 1 | 0..1 | 0..* | 1..*
+  **Patient.EtablissementId** = HP proprietaire du dossier national
+  **Recherche intra** = proprietaires uniquement
+  **Recherche inter** = autre HP proprietaire, pas encore importe
+  **Import** = transfert propriete (EtablissementId), pas de doublon
+  **PatientEstablishmentShare** = legacy / rattrapage
+  **ServiceHospital** = catalogue national sans FK Etablissement
+  **Doctor** intervient via Admission et Consultation
+endlegend
+
+package "1 - Administration et Securite" #E8F4FD {
+
+  class Etablissement {
+    +Id : int
+    +Name : string
+    +Code : string
+    +City : string
+    +Type : string
+    +Address : string
+    +Phone : string
+    +IsActive : bool
+    +IsDeleted : bool
+    +DeletedAt : DateTime
+    --
+    +EstActif() : bool
+    +Desactiver() : void
+  }
+
+  class Role {
+    +Id : int
+    +Name : string
+    --
+    +GetLibelle() : string
+    +EstAdministrateur() : bool
+  }
+
+  class User {
+    +Id : int
+    +Username : string
+    +PasswordHash : string
+    +FirstName : string
+    +LastName : string
+    +FullName : string
+    +Cin : string
+    +Email : string
+    +Phone : string
+    +RoleId : int
+    +ServiceHospitalId : int
+    +HospitalUnitId : int
+    +EtablissementId : int
+    +IsActive : bool
+    +MustChangePassword : bool
+    +PasswordChangedAt : DateTime
+    +ExpirationDate : DateTime
+    +CreatedAt : DateTime
+    --
+    +GetDisplayName() : string
+    +AppartientAEtablissement(etabId) : bool
+  }
+
+  class ServiceHospital {
+    +Id : int
+    +Name : string
+    --
+    +GetLibelle() : string
+    +ToString() : string
+  }
+
+  class Doctor {
+    +Id : int
+    +UserId : int
+    +Specialty : string
+    +ServiceHospitalId : int
+    --
+    +GetDisplayName() : string
+    +AppartientAuService(serviceId) : bool
+  }
+}
+
+package "2 - Patient et dossier national" #DCFCE7 {
+
+  class Patient {
+    +Id : int
+    +Ipp : string
+    +FirstName : string
+    +LastName : string
+    +Cin : string
+    +IdentityType : string
+    +IdentityReference : string
+    +BirthDate : DateOnly
+    +Gender : string
+    +Nationality : string
+    +Phone : string
+    +Address : string
+    +City : string
+    +Region : string
+    +Email : string
+    +Insurance : string
+    +Organisme : string
+    +DebtorType : string
+    +DefaultDebtorType : string
+    +DefaultConvention : string
+    +DefaultOrganisme : string
+    +DefaultNumeroImmatriculation : string
+    +DefaultAssureNom : string
+    +Notes : string
+    +Commentaire : string
+    +Allergies : string
+    +BloodGroup : string
+    +WeightKg : decimal
+    +HeightCm : decimal
+    +ChronicDiseases : string
+    +SurgicalHistory : string
+    +CurrentTreatments : string
+    +PhotoPath : string
+    +EtablissementId : int
+    +CreatedAt : DateTime
+    --
+    +GetFullName() : string
+    +GetAgeYears() : int
+  }
+
+  class PatientEstablishmentShare {
+    +Id : int
+    +PatientId : int
+    +EtablissementId : int
+    +LinkedAt : DateTime
+    +LinkedByUserId : int
+    --
+    +EstLegacy() : bool
+    +GetDatePartage() : DateTime
+  }
+
+  class PatientMedicalHistoryEntry {
+    +Id : int
+    +PatientId : int
+    +Category : string
+    +Title : string
+    +Details : string
+    +Status : string
+    +RecordedAtUtc : DateTime
+    +UpdatedAtUtc : DateTime
+    +ResolvedAtUtc : DateTime
+    +RecordedByUserId : int
+    +UpdatedByUserId : int
+    +SourceAdmissionId : int
+    +IsDeleted : bool
+    --
+    +EstActif() : bool
+    +Resoudre() : void
+  }
+
+  class PatientClinicalRecord {
+    +Id : int
+    +PatientId : int
+    +RecordType : string
+    +Title : string
+    +Content : string
+    +ResultText : string
+    +Status : string
+    +RecordDateUtc : DateTime
+    +SourceConsultationId : int
+    +SourceAdmissionId : int
+    +SourceHospitalStayId : int
+    +CreatedByUserId : int
+    +CreatedAtUtc : DateTime
+    +IsDeleted : bool
+    --
+    +EstArchive() : bool
+    +GetResume() : string
+  }
+
+  class PatientService <<Service>> #F0FDF4 {
+    --
+    +SearchAsync(filters, user) : PatientSearchPageResult
+    +ImportToCurrentEstablishmentAsync(patientId, user) : (bool, string)
+    +GetDetailForUserAsync(id, user) : PatientDetailDto
+    +CreateAsync(model, user) : (int, string)
+    +UpdateAsync(model, user) : string
+    +CanAccessPatientIdAsync(id, user) : bool
+    +CheckCinAsync(cin, user) : PatientCinCheckResult
+    --
+    intra : EtablissementId == HP courant
+    inter : autre HP proprietaire
+    import : EtablissementId := HP courant
+  }
+
+  class TransferNotificationBootstrap <<Service>> #F0FDF4 {
+    --
+    +EnsureAsync() : Task
+    -PromoteImportedOwnershipAsync() : Task
+    -RemovePrematureDestinationSharesAsync() : Task
+    -BackfillTransferPatientAccessAsync() : Task
+    --
+    corrige partages legacy
+    en transfert de propriete
+  }
+}
+
+package "3 - Admission et facturation" #FEF9C3 {
+
+  class PatientAdmission {
+    +Id : int
+    +PatientId : int
+    +EtablissementId : int
+    +AdmissionNumber : string
+    +ServiceHospitalId : int
+    +HospitalUnitId : int
+    +MotifAdmission : string
+    +TypeAdmission : string
+    +RealAdmissionDate : DateOnly
+    +TreatingDoctorId : int
+    +PrescriberDoctorId : int
+    +DebtorType : string
+    +Convention : string
+    +Organisme : string
+    +NumeroImmatriculation : string
+    +AssureNom : string
+    +MontantPecDemande : decimal
+    +MontantPecAccorde : decimal
+    +TauxPecComplementaire : decimal
+    +DatePriseEnCharge : DateOnly
+    +ReferencePecExterne : string
+    +Commentaire : string
+    +TotalPatient : decimal
+    +TotalOrganisme : decimal
+    +TotalGlobal : decimal
+    +PaymentStatus : string
+    +AdmissionStatus : string
+    +ClosedAtUtc : DateTime
+    +ForfaitApplied : bool
+    +ForfaitAppliedAt : DateTime
+    +ConsultationStatus : string
+    +ConsultationStartedAtUtc : DateTime
+    +CreatedAt : DateTime
+    +CreatedByUserId : int
+    --
+    +EstCloturee() : bool
+    +MettreAJourStatutConsultation(statut) : void
+  }
+
+  class AdmissionPrestation {
+    +Id : int
+    +PatientAdmissionId : int
+    +PrestationCatalogId : int
+    +Quantity : int
+    +UnitPrice : decimal
+    --
+    +CalculerMontantLigne() : decimal
+    +GetQuantite() : int
+  }
+
+  class Consultation {
+    +Id : int
+    +PatientAdmissionId : int
+    +DoctorId : int
+    +ConsultedAtUtc : DateTime
+    +Motif : string
+    +Symptoms : string
+    +Diagnostic : string
+    +DiagnosticSeverity : string
+    +Observation : string
+    +DecisionCode : string
+    +DecisionNotes : string
+    --
+    +EnregistrerDiagnostic(diagnostic) : void
+    +EstTerminee() : bool
+  }
+
+  class Facture {
+    +Id : int
+    +FactureNumber : string
+    +PatientAdmissionId : int
+    +PatientId : int
+    +EtablissementId : int
+    +DateCreation : DateTime
+    +TotalGlobal : decimal
+    +TotalPatient : decimal
+    +TotalOrganisme : decimal
+    +Status : string
+    +GeneratedByUserId : int
+    +IsPrinted : bool
+    --
+    +CalculerTotaux() : decimal
+    +MarquerImprimee() : void
+  }
+
+  class HospitalStay {
+    +Id : int
+    +EtablissementId : int
+    +PatientId : int
+    +PatientAdmissionId : int
+    +ServiceHospitalId : int
+    +HospitalUnitId : int
+    +RoomCode : string
+    +BedCode : string
+    +HospitalizationType : string
+    +Motif : string
+    +EntryDateUtc : DateTime
+    +ExpectedDischargeDateUtc : DateTime
+    +ActualDischargeDateUtc : DateTime
+    +Status : string
+    --
+    +EstActif() : bool
+    +Cloturer() : void
+  }
+}
+
+package "4 - Transfert inter-etablissements" #FDE68A {
+
+  class PatientInterEtabTransfer {
+    +Id : int
+    +PatientId : int
+    +PatientDisplayName : string
+    +PatientCinSnapshot : string
+    +OriginEtablissementId : int
+    +DestinationEtablissementId : int
+    +DestinationServiceHospitalId : int
+    +OriginAdmissionId : int
+    +OriginHospitalStayId : int
+    +DestinationAdmissionId : int
+    +VehicleMissionId : int
+    +Reason : string
+    +ClinicalSummary : string
+    +UrgencyLevel : string
+    +Status : string
+    +InitiatedAtUtc : DateTime
+    +UpdatedAtUtc : DateTime
+    +InitiatedByUserId : int
+    +ValidationRequestedAtUtc : DateTime
+    +ValidationRequestedByUserId : int
+    +DecisionAtUtc : DateTime
+    +DecisionByUserId : int
+    +DecisionNotes : string
+    +RefusalReason : string
+    +MissionCreatedByUserId : int
+    +ReceivedAtUtc : DateTime
+    +ReceivedByUserId : int
+    +DestinationNotifiedAtUtc : DateTime
+    +DispatchedAtUtc : DateTime
+    +ExpectedArrivalAtUtc : DateTime
+    +SimulationMarker : string
+    --
+    +Accepter() : void
+    +Refuser(motif) : void
+  }
+
+  class InterEtabTransferAmbulanceSheet {
+    +Id : int
+    +TransferId : int
+    +ParamedicName : string
+    +ParamedicMatricule : string
+    +DriverName : string
+    +VehicleId : int
+    +Priority : string
+    +VitalSignsAtDeparture : string
+    +EquipmentOnBoard : string
+    +TransportInstructions : string
+    +PickupLocation : string
+    +DepartureTimeUtc : DateTime
+    +EstimatedArrivalUtc : DateTime
+    +TransportObservations : string
+    +CompletedAtUtc : DateTime
+    +CompletedByUserId : int
+    --
+    +EstCompletee() : bool
+    +Cloturer() : void
+  }
+
+  class InterEtabTransferNurseSheet {
+    +Id : int
+    +TransferId : int
+    +AccompanyingRole : string
+    +AccompanyingUserId : int
+    +NurseName : string
+    +NurseMatricule : string
+    +DiagnosisSummary : string
+    +TreatmentInProgress : string
+    +AllergiesAndAlerts : string
+    +MonitoringDuringTransport : string
+    +ClinicalHandoverNotes : string
+    +DestinationServiceContact : string
+    +CompletedAtUtc : DateTime
+    +CompletedByUserId : int
+    --
+    +EstCompletee() : bool
+    +Cloturer() : void
+  }
+
+  class InterEtabTransferAttachment {
+    +Id : int
+    +TransferId : int
+    +Category : string
+    +Title : string
+    +FileName : string
+    +RelativePath : string
+    +CreatedAtUtc : DateTime
+    +CreatedByUserId : int
+    --
+    +GetCategorieLibelle() : string
+    +EstFichierValide() : bool
+  }
+
+  class EtablissementNotification {
+    +Id : int
+    +DestinationEtablissementId : int
+    +OriginEtablissementId : int
+    +Type : string
+    +TargetModule : string
+    +TransferId : int
+    +VehicleMissionId : int
+    +Title : string
+    +Message : string
+    +DispatchedAtUtc : DateTime
+    +ExpectedArrivalAtUtc : DateTime
+    +CreatedAtUtc : DateTime
+    +ReadAtUtc : DateTime
+    +ReadByUserId : int
+    --
+    +EstLue() : bool
+    +MarquerCommeLue(userId) : void
+  }
+
+  class InterEstablishmentTransferService <<Service>> #FFFBEB {
+    --
+    +InitiateUrgentTransferAsync() : Result
+    +ReceiveAtDestinationAsync() : Result
+    --
+    reception SAA appelle
+    ImportToCurrentEstablishmentAsync
+  }
+
+  class ConsultationInterEtabTransferService <<Service>> #FFFBEB {
+    --
+    +InitiateFromConsultationAsync() : Result
+    +RequestValidationAsync() : Result
+    +AcceptTransferAsync() : Result
+    +AssignAmbulanceAndDispatchAsync() : Result
+    +ListIncomingForDestinationAsync() : List
+    --
+    ne cree plus de partage auto
+    a la destination
+  }
+}
+
+package "5 - Parc automobile et transport" #DBEAFE {
+
+  class Vehicle {
+    +Id : int
+    +EtablissementId : int
+    +Matricule : string
+    +Type : string
+    +Brand : string
+    +Model : string
+    +Year : int
+    +Kilometrage : int
+    +Status : string
+    +FuelType : string
+    +LastMaintenanceDate : DateOnly
+    +InsuranceExpiration : DateOnly
+    +TechnicalVisitExpiration : DateOnly
+    +Notes : string
+    +CreatedAt : DateTime
+    --
+    +EstDisponible() : bool
+    +MettreEnMaintenance() : void
+  }
+
+  class VehicleMission {
+    +Id : int
+    +VehicleId : int
+    +HospitalStayId : int
+    +PatientId : int
+    +OriginEtablissementId : int
+    +DestinationEtablissementId : int
+    +TransferReason : string
+    +DriverName : string
+    +PatientName : string
+    +Destination : string
+    +DepartureDate : DateTime
+    +ReturnDate : DateTime
+    +DepartureKm : int
+    +ReturnKm : int
+    +Priority : string
+    +Status : string
+    +Notes : string
+    --
+    +Demarrer(departKm) : void
+    +Cloturer(retourKm) : void
+  }
+}
+
+' --- Administration ---
+Etablissement "1" -- "0..*" User : emploie >
+Role "1" -- "0..*" User : definit >
+Etablissement "1" -- "1..*" Patient : proprietaire >
+ServiceHospital "1" -- "0..*" Doctor : rattache >
+ServiceHospital "1" -- "0..*" PatientAdmission : accueille >
+User "0..1" -- "0..1" Doctor : profil >
+
+' --- Patient ---
+Patient "1" *-- "0..*" PatientEstablishmentShare : legacy >
+Etablissement "1" -- "0..*" PatientEstablishmentShare : recoit >
+Patient "1" *-- "0..*" PatientMedicalHistoryEntry
+Patient "1" *-- "0..*" PatientClinicalRecord
+
+' --- Admission ---
+Patient "1" *-- "0..*" PatientAdmission
+Etablissement "1" -- "0..*" PatientAdmission
+Doctor "0..1" -- "0..*" PatientAdmission : traite >
+Doctor "0..1" -- "0..*" PatientAdmission : prescrit >
+PatientAdmission "1" *-- "0..*" AdmissionPrestation
+PatientAdmission "1" *-- "0..*" Consultation
+PatientAdmission "1" -- "0..1" HospitalStay
+Doctor "1" -- "0..*" Consultation
+Consultation "0..1" -- "0..*" PatientClinicalRecord
+PatientAdmission "0..1" -- "0..*" PatientClinicalRecord
+PatientAdmission "1" -- "0..*" Facture
+
+' --- Transfert ---
+Patient "1" *-- "0..*" PatientInterEtabTransfer
+PatientInterEtabTransfer "0..1" -- "0..1" VehicleMission
+PatientInterEtabTransfer "1" -- "0..1" InterEtabTransferAmbulanceSheet
+PatientInterEtabTransfer "1" -- "0..1" InterEtabTransferNurseSheet
+PatientInterEtabTransfer "1" *-- "0..*" InterEtabTransferAttachment
+PatientInterEtabTransfer "1" -- "0..*" EtablissementNotification
+PatientAdmission "0..1" -- "0..*" PatientInterEtabTransfer : origine >
+HospitalStay "0..1" -- "0..*" PatientInterEtabTransfer : origine >
+
+' --- Parc auto ---
+Etablissement "1" -- "0..*" Vehicle
+Vehicle "1" *-- "0..*" VehicleMission
+Patient "0..1" -- "0..*" VehicleMission
+
+' --- Services ---
+PatientService ..> Patient
+PatientService ..> PatientEstablishmentShare
+TransferNotificationBootstrap ..> Patient
+TransferNotificationBootstrap ..> PatientEstablishmentShare
+InterEstablishmentTransferService ..> PatientInterEtabTransfer
+InterEstablishmentTransferService ..> PatientService
+ConsultationInterEtabTransferService ..> PatientInterEtabTransfer
+
+note top of Patient
+  Dossier national unique
+  IPP conserve apres transfert
+  de propriete inter-HP
+end note
+
+note bottom of PatientEstablishmentShare
+  Legacy uniquement
+  Import moderne = changement
+  de Patient.EtablissementId
+end note
+
+note right of ServiceHospital
+  Catalogue national
+  pas de FK EtablissementId
+end note
+
+note right of Doctor
+  Pas de lien direct Patient
+  via Admission et Consultation
+end note
+
+@enduml

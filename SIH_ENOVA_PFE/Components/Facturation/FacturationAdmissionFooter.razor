@@ -1,0 +1,189 @@
+<div class="fact-footer-enova" role="toolbar" aria-label="Actions dossier admission">
+    @if (_menuBackdropOpen)
+    {
+        <button type="button" class="fact-footer-menu-backdrop" aria-label="Fermer le menu" @onclick="CloseMenus"></button>
+    }
+
+    @if (ShowBillingActions)
+    {
+        <div class="btn-group dropup fact-footer-menu">
+            <button type="button"
+                    class="btn fact-footer-btn fact-footer-btn--blue dropdown-toggle"
+                    aria-expanded="@_forfaitMenuOpen"
+                    disabled="@Busy"
+                    @onclick="ToggleForfaitMenu"
+                    @onclick:stopPropagation="true">
+                Forfait
+            </button>
+            @if (_forfaitMenuOpen)
+            {
+                <ul class="dropdown-menu show fact-footer-menu__panel">
+                    <li><button type="button" class="dropdown-item" disabled="@(Busy || ForfaitApplied)" @onclick="InvokeForfaitAsync">Appliquer le forfait (facturer le séjour uniquement)</button></li>
+                    @if (ForfaitApplied)
+                    {
+                        <li><button type="button" class="dropdown-item" disabled="@Busy" @onclick="InvokeRevokeForfaitAsync">Annuler le forfait</button></li>
+                    }
+                    <li><hr class="dropdown-divider" /></li>
+                    <li><button type="button" class="dropdown-item" @onclick="InvokeOpenSejourAsync">Ouvrir l’onglet Séjour</button></li>
+                    <li><button type="button" class="dropdown-item" disabled="@Busy" @onclick="InvokeGenerateStayAsync">Générer forfait séjour (mouvements)</button></li>
+                </ul>
+            }
+        </div>
+
+        <div class="btn-group dropup fact-footer-menu">
+            <button type="button"
+                    class="btn fact-footer-btn fact-footer-btn--blue dropdown-toggle"
+                    aria-expanded="@_factureMenuOpen"
+                    disabled="@Busy"
+                    @onclick="ToggleFactureMenu"
+                    @onclick:stopPropagation="true">
+                Générer facture
+            </button>
+            @if (_factureMenuOpen)
+            {
+                <ul class="dropdown-menu show fact-footer-menu__panel">
+                    <li><button type="button" class="dropdown-item" disabled="@(Busy || HasActiveFacture || ForfaitApplied)" @onclick="InvokeGenerateFactureAsync">Générer facture</button></li>
+                    <li><button type="button" class="dropdown-item" disabled="@(Busy || !CanEditAdmission)" @onclick="InvokeGenerateFactureAndCloseAsync">Générer facture et clôturer</button></li>
+                    <li><button type="button" class="dropdown-item" disabled="@(Busy || HasActiveFacture)" @onclick="InvokeGenerateFactureWithForfaitAsync">Générer facture avec forfait</button></li>
+                </ul>
+            }
+        </div>
+
+        <button type="button" class="btn fact-footer-btn fact-footer-btn--teal" disabled="@(Busy)" @onclick="OnGenerateDevis">
+            Générer un devis
+        </button>
+        <button type="button" class="btn fact-footer-btn fact-footer-btn--teal" disabled="@(Busy)" @onclick="OnGenerateBrouillon">
+            Générer une facture brouillon
+        </button>
+    }
+
+    <button type="button" class="btn fact-footer-btn fact-footer-btn--green" disabled="@Busy" @onclick="OnDownload">
+        Téléchargement
+    </button>
+
+    @if (HospitalStayId is int stayId)
+    {
+        <a class="btn fact-footer-btn fact-footer-btn--green" href="@($"/mod/hospitalisations/{stayId}")">
+            Télécharger documents d’hospitalisation
+        </a>
+    }
+    else
+    {
+        <button type="button" class="btn fact-footer-btn fact-footer-btn--green" disabled title="Aucun séjour d’hospitalisation lié">
+            Télécharger documents d’hospitalisation
+        </button>
+    }
+
+    <button type="button" class="btn fact-footer-btn fact-footer-btn--danger" disabled="@(!CanEditAdmission || Busy)" @onclick="OnCancelAdmission">
+        Annuler
+    </button>
+    <button type="button" class="btn fact-footer-btn fact-footer-btn--close" disabled="@(!CanEditAdmission || Busy)" @onclick="OnCloseAdmission">
+        Clôturer
+    </button>
+
+    @if (CanReopenAdmission)
+    {
+        <button type="button" class="btn fact-footer-btn fact-footer-btn--reopen" disabled="@Busy" @onclick="OnReopenAdmission">
+            Réouvrir
+        </button>
+    }
+
+    <a class="btn fact-footer-btn fact-footer-btn--quit" href="@QuitHref">Quitter</a>
+</div>
+
+@code {
+    [Parameter] public bool ShowBillingActions { get; set; } = true;
+    [Parameter] public bool CanGenerate { get; set; }
+    [Parameter] public bool CanEditAdmission { get; set; }
+    [Parameter] public bool CanReopenAdmission { get; set; }
+    [Parameter] public bool HasActiveFacture { get; set; }
+    [Parameter] public bool ForfaitApplied { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public int? HospitalStayId { get; set; }
+    [Parameter] public string QuitHref { get; set; } = FacturationNav.AdmissionsList;
+
+    [Parameter] public EventCallback OnApplyForfait { get; set; }
+    [Parameter] public EventCallback OnRevokeForfait { get; set; }
+    [Parameter] public EventCallback OnOpenSejour { get; set; }
+    [Parameter] public EventCallback OnGenerateStay { get; set; }
+    [Parameter] public EventCallback OnGenerateFacture { get; set; }
+    [Parameter] public EventCallback OnGenerateFactureAndClose { get; set; }
+    [Parameter] public EventCallback OnGenerateFactureWithForfait { get; set; }
+    [Parameter] public EventCallback OnGenerateBrouillon { get; set; }
+    [Parameter] public EventCallback OnGenerateDevis { get; set; }
+    [Parameter] public EventCallback OnDownload { get; set; }
+    [Parameter] public EventCallback OnCancelAdmission { get; set; }
+    [Parameter] public EventCallback OnCloseAdmission { get; set; }
+    [Parameter] public EventCallback OnReopenAdmission { get; set; }
+
+    private bool _forfaitMenuOpen;
+    private bool _factureMenuOpen;
+
+    private bool _menuBackdropOpen => _forfaitMenuOpen || _factureMenuOpen;
+
+    private void ToggleForfaitMenu()
+    {
+        _forfaitMenuOpen = !_forfaitMenuOpen;
+        if (_forfaitMenuOpen)
+        {
+            _factureMenuOpen = false;
+        }
+    }
+
+    private void ToggleFactureMenu()
+    {
+        _factureMenuOpen = !_factureMenuOpen;
+        if (_factureMenuOpen)
+        {
+            _forfaitMenuOpen = false;
+        }
+    }
+
+    private void CloseMenus()
+    {
+        _forfaitMenuOpen = false;
+        _factureMenuOpen = false;
+    }
+
+    private async Task InvokeForfaitAsync()
+    {
+        CloseMenus();
+        await OnApplyForfait.InvokeAsync();
+    }
+
+    private async Task InvokeRevokeForfaitAsync()
+    {
+        CloseMenus();
+        await OnRevokeForfait.InvokeAsync();
+    }
+
+    private async Task InvokeOpenSejourAsync()
+    {
+        CloseMenus();
+        await OnOpenSejour.InvokeAsync();
+    }
+
+    private async Task InvokeGenerateStayAsync()
+    {
+        CloseMenus();
+        await OnGenerateStay.InvokeAsync();
+    }
+
+    private async Task InvokeGenerateFactureAsync()
+    {
+        CloseMenus();
+        await OnGenerateFacture.InvokeAsync();
+    }
+
+    private async Task InvokeGenerateFactureAndCloseAsync()
+    {
+        CloseMenus();
+        await OnGenerateFactureAndClose.InvokeAsync();
+    }
+
+    private async Task InvokeGenerateFactureWithForfaitAsync()
+    {
+        CloseMenus();
+        await OnGenerateFactureWithForfait.InvokeAsync();
+    }
+}
